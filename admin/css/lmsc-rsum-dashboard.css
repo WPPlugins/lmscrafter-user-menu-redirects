@@ -1,0 +1,56 @@
+/**
+ * LMSCrafter User Menu & Redirects - Dashboard Widget Styles
+ *
+ * Styles for the analytics dashboard widget.
+ *
+ * @package LMSCRSUMRedirection
+ * @since   3.4.2
+ */
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    margin-bottom: 20px;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-stat-box {
+    background: linear-gradient(135deg, #f8fafc 0%, #e0f2fe 100%);
+    padding: 15px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-stat-number {
+    font-size: 28px;
+    font-weight: 700;
+    color: #1e40af;
+    display: block;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-stat-label {
+    font-size: 12px;
+    color: #64748b;
+    text-transform: uppercase;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-top-users {
+    margin-top: 15px;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-top-users h4 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    color: #374151;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-user-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.lmsc-rsum-dashboard-widget .lmsc-rsum-user-row:last-child {
+    border-bottom: none;
+}

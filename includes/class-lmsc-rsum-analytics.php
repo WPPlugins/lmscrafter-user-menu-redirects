@@ -1,0 +1,308 @@
+<?php
+/**
+ * Analytics Class
+ *
+ * Handles user login tracking and analytics dashboard.
+ *
+ * @package LMSCRSUMRedirection
+ * @since   3.5.0
+ */
+
+// Prevent direct access
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Class LMSC_RSUM_Analytics
+ *
+ * User login analytics tracking and reporting.
+ *
+ * @since 3.5.0
+ */
+class LMSC_RSUM_Analytics {
+
+    /**
+     * Track user login.
+     *
+     * Called on wp_login hook to record login data.
+     *
+     * @since 3.5.0
+     * @param string   $user_login Username.
+     * @param \WP_User $user       User object.
+     * @return void
+     */
+    public function track_user_login( string $user_login, \WP_User $user ): void {
+        $user_id = $user->ID;
+        $now = current_time( 'timestamp' );
+
+        // Migrate old data if needed
+        $this->maybe_migrate_user_meta( $user_id );
+
+        // Increment login count
+        $login_count = (int) get_user_meta( $user_id, 'lmsc_rsum_login_count', true );
+        update_user_meta( $user_id, 'lmsc_rsum_login_count', $login_count + 1 );
+
+        // Update last login
+        update_user_meta( $user_id, 'lmsc_rsum_last_login', $now );
+
+        // Set first login if not already set
+        $first_login = get_user_meta( $user_id, 'lmsc_rsum_first_login', true );
+        if ( empty( $first_login ) ) {
+            update_user_meta( $user_id, 'lmsc_rsum_first_login', $now );
+        }
+    }
+
+    /**
+     * Migrate user meta from old prefixes.
+     *
+     * @param int $user_id User ID.
+     */
+    private function maybe_migrate_user_meta( int $user_id ): void {
+        if ( get_user_meta( $user_id, 'lmsc_rsum_migrated', true ) ) {
+            return;
+        }
+
+        $map = [
+            'rsum_login_count' => 'lmsc_rsum_login_count',
+            'rsum_last_login'  => 'lmsc_rsum_last_login',
+            'rsum_first_login' => 'lmsc_rsum_first_login',
+        ];
+
+        foreach ( $map as $old_key => $new_key ) {
+            $old_val = get_user_meta( $user_id, $old_key, true );
+            if ( $old_val ) {
+                update_user_meta( $user_id, $new_key, $old_val );
+                // Optional: delete_user_meta( $user_id, $old_key );
+            }
+        }
+
+        update_user_meta( $user_id, 'lmsc_rsum_migrated', true );
+    }
+
+    /**
+     * Get all users with login statistics.
+     *
+     * @since 3.5.0
+     * @param int $limit Number of users to return. 0 for all.
+     * @param string $orderby Order by field (login_count, last_login).
+     * @return array<int, array<string, mixed>>
+     */
+    public function get_all_users_stats( int $limit = 0, string $orderby = 'last_login' ): array {
+        $args = [
+            'fields' => [ 'ID', 'user_login', 'user_email', 'display_name' ],
+        ];
+
+        if ( $limit > 0 ) {
+            $args['number'] = $limit;
+        }
+
+        $users = get_users( $args );
+        $stats = [];
+
+        foreach ( $users as $user ) {
+            $this->maybe_migrate_user_meta( $user->ID ); // Ensure data available
+
+            $login_count = (int) get_user_meta( $user->ID, 'lmsc_rsum_login_count', true );
+            $last_login = get_user_meta( $user->ID, 'lmsc_rsum_last_login', true );
+            $first_login = get_user_meta( $user->ID, 'lmsc_rsum_first_login', true );
+
+            $stats[] = [
+                'id'           => $user->ID,
+                'username'     => $user->user_login,
+                'display_name' => $user->display_name,
+                'email'        => $user->user_email,
+                'login_count'  => $login_count,
+                'last_login'   => $last_login ? (int) $last_login : 0,
+                'first_login'  => $first_login ? (int) $first_login : 0,
+            ];
+        }
+
+        // Sort by specified field
+        usort( $stats, function( $a, $b ) use ( $orderby ) {
+            if ( $orderby === 'login_count' ) {
+                return $b['login_count'] - $a['login_count'];
+            }
+            return $b['last_login'] - $a['last_login'];
+        });
+
+        if ( $limit > 0 ) {
+            $stats = array_slice( $stats, 0, $limit );
+        }
+
+        return $stats;
+    }
+
+    /**
+     * Get dashboard statistics.
+     *
+     * @since 3.5.0
+     * @return array<string, mixed>
+     */
+    public function get_dashboard_stats(): array {
+        global $wpdb;
+
+        $now = current_time( 'timestamp' );
+        $today_start = strtotime( 'today midnight', $now );
+        $week_start = strtotime( '-7 days', $now );
+
+        // Total users
+        $total_users = count_users();
+
+        // Users logged in today
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $logged_today = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} 
+             WHERE meta_key = 'lmsc_rsum_last_login' AND meta_value >= %d",
+            $today_start
+        ) );
+
+        // Users logged in this week
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $logged_week = (int) $wpdb->get_var( $wpdb->prepare(
+            "SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} 
+             WHERE meta_key = 'lmsc_rsum_last_login' AND meta_value >= %d",
+            $week_start
+        ) );
+
+        // Total logins tracked
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $total_logins = (int) $wpdb->get_var(
+            "SELECT SUM(CAST(meta_value AS UNSIGNED)) FROM {$wpdb->usermeta} 
+             WHERE meta_key = 'lmsc_rsum_login_count'"
+        );
+
+        // Top 5 active users
+        $top_users = $this->get_all_users_stats( 5, 'login_count' );
+
+        return [
+            'total_users'   => $total_users['total_users'] ?? 0,
+            'logged_today'  => $logged_today,
+            'logged_week'   => $logged_week,
+            'total_logins'  => $total_logins,
+            'top_users'     => $top_users,
+        ];
+    }
+
+    /**
+     * Render dashboard widget.
+     *
+     * @since 3.5.0
+     * @return void
+     */
+    public function render_dashboard_widget(): void {
+        $stats = $this->get_dashboard_stats();
+        ?>
+        <div class="lmsc-rsum-dashboard-widget">
+            <div class="lmsc-rsum-stats-grid">
+                <div class="lmsc-rsum-stat-box">
+                    <span class="lmsc-rsum-stat-number"><?php echo esc_html( number_format_i18n( $stats['total_users'] ) ); ?></span>
+                    <span class="lmsc-rsum-stat-label"><?php esc_html_e( 'Total Users', 'lmscrafter-user-menu-redirects' ); ?></span>
+                </div>
+                <div class="lmsc-rsum-stat-box">
+                    <span class="lmsc-rsum-stat-number"><?php echo esc_html( number_format_i18n( $stats['total_logins'] ) ); ?></span>
+                    <span class="lmsc-rsum-stat-label"><?php esc_html_e( 'Total Logins', 'lmscrafter-user-menu-redirects' ); ?></span>
+                </div>
+                <div class="lmsc-rsum-stat-box">
+                    <span class="lmsc-rsum-stat-number"><?php echo esc_html( number_format_i18n( $stats['logged_today'] ) ); ?></span>
+                    <span class="lmsc-rsum-stat-label"><?php esc_html_e( 'Logged In Today', 'lmscrafter-user-menu-redirects' ); ?></span>
+                </div>
+                <div class="lmsc-rsum-stat-box">
+                    <span class="lmsc-rsum-stat-number"><?php echo esc_html( number_format_i18n( $stats['logged_week'] ) ); ?></span>
+                    <span class="lmsc-rsum-stat-label"><?php esc_html_e( 'This Week', 'lmscrafter-user-menu-redirects' ); ?></span>
+                </div>
+            </div>
+
+            <?php if ( ! empty( $stats['top_users'] ) ) : ?>
+            <div class="lmsc-rsum-top-users">
+                <h4>🏆 <?php esc_html_e( 'Most Active Users', 'lmscrafter-user-menu-redirects' ); ?></h4>
+                <?php foreach ( $stats['top_users'] as $user ) : ?>
+                    <?php if ( $user['login_count'] > 0 ) : ?>
+                    <div class="lmsc-rsum-user-row">
+                        <span><?php echo esc_html( $user['display_name'] ?: $user['username'] ); ?></span>
+                        <strong><?php echo esc_html( number_format_i18n( $user['login_count'] ) ); ?> <?php esc_html_e( 'logins', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                    </div>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Add dashboard widget.
+     *
+     * @since 3.5.0
+     * @return void
+     */
+    public function add_dashboard_widget(): void {
+        wp_add_dashboard_widget(
+            'lmsc_rsum_analytics_widget',
+            __( '👤 User Login Analytics', 'lmscrafter-user-menu-redirects' ),
+            [ $this, 'render_dashboard_widget' ]
+        );
+    }
+
+    /**
+     * Get human readable time difference.
+     *
+     * @since 3.5.0
+     * @param int $timestamp Unix timestamp.
+     * @return string Human readable time difference.
+     */
+    public static function human_time_diff( int $timestamp ): string {
+        if ( empty( $timestamp ) ) {
+            return __( 'Never', 'lmscrafter-user-menu-redirects' );
+        }
+
+        $now = current_time( 'timestamp' );
+        $diff = $now - $timestamp;
+
+        if ( $diff < 60 ) {
+            return __( 'Just now', 'lmscrafter-user-menu-redirects' );
+        }
+
+        return sprintf(
+            /* translators: %s: Human-readable time difference */
+            __( '%s ago', 'lmscrafter-user-menu-redirects' ),
+            human_time_diff( $timestamp, $now )
+        );
+    }
+
+    /**
+     * AJAX handler for lazy loading analytics data.
+     *
+     * Returns analytics data via AJAX for better initial page load performance.
+     *
+     * @since 3.4.0
+     * @return void
+     */
+    public function ajax_load_analytics(): void {
+        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized', 403 );
+        }
+
+        $type = isset( $_POST['type'] ) ? sanitize_text_field( wp_unslash( $_POST['type'] ) ) : 'stats';
+
+        if ( $type === 'stats' ) {
+            $stats = $this->get_dashboard_stats();
+            wp_send_json_success( $stats );
+        } elseif ( $type === 'users' ) {
+            $page = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
+            $per_page = 20;
+            $offset = ( $page - 1 ) * $per_page;
+            
+            $users = $this->get_all_users_stats( $per_page );
+            wp_send_json_success( [
+                'users' => $users,
+                'page' => $page,
+                'per_page' => $per_page,
+            ] );
+        } else {
+            wp_send_json_error( 'Invalid type' );
+        }
+    }
+}

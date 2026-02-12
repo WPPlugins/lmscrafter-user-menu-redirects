@@ -1,0 +1,242 @@
+<?php
+/**
+ * Core Plugin Class
+ *
+ * The main class that orchestrates all plugin functionality.
+ *
+ * @package LMSCRSUMRedirection
+ * @since   3.0.0
+ */
+
+// Prevent direct access
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Class LMSC_RSUM_Core
+ *
+ * The core plugin class that initializes all components.
+ *
+ * @since 3.0.0
+ */
+class LMSC_RSUM_Core {
+
+    /**
+     * The loader responsible for maintaining hooks.
+     *
+     * @since  3.0.0
+     * @access protected
+     * @var    LMSC_RSUM_Loader
+     */
+    protected LMSC_RSUM_Loader $loader;
+
+    /**
+     * Plugin options.
+     *
+     * @since  3.0.0
+     * @access protected
+     * @var    array<string, mixed>
+     */
+    protected array $options;
+
+    /**
+     * Initialize the plugin.
+     *
+     * @since 3.0.0
+     */
+    public function __construct() {
+        $this->options = $this->get_options();
+        $this->load_dependencies();
+        $this->set_locale();
+        $this->define_admin_hooks();
+        $this->define_public_hooks();
+    }
+
+    /**
+     * Get plugin options with defaults.
+     *
+     * @since 3.0.0
+     * @return array<string, mixed>
+     */
+    public function get_options(): array {
+        // Migration logic: Check if old option exists
+        $old_options = get_option( 'rsum_options' );
+        if ( false !== $old_options ) {
+             update_option( 'lmsc_rsum_options', $old_options );
+             delete_option( 'rsum_options' );
+        }
+
+        $saved_options = get_option( 'lmsc_rsum_options', [] );
+        
+        if ( ! is_array( $saved_options ) ) {
+            $saved_options = [];
+        }
+
+        // Merge with defaults
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-activator.php';
+        $defaults = LMSC_RSUM_Activator::get_defaults();
+        
+        return wp_parse_args( $saved_options, $defaults );
+    }
+
+    /**
+     * Load required dependencies.
+     *
+     * @since  3.0.0
+     * @access private
+     * @return void
+     */
+    private function load_dependencies(): void {
+        // Admin functionality
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-admin.php';
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-settings.php';
+
+        // Public functionality
+        require_once LMSC_RSUM_PLUGIN_DIR . 'public/class-lmsc-rsum-public.php';
+
+        // Menu Visibility (role-based) - Added in 3.3.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-menu-visibility.php';
+        new LMSC_RSUM_Menu_Visibility();
+
+        // Analytics - Added in 3.5.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-analytics.php';
+
+        // Security utilities - Added in 3.4.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-security.php';
+
+        $this->loader = new LMSC_RSUM_Loader();
+    }
+
+    /**
+     * Define internationalization locale.
+     *
+     * @since  3.0.0
+     * @access private
+     * @return void
+     */
+    private function set_locale(): void {
+        $i18n = new LMSC_RSUM_i18n();
+        $this->loader->add_action( 'plugins_loaded', $i18n, 'load_plugin_textdomain' );
+    }
+
+    /**
+     * Define admin-specific hooks.
+     *
+     * @since  3.0.0
+     * @access private
+     * @return void
+     */
+    private function define_admin_hooks(): void {
+        $admin = new LMSC_RSUM_Admin( $this->options );
+        $settings = new LMSC_RSUM_Settings( $this->options );
+
+        // Admin menu and settings
+        $this->loader->add_action( 'admin_menu', $settings, 'add_admin_menu' );
+        $this->loader->add_action( 'admin_init', $settings, 'register_settings' );
+
+        // Admin assets
+        $this->loader->add_action( 'admin_enqueue_scripts', $admin, 'enqueue_styles' );
+        $this->loader->add_action( 'admin_enqueue_scripts', $admin, 'enqueue_scripts' );
+
+        // Plugin action links
+        $this->loader->add_filter( 'plugin_action_links', $admin, 'add_action_links', 10, 2 );
+
+        // Admin notices
+        if ( empty( $this->options['dismiss_admin_notices'] ) ) {
+            $this->loader->add_action( 'admin_notices', $admin, 'display_admin_notice' );
+        }
+
+        // Review request notice (shows after 7 days)
+        $this->loader->add_action( 'admin_notices', $admin, 'display_review_request' );
+
+        // AJAX handlers
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_notice', $admin, 'ajax_dismiss_notice' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_review', $admin, 'ajax_dismiss_review' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_subscribe_email', $admin, 'ajax_subscribe_email' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_save_settings', $admin, 'ajax_save_settings' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_import_settings', $admin, 'ajax_import_settings' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_reset_settings', $admin, 'ajax_reset_settings' );
+        
+        // Advanced Redirects Search
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_users', $admin, 'ajax_search_users' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_products', $admin, 'ajax_search_products' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_courses', $admin, 'ajax_search_courses' );
+
+        // Nav menu metabox
+        $this->loader->add_action( 'admin_head-nav-menus.php', $admin, 'add_nav_menu_metabox' );
+
+        // Welcome redirect
+        $this->loader->add_action( 'admin_init', $admin, 'maybe_redirect_to_settings' );
+
+        // Analytics - Added in 3.5.0
+        $analytics = new LMSC_RSUM_Analytics();
+        // Use direct add_action for wp_login to ensure it fires on wp-login.php
+        add_action( 'wp_login', [ $analytics, 'track_user_login' ], 10, 2 );
+        $this->loader->add_action( 'wp_dashboard_setup', $analytics, 'add_dashboard_widget' );
+        
+        // Lazy loading for analytics data (performance optimization)
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_load_analytics', $analytics, 'ajax_load_analytics' );
+    }
+
+    /**
+     * Define public-facing hooks.
+     *
+     * @since  3.0.0
+     * @access private
+     * @return void
+     */
+    private function define_public_hooks(): void {
+        $public = new LMSC_RSUM_Public( $this->options );
+
+        // Frontend styles
+        $this->loader->add_action( 'wp_enqueue_scripts', $public, 'enqueue_styles' );
+
+        // Caching compatibility for logged-in users
+        $this->loader->add_action( 'template_redirect', $public, 'setup_caching_compatibility' );
+
+        // Hide admin bar for specific roles (Added in 3.5.0)
+        $this->loader->add_action( 'init', $public, 'maybe_hide_admin_bar' );
+
+        // Nav menu processing
+        $this->loader->add_filter( 'wp_setup_nav_menu_item', $public, 'setup_nav_menu_item' );
+        $this->loader->add_filter( 'wp_nav_menu_objects', $public, 'filter_nav_menu_objects' );
+        
+        // Avatar and Username rendering in menu walker (fixes HTML escaping)
+        $this->loader->add_filter( 'walker_nav_menu_start_el', $public, 'render_avatar_in_menu', 10, 4 );
+        $this->loader->add_filter( 'walker_nav_menu_start_el', $public, 'render_username_in_menu', 10, 4 );
+
+        // Shortcodes (prefixed with lmsc_rsum_ per WordPress.org guidelines)
+        add_shortcode( 'lmsc_rsum_login', [ $public, 'shortcode_login' ] );
+        add_shortcode( 'lmsc_rsum_logout', [ $public, 'shortcode_logout' ] );
+        add_shortcode( 'lmsc_rsum_login_logout', [ $public, 'shortcode_login_logout' ] );
+        add_shortcode( 'lmsc_rsum_register', [ $public, 'shortcode_register' ] );
+        add_shortcode( 'lmsc_rsum_profile', [ $public, 'shortcode_profile' ] );
+
+        // Registration redirect
+        $this->loader->add_filter( 'registration_redirect', $public, 'filter_registration_redirect', 99 );
+
+        // Login redirect
+        $this->loader->add_filter( 'login_redirect', $public, 'filter_login_redirect', 99, 3 );
+    }
+
+    /**
+     * Run the plugin.
+     *
+     * @since 3.0.0
+     * @return void
+     */
+    public function run(): void {
+        $this->loader->run();
+    }
+
+    /**
+     * Get the loader instance.
+     *
+     * @since 3.0.0
+     * @return LMSC_RSUM_Loader
+     */
+    public function get_loader(): LMSC_RSUM_Loader {
+        return $this->loader;
+    }
+}

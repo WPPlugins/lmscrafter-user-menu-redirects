@@ -1,0 +1,180 @@
+<?php
+/**
+ * Plugin Activator Class
+ *
+ * Handles plugin activation, deactivation, and settings migration.
+ *
+ * @package LMSCRSUMRedirection
+ * @since   3.0.0
+ */
+
+// Prevent direct access
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Class LMSC_RSUM_Activator
+ *
+ * Manages activation, deactivation, and migration.
+ *
+ * @since 3.0.0
+ */
+class LMSC_RSUM_Activator {
+
+    /**
+     * Default plugin options.
+     *
+     * @since 3.0.0
+     * @var array<string, mixed>
+     */
+    private static array $default_options = [
+        'version'               => LMSC_RSUM_VERSION,
+        'login_url'             => '',
+        'register_url'          => '',
+        'profile_url'           => '',
+        'login_redirect'        => '',
+        'logout_redirect'       => '',
+        'register_redirect'     => '',
+        'avatar_enabled'        => true,
+        'custom_menu_items'     => [
+            [
+                'type'   => 'dashboard',
+                'label'  => 'Dashboard',
+                'url'    => '',
+                'icon'   => 'dashicons-dashboard',
+                'role'   => 'editor', // Only show to editors/admins
+                'newtab' => false,
+            ],
+            [
+                'type'   => 'profile',
+                'label'  => 'My Profile',
+                'url'    => '',
+                'icon'   => 'dashicons-admin-users',
+                'role'   => 'all',
+                'newtab' => false,
+            ],
+            [
+                'type'   => 'logout',
+                'label'  => 'Log Out',
+                'url'    => '',
+                'icon'   => 'dashicons-migrate',
+                'role'   => 'all',
+                'newtab' => false,
+            ],
+        ],
+        'role_redirects'        => [],
+        'membership_redirects'  => [],
+    ];
+
+    /**
+     * Plugin activation.
+     *
+     * @since 3.0.0
+     * @return void
+     */
+    public static function activate(): void {
+        // Migrate from old plugin if exists
+        self::maybe_migrate_from_old_plugin();
+
+        // Set default options if not exists
+        if ( ! get_option( 'lmsc_rsum_options' ) ) {
+            update_option( 'lmsc_rsum_options', self::$default_options );
+        }
+
+        // Store activation time
+        if ( ! get_option( 'lmsc_rsum_activation_time' ) ) {
+            update_option( 'lmsc_rsum_activation_time', time() );
+        }
+
+        // Clear any cached data
+        wp_cache_flush();
+
+        // Set transient for welcome redirect
+        set_transient( 'lmsc_rsum_activation_redirect', true, 30 );
+    }
+
+    /**
+     * Plugin deactivation.
+     *
+     * @since 3.0.0
+     * @return void
+     */
+    public static function deactivate(): void {
+        // Clear transients
+        delete_transient( 'lmsc_rsum_activation_redirect' );
+        
+        // Clear any cached data
+        wp_cache_flush();
+    }
+
+    /**
+     * Migrate settings from the old plugin.
+     *
+     * @since 3.0.0
+     * @return void
+     */
+    private static function maybe_migrate_from_old_plugin(): void {
+        // First check for rsum_options (intermediate version)
+        $rsum_options = get_option( 'rsum_options' );
+        if ( $rsum_options && ! get_option( 'lmsc_rsum_migrated_from_rsum' ) ) {
+            update_option( 'lmsc_rsum_options', $rsum_options );
+            update_option( 'lmsc_rsum_migrated_from_rsum', true );
+            // We can delete old options or keep them as backup. Keeping for safety.
+        }
+
+        // Then check for really old llrm options
+        $old_options = get_option( 'llrm' );
+
+        if ( ! $old_options || ! is_array( $old_options ) ) {
+            return;
+        }
+
+        // Don't migrate if already done
+        if ( get_option( 'lmsc_rsum_migrated_from_llrm' ) ) {
+            return;
+        }
+
+        $new_options = self::$default_options;
+
+        // Map old options to new
+        $mapping = [
+            'llrm_login_url'            => 'login_url',
+            'llrm_register_url'         => 'register_url',
+            'llrm_profile_url'          => 'profile_url',
+            'llrm_login_redirection'    => 'login_redirect',
+            'llrm_logout_redirection'   => 'logout_redirect',
+            'llrm_register_redirection' => 'register_redirect',
+            'llrm_hide_on_mobile'       => 'hide_on_mobile',
+            'dismiss_admin_notices'     => 'dismiss_admin_notices',
+        ];
+
+        foreach ( $mapping as $old_key => $new_key ) {
+            if ( isset( $old_options[ $old_key ] ) ) {
+                $value = $old_options[ $old_key ];
+                
+                // Convert hide_on_mobile checkbox value to boolean
+                if ( $new_key === 'hide_on_mobile' ) {
+                    $value = ! empty( $value );
+                }
+                
+                $new_options[ $new_key ] = $value;
+            }
+        }
+
+        // Save migrated options
+        update_option( 'lmsc_rsum_options', $new_options );
+        update_option( 'lmsc_rsum_migrated_from_llrm', true );
+        update_option( 'lmsc_rsum_migration_date', current_time( 'mysql' ) );
+    }
+
+    /**
+     * Get default options.
+     *
+     * @since 3.0.0
+     * @return array<string, mixed>
+     */
+    public static function get_defaults(): array {
+        return self::$default_options;
+    }
+}

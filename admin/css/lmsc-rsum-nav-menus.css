@@ -1,0 +1,45 @@
+/**
+ * LMSCrafter User Menu & Redirects - Nav Menus Styles
+ *
+ * Styles for visibility controls on the nav-menus.php page.
+ *
+ * @package LMSCRSUMRedirection
+ * @since   3.4.2
+ */
+
+.field-lmsc-rsum-visibility label,
+.field-lmsc-rsum-roles label:first-child {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.lmsc-rsum-role-checkboxes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 5px;
+}
+
+.lmsc-rsum-role-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    background: #f0f0f1;
+    border-radius: 3px;
+    font-weight: normal !important;
+}
+
+.lmsc-rsum-role-label:hover {
+    background: #e0e0e1;
+}
+
+.field-lmsc-rsum-visibility,
+.field-lmsc-rsum-roles,
+.field-lmsc-rsum-memberships {
+    margin: 10px 0;
+    padding: 10px;
+    background: #f9f9f9;
+    border-left: 3px solid #2271b1;
+}

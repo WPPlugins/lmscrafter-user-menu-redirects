@@ -10,8 +10,8 @@
  * @wordpress-plugin
  * Plugin Name:       LMSCrafter User Menu & Redirects
  * Plugin URI:        https://lmscrafter.com/all-in-one-user-menu/
- * Description:       Add customizable login, logout, register, and profile menu items with smart redirections. Includes user avatar, username display, and role-based menu visibility.
- * Version:           3.5.0
+ * Description:       Add login, logout, avatar & username to menus with smart role-based redirections. Includes membership redirects, menu visibility control, and login analytics.
+ * Version:           3.7.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LMS Crafter LTD
@@ -31,7 +31,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Current plugin version.
  */
-define( 'LMSC_RSUM_VERSION', '3.5.0' );
+define( 'LMSC_RSUM_VERSION', '3.7.0' );
 
 /**
  * Plugin directory path.

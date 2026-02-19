@@ -1,72 +1,101 @@
 === LMSCrafter User Menu & Redirects ===
 Contributors: mmubashirtaqi, lmscrafter
-Tags: login logout menu, login redirect, role based redirect, user menu, membership redirect
+Tags: login redirect, user menu, menu visibility, login logout, role based redirect
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.5.0
+Stable tag: 3.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add login, logout, register & profile links to menus with smart redirections. Role-based redirects, avatars, and LMS integrations.
+The most complete user menu & login redirect plugin. Add login, logout, avatar & username to any menu. Redirect by role, membership, or user. Control menu visibility by role.
 
 == Description ==
 
-**LMSCrafter User Menu & Redirects** transforms your WordPress navigation with dynamic user menu items and intelligent login/logout redirections. Perfect for membership sites, online courses, WooCommerce stores, and communities – take complete control over user experience in seconds.
+**LMSCrafter User Menu & Redirects** is the ultimate WordPress plugin for building dynamic user menus, smart login/logout redirections, and role-based menu visibility — all from one place. Perfect for membership sites, LMS platforms, WooCommerce stores, and communities.
 
-⭐ **Trusted by 5,000+ WordPress sites** | 🔒 **Security First** | 🚀 **Performance Optimized**
+⭐ **Trusted by 5,000+ Sites** | 🔒 **Security First** | 🚀 **Performance Optimized**
 
-= 🚀 Why 5,000+ Sites Choose This Plugin =
+= 🧭 Four Pillars, One Plugin =
 
-* **Zero coding required** – Everything is point-and-click simple
-* **Modern admin interface** – Beautiful SaaS-style settings panel
-* **Deep integrations** – WooCommerce, LearnDash, LifterLMS, BuddyBoss, MemberPress compatible
-* **Performance optimized** – Conditional asset loading, caching compatible, no bloat
-* **Developer friendly** – Extensive hooks and filters for customization
-* **Login Analytics** – Track user logins, most active users, and login patterns
+Most plugins only do one thing. This plugin gives you **four powerful features** in a single, lightweight package:
 
-= ✨ Key Features =
+1. **User Menu Builder** – Add dynamic login, logout, register, profile, avatar, and username menu items that automatically appear or hide based on login status. Includes avatar styling, dropdown menus, and BuddyPress/BuddyBoss integration.
+2. **Smart Redirection Engine** – A 7-level redirect priority system covering role-based, membership-based, user-specific, WooCommerce product, LMS course, first-login, and global redirects. Now with role-based **logout redirects** too. Supports dynamic URL placeholders like `{{username}}`.
+3. **Menu Visibility Control** – Show or hide ANY menu item (not just plugin items) by user role, login status, or device. Plus hide the WordPress admin bar for specific roles.
+4. **Login Analytics & Insights** – Built-in dashboard showing total logins, active users, daily/weekly stats, and per-user login history with timestamps. Includes a WordPress Dashboard widget for quick monitoring.
 
-**Dynamic Menu Items**
-Add these special links to any WordPress menu that automatically show/hide based on user login status:
-* Login Link – Hidden when logged in
-* Logout Link – Hidden when logged out
-* Register Link – Hidden when logged in
-* Profile Link – Hidden when logged out
-* Login/Logout Toggle – Switches automatically
-* User Avatar – Displays user's profile picture
-* Username Display – Shows personalized greeting
+**Integrations:** WooCommerce · WooCommerce Subscriptions · MemberPress · Paid Memberships Pro · WooCommerce Memberships · LearnDash · LifterLMS · TutorLMS · BuddyPress · BuddyBoss
 
-**Smart Redirection System**
-* **Global Redirects** – Set default destinations for all users
-* **Role-Based Redirects** – Different destinations for Admins, Editors, Subscribers, etc.
-* **Membership Redirects** – Route users based on their membership level
-* **Individual User Redirects** – Custom destinations for specific users
-* **LMS Course Redirects** – Redirect students based on enrolled courses
-* **WooCommerce Product Redirects** – Redirect based on purchased products
+= 🔗 Dynamic User Menu Builder =
 
-**Menu Visibility Control**
-* Show/hide ANY menu item based on user role
-* Restrict menu items to specific membership levels
-* Mobile-specific visibility options
-* Works with all WordPress menus
+Add these smart menu items to **any WordPress menu** — they automatically show or hide based on whether a visitor is logged in or out. No shortcodes or templates needed — just add them from the familiar Appearance > Menus screen:
 
-**User Analytics Dashboard**
-* Track total logins
-* See active users today/this week
-* View top users by login count
-* Last login timestamps
+* **Login Link** – Visible only to logged-out visitors. Automatically hides after login
+* **Logout Link** – Visible only to logged-in users with secure logout URL
+* **Register Link** – Encourages signups, hidden once a user is logged in
+* **Profile Link** – Directs logged-in users to their profile page (auto-detects BuddyPress and WooCommerce My Account)
+* **Login/Logout Toggle** – A single menu item that intelligently switches between Login and Logout
+* **User Avatar** – Displays the user's profile picture in the menu with customizable size, border, shape, and optional dropdown submenu for quick access to profile, dashboard, and logout
+* **Username Display** – Shows a personalized greeting using the user's display name, first name, or username (e.g., "Hello, John")
 
-= 🔗 Supported Integrations =
+All menu items work with **any WordPress theme** and any menu location — primary, secondary, footer, or sidebar.
 
-* **WooCommerce** – Auto-detects My Account page, product-based redirects
-* **BuddyPress/BuddyBoss** – Uses native profile URLs and avatars
-* **LearnDash** – Course enrollment-based redirections
-* **LifterLMS** – Course and membership redirections
-* **MemberPress** – Membership product redirections
-* **Paid Memberships Pro** – Membership level redirections
-* **WooCommerce Memberships** – Membership plan redirections
-* **Restrict Content Pro** – Subscription level support
+= 🔀 Smart Login Redirect & Redirection Engine =
+
+Take full control of where users land after **login, logout, and registration**. The plugin processes redirects through a **7-level priority chain** — the first matching rule wins:
+
+* **Individual User Redirects** – (Priority 1) Set a custom login destination for a specific user by searching and selecting them. Perfect for VIP users or testers
+* **First Login Redirect** – (Priority 2) Send brand-new users to a welcome or onboarding page on their very first login. After that, normal redirect rules apply
+* **WooCommerce Product Redirects** – (Priority 3) Redirect users who have **purchased a specific product** or have an **active WooCommerce Subscription** to a custom page. Subscription-aware — active subscribers get priority over one-time buyers
+* **LMS Course Redirects** – (Priority 4) Redirect students based on **LearnDash, LifterLMS, or TutorLMS** course enrollment. Also supports **LearnDash Group** membership for group-based routing
+* **Membership Redirects** – (Priority 5) Route users based on their **active membership level** in MemberPress, Paid Memberships Pro, or WooCommerce Memberships. Each membership level can have its own landing page
+* **Role-Based Redirects** – (Priority 6) Send Administrators to the WP dashboard, Subscribers to their profile, Students to their course catalog — with drag-to-reorder priority for users with multiple roles
+* **Global Login Redirect** – (Priority 7) Set a default fallback page for all users — custom URL, home page, or previous page (referrer)
+
+**NEW: Logout Redirects** – Also supports role-based and membership-based logout redirects. Send different users to different pages after they log out.
+
+**Dynamic URL Placeholders:** Use `{{username}}`, `{{user_slug}}`, `{{user_id}}`, `{{display_name}}` in any redirect URL for personalized destinations like `https://example.com/members/{{user_slug}}/dashboard`
+
+= 👁️ Menu Visibility Control =
+
+Control who sees what in your navigation — no coding required. This works on ALL menu items across your entire site, not just the plugin's own items:
+
+* **Role-based visibility** – Show or hide ANY menu item based on user role (Administrator, Editor, Subscriber, Customer, Student, etc.)
+* **Login status filtering** – Show items only to logged-in users, only to logged-out visitors, or to everyone
+* **Mobile visibility** – Optionally hide user menu items on mobile devices for a cleaner mobile navigation
+* **Works with ALL menus** – Primary, secondary, footer, sidebar — every registered menu location on your site
+* **Hide WordPress Admin Bar** – Remove the admin bar from the frontend for specific roles (e.g., Subscribers, Students) while keeping it for Admins
+
+= 📊 Login Analytics & Insights =
+
+Monitor user login activity right from your WordPress dashboard — no external tools needed:
+
+* **Overview Dashboard** – Total users, total logins, logins today, and logins this week displayed in beautiful stat cards
+* **Per-User Statistics** – Detailed table showing each user's login count, last login time, and first login date
+* **Dashboard Widget** – A compact widget on your main WordPress Dashboard for quick at-a-glance monitoring
+* **First Login Detection** – Automatically tracks whether a user has logged in before (used by the First Login Redirect feature)
+
+= 🔗 Plugin Integrations =
+
+Works seamlessly with popular plugins — auto-detected, zero configuration:
+
+* **WooCommerce** – Auto-detects the My Account page for profile links. Product-based redirects check the user's complete purchase history. Also supports **WooCommerce Subscriptions** — active subscribers are prioritized over one-time buyers
+* **BuddyPress / BuddyBoss** – Uses native BuddyPress profile URLs and avatar system for accurate profile links and member avatars
+* **LearnDash** – Search and select any LearnDash course or **LearnDash Group**. Users enrolled in that course or group are automatically redirected to your chosen URL on login
+* **LifterLMS** – Course enrollment-based redirection, fully integrated with LifterLMS access checks
+* **TutorLMS** – Course enrollment-based redirect for TutorLMS sites. If a student is enrolled in a specific course, redirect them on login
+* **MemberPress** – Detects all active MemberPress membership products. Set per-level login **and logout** redirect URLs for members with active subscriptions
+* **Paid Memberships Pro** – Detects all PMPro membership levels with per-level login and logout redirect support
+* **WooCommerce Memberships** – Detects all WooCommerce membership plans with per-plan redirect support
+
+= 🎯 Who Is This For? =
+
+* **Membership site owners** who need role-based or membership-level login AND logout redirects and personalized user menus
+* **Online course creators** using LearnDash, LifterLMS, or TutorLMS who want to redirect students to their enrolled course on login
+* **WooCommerce store owners** who want to redirect customers to download pages or dashboards based on purchased products or active subscriptions
+* **Community sites** using BuddyPress/BuddyBoss with personalized user avatars and profile links in the menu
+* **Any WordPress site** that needs login/logout menu items, menu visibility control, or smart login redirects
 
 = 📖 Documentation & Support =
 
@@ -120,7 +149,7 @@ Example: `[lmsc_rsum_login text="Sign In" redirect="/dashboard"]`
 3. Upload the zip file and click Install Now
 4. Activate the plugin
 
-= Configuration =
+= Quick Start =
 1. Go to Settings > User Menu & Redirect
 2. Complete the Getting Started wizard
 3. Configure your redirection rules
@@ -128,16 +157,56 @@ Example: `[lmsc_rsum_login text="Sign In" redirect="/dashboard"]`
 
 == Frequently Asked Questions ==
 
+= What is the best login redirect plugin for WordPress? =
+
+LMSCrafter User Menu & Redirects is a complete user menu, login redirect, and menu visibility solution — all in one plugin. Unlike single-purpose redirect plugins, it combines dynamic user menus (login/logout/avatar), a powerful redirection engine (by role, membership, user, course, or product), and menu visibility control. It's a great alternative to LoginWP (Peter's Login Redirect) with additional user menu and visibility features included for free.
+
+= How do I redirect users after login based on their role? =
+
+Go to Settings > User Menu & Redirect > Role Based Redirection. You'll see all your WordPress roles listed. Enable the toggle for each role you want to redirect, enter the destination URL, and save. You can drag roles to set priority — if a user has multiple roles, the highest-priority role's redirect is used.
+
+= Can I redirect MemberPress members to different pages? =
+
+Yes! Go to the Membership Redirects tab. If MemberPress is active, all your membership products will appear automatically. Enter a redirect URL for each membership level and save. When a member with that active membership logs in, they'll be redirected to the specified page.
+
+= How do I add a user avatar to my WordPress menu? =
+
+1. Go to Appearance > Menus
+2. Find the "User Menu Links" metabox on the left
+3. Check "User Avatar" and click "Add to Menu"
+4. Customize avatar size, style, and border in Settings > User Menu & Redirect > Appearance
+
+= How do I hide menu items from logged-out users? =
+
+This plugin adds menu visibility controls to every menu item:
+1. Edit your menu in Appearance > Menus
+2. Expand any menu item
+3. Find the "Visibility" dropdown
+4. Choose "Logged In Only", "Logged Out Only", or a specific role
+
+= Can I redirect new users to a welcome page on first login? =
+
+Yes! Go to Settings > User Menu & Redirect > General and enter a URL in the "First Login Redirect" field. New users will be redirected to this page only on their very first login. After that, normal redirect rules apply. You can use dynamic placeholders like `{{username}}` in the URL.
+
+= What are the dynamic URL placeholders? =
+
+You can use these placeholders in any redirect URL — they are replaced with actual values at login time:
+
+* `{{username}}` – The user's login name
+* `{{user_slug}}` – The user's URL-safe nicename
+* `{{user_id}}` – The user's numeric ID
+* `{{display_name}}` – The user's display name
+* `{{home_url}}` – Your site's home URL
+* `{{site_url}}` – Your site's WordPress URL
+
+Example: `https://example.com/members/{{user_slug}}/dashboard`
+
 = Does this work with WooCommerce? =
 
 Yes! The plugin automatically detects WooCommerce and:
 * Uses the My Account page for profile links
 * Supports product-based redirections (redirect users who purchased specific products)
 * Integrates with WooCommerce Memberships for membership-based redirects
-
-= Can I redirect different user roles to different pages? =
-
-Absolutely! Use the Role Based Redirection tab to set up rules for each role. You can set different destinations for login, logout, and registration for Administrators, Editors, Authors, Subscribers, and any custom roles.
 
 = Does it work with LearnDash or LifterLMS? =
 
@@ -149,28 +218,17 @@ Yes! The plugin includes dedicated integration for:
 
 Yes, the plugin is fully compatible with PHP 7.4 through PHP 8.3+, with no deprecated warnings.
 
-= How do I add user avatar to my menu? =
-
-1. Go to Appearance > Menus
-2. Find the "User Menu Links" metabox
-3. Check "User Avatar" and click "Add to Menu"
-4. Configure avatar size and style in Settings > User Menu & Redirect > Appearance
-
-= Can I hide menu items from logged-out users? =
-
-Yes! You can control visibility of ANY menu item:
-1. Edit your menu in Appearance > Menus
-2. Expand any menu item
-3. Find the "Visibility" dropdown
-4. Choose "Logged In Only", "Logged Out Only", or role-specific options
-
 = Will it slow down my site? =
 
 No, the plugin is performance optimized:
 * CSS/JS only loads on pages that use the features
 * Compatible with WP Super Cache, W3 Total Cache, WP Rocket, and LiteSpeed Cache
 * Minified assets for faster loading
-* No database queries on every page load
+* No aggressive cache-busting — works alongside your caching plugin
+
+= Can I control which menu items each user role sees? =
+
+Absolutely. The Menu Visibility feature lets you show or hide ANY menu item (not just plugin menu items) based on the user's role. You can set items to show for logged-in users only, logged-out users only, or specific roles like Administrator, Editor, or Subscriber.
 
 = How do I get support? =
 
@@ -183,11 +241,11 @@ Yes! Go to Settings > User Menu & Redirect > Tools to export your settings as a 
 == Screenshots ==
 
 1. Getting Started - welcome wizard with quick 3-step setup, email subscription, and quick links to all settings
-2. General Settings - login configuration, registration URLs, profile/logout options, avatar display, and menu keywords & shortcodes reference
+2. General Settings - login configuration, first login redirect, registration URLs, profile/logout options, avatar display, and menu keywords & shortcodes reference
 3. Appearance - custom user menu builder, avatar styling, username display, dropdown menu, hide admin bar by role, menu icons, and avatar ring styles
 4. Role Based Redirection - define where users go after login based on their role with drag-to-prioritize ordering
-5. Membership Based Redirection - set specific redirect URLs for your MemberPress membership levels
-6. Advanced Redirects - individual user redirects, WooCommerce product redirects, and LMS course redirects
+5. Membership Based Redirection - set specific redirect URLs for your MemberPress, PMPro, or WooCommerce membership levels
+6. Advanced Redirects - individual user redirects, WooCommerce product redirects, and LMS course redirects with dynamic URL placeholders
 7. Analytics - login analytics overview with total users, logins, and detailed per-user login statistics
 8. Tools - export/import settings as JSON, reset all options, and uninstall cleanup warning
 
@@ -210,6 +268,48 @@ This service is provided by LMS Crafter LTD:
 * [Privacy Policy](https://lmscrafter.com/privacy-policy/)
 
 == Changelog ==
+
+= 3.7.0 =
+* New: Supported Integrations showcase on Getting Started tab — auto-detects LearnDash, TutorLMS, LifterLMS, MemberPress, WooCommerce Memberships, Paid Memberships Pro, WooCommerce, and BuddyPress/BuddyBoss
+* Fixed: Critical bug — membership login redirects (MemberPress, WooCommerce Memberships, PMPro) were silently failing due to data structure mismatch
+* Improved: Standardized form field styling — consistent 40px height, 6px border-radius, and purple focus ring
+* Improved: Added focus-visible outlines and hover states on all interactive elements for better accessibility
+* Improved: Menu Keywords & Shortcodes section redesigned with purple badge styling and alternating row backgrounds
+* Improved: Avatar Ring Style presets now show visual selection feedback with checkmark overlay and dimmed inactive presets
+* Improved: URL fields in Role Redirects now show real-time inline validation indicators (green ✓ / red ✗)
+* Improved: Destructive actions (Reset, Import) now use styled confirmation modals with type-to-confirm for Reset
+* Improved: Sidebar active tab now shows a prominent left border accent
+* Improved: Quick Links cards on Getting Started tab now have hover lift effects
+* Improved: Subscribe button uses CSS class instead of inline styles
+* Improved: Live preview section has enhanced prominence with purple gradient background
+* Improved: Save Changes button hidden on read-only tabs (Getting Started, Analytics)
+* Developer: Preset buttons now use CSS classes instead of inline styles
+* Developer: Added 7 new i18n strings for confirmation modal
+
+= 3.6.1 =
+* Fixed: Replaced deprecated current_time('timestamp') with time() in analytics tracking (3 occurrences)
+* Fixed: Standardized first_login meta storage format to Unix timestamp across analytics and public classes
+* Fixed: Analytics pagination offset now correctly passed to user query for proper page navigation
+* Improved: User statistics query now uses WP_User_Query with meta_key ordering for efficient database-level sorting
+* Improved: Added strict type checking to all in_array role comparison calls
+
+= 3.6.0 =
+* New: Role-based Logout Redirects – send different roles to different pages after logout
+* New: Membership-based Logout Redirects – MemberPress and PMPro logout redirect support
+* New: TutorLMS course enrollment-based login redirects
+* New: LearnDash Group-based login redirects
+* New: WooCommerce Subscriptions-aware redirects – active subscribers get priority
+* New: First Login Redirect – redirect new users to an onboarding page on their first login
+* New: Dynamic URL placeholders – use {{username}}, {{user_slug}}, {{user_id}}, {{display_name}} in redirect URLs
+* New: Placeholder hints shown in all redirect URL input fields
+* New: Redesigned Membership Redirects tab with branded cards, toggle switches, and column headers
+* Fixed: MemberPress membership redirect not working for some configurations
+* Fixed: Membership redirect URLs now properly validated with wp_validate_redirect
+* Fixed: Membership level IDs properly cast to integers for reliable matching
+* Fixed: Removed aggressive cache-busting that disabled page caching for all logged-in users
+* Improved: Membership redirect no longer relies on wp_set_current_user() hack
+* Improved: Added all missing default option values to prevent undefined index notices
+* Developer: New lmsc_rsum_redirect_placeholders filter for custom URL placeholders
 
 = 3.5.0 =
 * New: Hide Admin Bar by Role feature - hide WordPress admin bar for specific user roles on the frontend
@@ -272,6 +372,9 @@ This service is provided by LMS Crafter LTD:
 * Improved: Security and performance
 
 == Upgrade Notice ==
+
+= 3.6.0 =
+Critical bug fix for MemberPress membership redirects not working. Also adds first-login redirect and dynamic URL placeholders. All settings preserved.
 
 = 3.4.0 =
 Major update with performance improvements, new onboarding wizard, and minified assets. All settings are preserved during upgrade.

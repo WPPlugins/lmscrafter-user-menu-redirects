@@ -2,7 +2,7 @@
  * LMSCrafter User Menu & Redirects - Admin Styles
  *
  * Modern, SaaS-like dashboard interface.
- * v3.5.0
+ * v3.6.1
  */
 
 :root {
@@ -120,6 +120,9 @@
     background: var(--rsum-primary-soft);
     color: var(--rsum-primary);
     font-weight: 600;
+    border-left: 3px solid var(--rsum-primary);
+    padding-left: 13px;
+    /* 16px - 3px border */
 }
 
 .rsum-nav-item .dashicons {
@@ -551,10 +554,12 @@
     outline: none;
 }
 
-.help-text {
-    font-size: 12px;
-    color: var(--rsum-text-light);
+.help-text,
+.rsum-field-description {
+    font-size: 13px;
+    color: #666;
     margin-top: 6px;
+    line-height: 1.5;
     display: block;
 }
 
@@ -812,6 +817,435 @@ input:checked+.rsum-slider:before {
     height: 1px;
     background: var(--rsum-border);
     margin: 24px 0;
+}
+
+/* DS-9: Quick links hover effects */
+.rsum-quick-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    text-decoration: none;
+    color: #1e1e1e;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+    cursor: pointer;
+}
+
+.rsum-quick-link:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    background: #eef2ff;
+    color: var(--rsum-primary);
+}
+
+.rsum-quick-link:hover .dashicons {
+    color: var(--rsum-primary) !important;
+}
+
+/* DS-10: Subscribe button styling */
+.rsum-subscribe-btn {
+    width: 100%;
+    padding: 14px 20px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #667eea;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.15s ease;
+}
+
+.rsum-subscribe-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+    background: #ffffff;
+}
+
+/* DS-14: Live preview prominence */
+.rsum-avatar-live-preview {
+    text-align: center;
+    padding: 24px;
+    margin-bottom: 20px;
+    background: linear-gradient(135deg, #f3f0ff, #e8e0ff);
+    border-radius: 10px;
+    border: 2px dashed #c4b5fd;
+}
+
+.rsum-avatar-live-preview .rsum-preview-label {
+    margin: 0 0 12px;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--rsum-primary);
+    font-weight: 700;
+}
+
+.rsum-avatar-live-preview .rsum-preview-subtitle {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--rsum-text-light);
+    font-style: italic;
+}
+
+/* DS-6 & DS-8: Hide mobile save button on read-only tabs */
+.rsum-mobile-actions.rsum-tab-readonly {
+    display: none;
+}
+
+/* DS-1: Consistent section-grid spacing token */
+.rsum-section-grid {
+    gap: 24px;
+}
+
+/* DS-2: Form field height & border radius consistency */
+.rsum-settings-wrapper .rsum-field input[type="text"],
+.rsum-settings-wrapper .rsum-field input[type="url"],
+.rsum-settings-wrapper .rsum-field input[type="email"],
+.rsum-settings-wrapper .rsum-field input[type="number"],
+.rsum-settings-wrapper .rsum-field select {
+    height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.rsum-settings-wrapper .rsum-field input[type="text"]:focus,
+.rsum-settings-wrapper .rsum-field input[type="url"]:focus,
+.rsum-settings-wrapper .rsum-field input[type="email"]:focus,
+.rsum-settings-wrapper .rsum-field input[type="number"]:focus,
+.rsum-settings-wrapper .rsum-field select:focus {
+    border-color: var(--rsum-primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    outline: none;
+}
+
+/* DS-5: Focus & hover states on interactive elements */
+.rsum-settings-wrapper input[type="checkbox"]:focus-visible,
+.rsum-settings-wrapper input[type="radio"]:focus-visible,
+.rsum-settings-wrapper .rsum-switch input:focus-visible+.rsum-slider {
+    outline: 2px solid var(--rsum-primary);
+    outline-offset: 2px;
+}
+
+.rsum-settings-wrapper .button:focus-visible {
+    outline: 2px solid var(--rsum-primary);
+    outline-offset: 2px;
+}
+
+.rsum-toggle-field:hover {
+    background: #f9fafb;
+    border-radius: 8px;
+    margin-left: -8px;
+    margin-right: -8px;
+    padding-left: 8px;
+    padding-right: 8px;
+    transition: background 0.15s ease;
+}
+
+/* DS-12: Menu Keywords table visual polish */
+.rsum-code-list li:nth-child(even) {
+    background: #f9fafb;
+}
+
+.rsum-code-list li:nth-child(odd) {
+    background: #ffffff;
+}
+
+.rsum-code-list code {
+    background: #ede9fe;
+    color: #7c3aed;
+    border: 1px solid #ddd6fe;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.rsum-code-list code:hover {
+    background: #ddd6fe;
+    transform: scale(1.02);
+}
+
+.rsum-code-list .rsum-copy-icon {
+    color: #9ca3af;
+    font-size: 14px;
+    cursor: pointer;
+    transition: color 0.15s;
+    margin-left: 4px;
+}
+
+.rsum-code-list .rsum-copy-icon:hover {
+    color: var(--rsum-primary);
+}
+
+/* DS-15: Avatar ring preset selection feedback */
+.rsum-preset-btn {
+    padding: 14px 10px;
+    border: 2px solid #e0e0e0;
+    border-radius: 10px;
+    background: #fff;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.rsum-preset-btn:hover {
+    border-color: #c4b5fd;
+    background: #faf5ff;
+    transform: translateY(-1px);
+}
+
+.rsum-preset-btn.rsum-preset-active {
+    border-color: var(--rsum-primary);
+    border-width: 3px;
+    background: #f5f3ff;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.rsum-preset-btn.rsum-preset-active::after {
+    content: "✓";
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: var(--rsum-primary);
+    color: #fff;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.rsum-presets-grid:has(.rsum-preset-active) .rsum-preset-btn:not(.rsum-preset-active) {
+    opacity: 0.65;
+}
+
+.rsum-preset-btn .rsum-preset-icon {
+    font-size: 26px;
+    display: block;
+    margin-bottom: 4px;
+}
+
+.rsum-preset-btn .rsum-preset-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.rsum-preset-btn .rsum-preset-desc {
+    color: #666;
+    font-size: 10px;
+    line-height: 1.2;
+    display: block;
+}
+
+/* DS-16: URL field inline validation */
+.rsum-role-url-wrapper {
+    position: relative;
+}
+
+.rsum-role-url-wrapper .rsum-url-status {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+.rsum-role-url-wrapper .rsum-url-status.rsum-url-valid {
+    opacity: 1;
+    color: #10b981;
+}
+
+.rsum-role-url-wrapper .rsum-url-status.rsum-url-invalid {
+    opacity: 1;
+    color: #ef4444;
+}
+
+.rsum-role-url-wrapper input.rsum-url-field-invalid {
+    border-color: #fecaca !important;
+    background: #fef2f2 !important;
+}
+
+.rsum-role-url-wrapper input.rsum-url-field-valid {
+    border-color: #a7f3d0 !important;
+}
+
+/* DS-20: Confirmation modal */
+.rsum-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: rsumFadeIn 0.15s ease-out;
+}
+
+@keyframes rsumFadeIn {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.rsum-modal {
+    background: #fff;
+    border-radius: 12px;
+    width: 440px;
+    max-width: 90vw;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    animation: rsumSlideUp 0.2s ease-out;
+    overflow: hidden;
+}
+
+@keyframes rsumSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.rsum-modal-header {
+    padding: 24px 24px 0;
+    text-align: center;
+}
+
+.rsum-modal-header .rsum-modal-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #fee2e2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.rsum-modal-header .rsum-modal-icon .dashicons {
+    color: #ef4444;
+    font-size: 24px;
+    width: 24px;
+    height: 24px;
+}
+
+.rsum-modal-header h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--rsum-text);
+}
+
+.rsum-modal-body {
+    padding: 16px 24px 0;
+    text-align: center;
+}
+
+.rsum-modal-body p {
+    color: var(--rsum-text-light);
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.rsum-modal-confirm-input {
+    margin-top: 16px;
+}
+
+.rsum-modal-confirm-input label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--rsum-text);
+    margin-bottom: 6px;
+}
+
+.rsum-modal-confirm-input input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 14px;
+    text-align: center;
+    letter-spacing: 2px;
+    font-weight: 600;
+}
+
+.rsum-modal-confirm-input input:focus {
+    border-color: #ef4444;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+}
+
+.rsum-modal-footer {
+    padding: 20px 24px 24px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+.rsum-modal-footer .button {
+    min-width: 120px;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-weight: 500;
+    font-size: 14px;
+    height: auto;
+    line-height: normal;
+    cursor: pointer;
+}
+
+.rsum-modal-footer .rsum-btn-cancel {
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    color: var(--rsum-text);
+}
+
+.rsum-modal-footer .rsum-btn-cancel:hover {
+    background: #e5e7eb;
+}
+
+.rsum-modal-footer .rsum-btn-danger {
+    background: #ef4444;
+    border: 1px solid #ef4444;
+    color: #fff;
+}
+
+.rsum-modal-footer .rsum-btn-danger:hover {
+    background: #dc2626;
+}
+
+.rsum-modal-footer .rsum-btn-danger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* Responsive */

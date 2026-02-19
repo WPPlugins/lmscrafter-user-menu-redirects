@@ -55,41 +55,25 @@ class LMSC_RSUM_Public {
             return;
         }
 
-        // Set DONOTCACHEPAGE constant for caching plugins
-        if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-            define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard cache constant
-        }
-
-        // WP Super Cache compatibility
-        if ( ! defined( 'DONOTCACHEDB' ) ) {
-            define( 'DONOTCACHEDB', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard cache constant
-        }
-
-        // W3 Total Cache - add no-cache headers
-        add_filter( 'w3tc_can_cache', '__return_false' );
-
-        // WP Rocket - exclude from caching
-        add_filter( 'rocket_cache_reject_uri', [ $this, 'cache_reject_uri' ] );
-
-        // LiteSpeed Cache
-        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- This is a LiteSpeed Cache hook we're calling, not defining
-        do_action( 'litespeed_control_set_nocache', 'user logged in with personalized menu' );
-
-        // Add Vary header for better cache handling
+        // Add Vary: Cookie header so caches can differentiate logged-in vs logged-out responses.
+        // We do NOT set aggressive no-cache headers — those destroy site performance.
+        // Caching plugins (WP Rocket, LiteSpeed, etc.) already handle logged-in users properly.
         add_action( 'send_headers', [ $this, 'add_cache_headers' ] );
     }
 
     /**
-     * Add cache-control headers for logged-in users.
+     * Add Vary: Cookie header for logged-in users.
+     *
+     * Only sends a lightweight Vary header to help CDNs and proxy caches
+     * differentiate between logged-in and logged-out responses.
+     * Does NOT send no-cache/no-store headers — those would kill page caching
+     * for all logged-in users across the entire site.
      *
      * @since 3.4.0
      * @return void
      */
     public function add_cache_headers(): void {
         if ( is_user_logged_in() && ! is_admin() ) {
-            header( 'Cache-Control: no-cache, no-store, must-revalidate, private' );
-            header( 'Pragma: no-cache' );
-            header( 'Expires: 0' );
             header( 'Vary: Cookie' );
         }
     }
@@ -102,10 +86,8 @@ class LMSC_RSUM_Public {
      * @return array<int, string>
      */
     public function cache_reject_uri( array $uris ): array {
-        // Pages with login/logout/profile functionality should not be cached
-        if ( is_user_logged_in() ) {
-            $uris[] = '(.*)'; // Exclude all pages for logged-in users
-        }
+        // Only exclude pages that actually use our dynamic menu content.
+        // WP Rocket handles logged-in user caching separately via its own settings.
         return $uris;
     }
 
@@ -529,7 +511,58 @@ class LMSC_RSUM_Public {
      * @return string
      */
     private function get_logout_url( string $redirect_url = '' ): string {
-        // Use global redirect if set and no per-item redirect
+        $user_id = get_current_user_id();
+
+        // If no per-item redirect is specified, check role/membership logout redirects
+        if ( empty( $redirect_url ) && $user_id ) {
+            $user = wp_get_current_user();
+
+            // 1. Role-based logout redirect
+            if ( ! empty( $this->options['role_logout_redirects'] ) ) {
+                foreach ( $this->options['role_logout_redirects'] as $rule ) {
+                    if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
+                        $redirect_url = $this->process_redirect_placeholders( $rule['url'], $user_id );
+                        break;
+                    }
+                }
+            }
+
+            // 2. Membership-based logout redirect (only if no role match)
+            if ( empty( $redirect_url ) && ! empty( $this->options['membership_logout_redirects'] ) ) {
+                $logout_redirects = $this->options['membership_logout_redirects'];
+                $found_membership = false;
+
+                // MemberPress
+                if ( ! $found_membership && ! empty( $logout_redirects['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
+                    $mepr_user = new \MeprUser( $user_id );
+                    foreach ( $logout_redirects['memberpress'] as $product_id => $rule ) {
+                        if ( is_string( $rule ) ) {
+                            $rule = [ 'url' => $rule, 'enabled' => ! empty( $rule ) ];
+                        }
+                        if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
+                            $redirect_url = $this->process_redirect_placeholders( $rule['url'], $user_id );
+                            $found_membership = true;
+                            break;
+                        }
+                    }
+                }
+
+                // PMPro
+                if ( ! $found_membership && ! empty( $logout_redirects['pmpro'] ) && function_exists( 'pmpro_hasMembershipLevel' ) ) {
+                    foreach ( $logout_redirects['pmpro'] as $level_id => $rule ) {
+                        if ( is_string( $rule ) ) {
+                            $rule = [ 'url' => $rule, 'enabled' => ! empty( $rule ) ];
+                        }
+                        if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && pmpro_hasMembershipLevel( (int) $level_id, $user_id ) ) {
+                            $redirect_url = $this->process_redirect_placeholders( $rule['url'], $user_id );
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Global logout redirect (fallback)
         if ( empty( $redirect_url ) && ! empty( $this->options['logout_redirect'] ) ) {
             $redirect_url = $this->options['logout_redirect'];
         }
@@ -723,7 +756,7 @@ class LMSC_RSUM_Public {
                 if ( $item['type'] === 'dashboard' ) {
                     if ( ! current_user_can( 'edit_posts' ) ) continue;
                 } else {
-                     if ( ! in_array( $item['role'], (array) $user->roles ) && ! current_user_can( $item['role'] ) ) continue;
+                     if ( ! in_array( $item['role'], (array) $user->roles, true ) && ! current_user_can( $item['role'] ) ) continue;
                 }
             }
 
@@ -946,25 +979,79 @@ class LMSC_RSUM_Public {
     }
 
     /**
+     * Process dynamic URL placeholders.
+     *
+     * Replaces {{username}}, {{user_slug}}, {{user_id}}, {{display_name}},
+     * {{home_url}}, and {{site_url}} in redirect URLs.
+     *
+     * @since 3.6.0
+     * @access private
+     * @param string $url     The URL containing placeholders.
+     * @param int    $user_id The user ID for replacement values.
+     * @return string Processed URL with placeholders replaced.
+     */
+    private function process_redirect_placeholders( string $url, int $user_id ): string {
+        if ( strpos( $url, '{{' ) === false ) {
+            return $url;
+        }
+
+        $user = get_userdata( $user_id );
+        if ( ! $user ) {
+            return $url;
+        }
+
+        $replacements = [
+            '{{username}}'     => $user->user_login,
+            '{{user_slug}}'    => $user->user_nicename,
+            '{{user_id}}'      => (string) $user->ID,
+            '{{display_name}}' => $user->display_name,
+            '{{home_url}}'     => home_url(),
+            '{{site_url}}'     => site_url(),
+        ];
+
+        /**
+         * Filter the dynamic URL placeholder replacements.
+         *
+         * @since 3.6.0
+         * @param array<string, string> $replacements Placeholder => value pairs.
+         * @param \WP_User              $user         The user object.
+         */
+        $replacements = apply_filters( 'lmsc_rsum_redirect_placeholders', $replacements, $user );
+
+        return str_replace(
+            array_keys( $replacements ),
+            array_map( 'rawurlencode', array_values( $replacements ) ),
+            $url
+        );
+    }
+
+    /**
      * Get redirect URL based on membership level.
      *
      * @since 3.2.0
      * @access private
+     * @param int $user_id User ID to check memberships for.
      * @return string|null Redirect URL or null if no match.
      */
-    private function get_membership_redirect_url(): ?string {
-        if ( ! is_user_logged_in() || empty( $this->options['membership_redirects'] ) ) {
+    private function get_membership_redirect_url( int $user_id = 0 ): ?string {
+        if ( empty( $user_id ) ) {
+            $user_id = get_current_user_id();
+        }
+
+        if ( empty( $user_id ) || empty( $this->options['membership_redirects'] ) ) {
             return null;
         }
 
-        $user_id = get_current_user_id();
         $redirects = $this->options['membership_redirects'];
 
         // 1. MemberPress
         if ( ! empty( $redirects['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
             $mepr_user = new \MeprUser( $user_id );
-            foreach ( $redirects['memberpress'] as $product_id => $url ) {
-                if ( $mepr_user->is_active_on_membership( $product_id ) && ! empty( $url ) ) {
+            foreach ( $redirects['memberpress'] as $product_id => $rule ) {
+                // Handle both new format {url, enabled} and legacy string format.
+                $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
+                $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
+                if ( $enabled && ! empty( $url ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
                     return $url;
                 }
             }
@@ -972,8 +1059,10 @@ class LMSC_RSUM_Public {
 
         // 2. WooCommerce Memberships
         if ( ! empty( $redirects['wc_memberships'] ) && function_exists( 'wc_memberships_is_user_member' ) ) {
-            foreach ( $redirects['wc_memberships'] as $plan_id => $url ) {
-                if ( wc_memberships_is_user_member( $user_id, $plan_id ) && ! empty( $url ) ) {
+            foreach ( $redirects['wc_memberships'] as $plan_id => $rule ) {
+                $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
+                $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
+                if ( $enabled && ! empty( $url ) && wc_memberships_is_user_member( $user_id, (int) $plan_id ) ) {
                     return $url;
                 }
             }
@@ -981,8 +1070,10 @@ class LMSC_RSUM_Public {
 
         // 3. Paid Memberships Pro
         if ( ! empty( $redirects['pmpro'] ) && function_exists( 'pmpro_hasMembershipLevel' ) ) {
-            foreach ( $redirects['pmpro'] as $level_id => $url ) {
-                if ( pmpro_hasMembershipLevel( $level_id, $user_id ) && ! empty( $url ) ) {
+            foreach ( $redirects['pmpro'] as $level_id => $rule ) {
+                $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
+                $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
+                if ( $enabled && ! empty( $url ) && pmpro_hasMembershipLevel( (int) $level_id, $user_id ) ) {
                     return $url;
                 }
             }
@@ -1025,26 +1116,64 @@ class LMSC_RSUM_Public {
         if ( ! empty( $this->options['user_redirects'] ) ) {
             foreach ( $this->options['user_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && (int) $rule['user_id'] === $user->ID && ! empty( $rule['url'] ) ) {
-                    return wp_validate_redirect( esc_url_raw( $rule['url'] ), $redirect_to );
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
         }
 
-        // 2. WooCommerce Product-Based (Priority: High)
-        if ( ! empty( $this->options['wc_product_redirects'] ) && class_exists( 'WooCommerce' ) ) {
+        // 1.5. First Login Redirect (Priority: Very High)
+        if ( ! empty( $this->options['first_login_redirect'] ) ) {
+            $first_login = get_user_meta( $user->ID, 'lmsc_rsum_first_login', true );
+            if ( empty( $first_login ) ) {
+                // Mark first login so this redirect only fires once.
+                // This is set here explicitly so it doesn't depend on the analytics class.
+                update_user_meta( $user->ID, 'lmsc_rsum_first_login', time() );
+                $url = $this->process_redirect_placeholders( $this->options['first_login_redirect'], $user->ID );
+                return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+            }
+        }
+
+        // 2. WooCommerce Product & Subscription-Based (Priority: High)
+        if ( class_exists( 'WooCommerce' ) && ! empty( $this->options['wc_product_redirects'] ) ) {
+            $has_subscriptions = class_exists( 'WC_Subscriptions' ) && function_exists( 'wcs_user_has_subscription' );
+
             foreach ( $this->options['wc_product_redirects'] as $rule ) {
-                if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && wc_customer_bought_product( $user->user_email, $user->ID, $rule['product_id'] ) ) {
-                    return wp_validate_redirect( esc_url_raw( $rule['url'] ), $redirect_to );
+                if ( empty( $rule['enabled'] ) || empty( $rule['url'] ) ) {
+                    continue;
+                }
+
+                // Check subscriptions first (active subscriptions take priority over one-time purchases)
+                $match = false;
+                if ( $has_subscriptions && wcs_user_has_subscription( $user->ID, (int) $rule['product_id'], 'active' ) ) {
+                    $match = true;
+                } elseif ( wc_customer_bought_product( $user->user_email, $user->ID, $rule['product_id'] ) ) {
+                    $match = true;
+                }
+
+                if ( $match ) {
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
         }
 
         // 3. LMS Course-Based (Priority: Medium-High)
-        // LearnDash
+        // LearnDash Courses
         if ( ! empty( $this->options['learndash_redirects'] ) && class_exists( 'SFWD_LMS' ) ) {
             foreach ( $this->options['learndash_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && sfwd_lms_has_access( $rule['course_id'], $user->ID ) ) {
-                    return wp_validate_redirect( esc_url_raw( $rule['url'] ), $redirect_to );
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+                }
+            }
+        }
+        // LearnDash Groups
+        if ( ! empty( $this->options['learndash_group_redirects'] ) && class_exists( 'SFWD_LMS' ) && function_exists( 'learndash_is_user_in_group' ) ) {
+            foreach ( $this->options['learndash_group_redirects'] as $rule ) {
+                if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && learndash_is_user_in_group( $user->ID, (int) $rule['group_id'] ) ) {
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
         }
@@ -1052,36 +1181,40 @@ class LMSC_RSUM_Public {
         if ( ! empty( $this->options['lifterlms_redirects'] ) && class_exists( 'LifterLMS' ) ) {
             foreach ( $this->options['lifterlms_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && llms_is_user_enrolled( $user->ID, $rule['course_id'] ) ) {
-                    return wp_validate_redirect( esc_url_raw( $rule['url'] ), $redirect_to );
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+                }
+            }
+        }
+        // TutorLMS
+        if ( ! empty( $this->options['tutorlms_redirects'] ) && function_exists( 'tutor_utils' ) ) {
+            foreach ( $this->options['tutorlms_redirects'] as $rule ) {
+                if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && tutor_utils()->is_enrolled( (int) $rule['course_id'], $user->ID ) ) {
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
         }
 
         // 4. Membership Based Redirection (Priority: Medium)
-        // ... (Existing logic below)
-        $original_user_id = get_current_user_id();
-        wp_set_current_user( $user->ID );
-        
-        $membership_url = $this->get_membership_redirect_url();
-        
-        if ( $original_user_id ) {
-            wp_set_current_user( $original_user_id );
-        }
+        $membership_url = $this->get_membership_redirect_url( $user->ID );
 
         if ( ! empty( $membership_url ) ) {
-            return $membership_url;
+            $membership_url = $this->process_redirect_placeholders( $membership_url, $user->ID );
+            return wp_validate_redirect( esc_url_raw( $membership_url ), $redirect_to );
         }
 
         // 5. Role Based Redirection (Priority: Medium-Low)
         if ( ! empty( $this->options['role_redirects'] ) ) {
             foreach ( $this->options['role_redirects'] as $rule ) {
-                if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles ) && ! empty( $rule['url'] ) ) {
-                    return wp_validate_redirect( esc_url_raw( $rule['url'] ), $redirect_to );
+                if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
         }
 
-        // 3. Global Login Redirect (Priority: Low)
+        // 6. Global Login Redirect (Priority: Low)
         // Only if no specific redirect was requested in the URL (e.g. via ?redirect_to=)
         // OR if the requested redirect is just the admin dashboard (default)
         if ( empty( $redirect_to ) || $redirect_to === admin_url() || $redirect_to === admin_url( 'profile.php' ) ) {
@@ -1103,10 +1236,89 @@ class LMSC_RSUM_Public {
                 case 'custom':
                 default:
                     if ( ! empty( $this->options['login_redirect'] ) ) {
-                        return wp_validate_redirect( esc_url_raw( $this->options['login_redirect'] ), home_url() );
+                        $url = $this->process_redirect_placeholders( $this->options['login_redirect'], $user->ID );
+                        return wp_validate_redirect( esc_url_raw( $url ), home_url() );
                     }
                     break;
             }
+        }
+
+        return $redirect_to;
+    }
+
+    /**
+     * Filter logout redirect.
+     *
+     * Determines where users go after logout, with role and membership awareness.
+     *
+     * @since 3.6.0
+     * @param string $redirect_to Requested redirect URL.
+     * @param string $request     Original request URL.
+     * @param object $user        User object (WP_User before logout completes).
+     * @return string
+     */
+    public function filter_logout_redirect( string $redirect_to, string $request, $user ): string {
+        if ( ! ( $user instanceof \WP_User ) ) {
+            return $redirect_to;
+        }
+
+        // 1. Membership-based logout redirect
+        if ( ! empty( $this->options['membership_logout_redirects'] ) ) {
+            $logout_redirects = $this->options['membership_logout_redirects'];
+
+            // MemberPress
+            if ( ! empty( $logout_redirects['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
+                $mepr_user = new \MeprUser( $user->ID );
+                foreach ( $logout_redirects['memberpress'] as $product_id => $rule ) {
+                    if ( is_string( $rule ) ) {
+                        $rule = [ 'url' => $rule, 'enabled' => ! empty( $rule ) ];
+                    }
+                    if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
+                        $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                        return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+                    }
+                }
+            }
+
+            // Paid Memberships Pro
+            if ( ! empty( $logout_redirects['pmpro'] ) && function_exists( 'pmpro_hasMembershipLevel' ) ) {
+                foreach ( $logout_redirects['pmpro'] as $level_id => $rule ) {
+                    if ( is_string( $rule ) ) {
+                        $rule = [ 'url' => $rule, 'enabled' => ! empty( $rule ) ];
+                    }
+                    if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && pmpro_hasMembershipLevel( (int) $level_id, $user->ID ) ) {
+                        $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                        return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+                    }
+                }
+            }
+        }
+
+        // 2. Role-based logout redirect
+        if ( ! empty( $this->options['role_logout_redirects'] ) ) {
+            foreach ( $this->options['role_logout_redirects'] as $rule ) {
+                if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
+                    $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+                }
+            }
+        }
+
+        // 3. Global logout redirect (fallback)
+        $logout_type = $this->options['logout_redirect_type'] ?? 'custom';
+
+        switch ( $logout_type ) {
+            case 'home':
+                return home_url();
+            case 'login':
+                return wp_login_url();
+            case 'custom':
+            default:
+                if ( ! empty( $this->options['logout_redirect'] ) ) {
+                    $url = $this->process_redirect_placeholders( $this->options['logout_redirect'], $user->ID );
+                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+                }
+                break;
         }
 
         return $redirect_to;

@@ -34,7 +34,7 @@ class LMSC_RSUM_Analytics {
      */
     public function track_user_login( string $user_login, \WP_User $user ): void {
         $user_id = $user->ID;
-        $now = current_time( 'timestamp' );
+        $now = time();
 
         // Migrate old data if needed
         $this->maybe_migrate_user_meta( $user_id );
@@ -83,28 +83,41 @@ class LMSC_RSUM_Analytics {
     /**
      * Get all users with login statistics.
      *
+     * Uses WP_User_Query with meta_key ordering for efficient database-level
+     * pagination instead of fetching all users into memory.
+     *
      * @since 3.5.0
-     * @param int $limit Number of users to return. 0 for all.
+     * @param int    $limit   Number of users to return. 0 for all.
      * @param string $orderby Order by field (login_count, last_login).
+     * @param int    $offset  Number of users to skip (for pagination).
      * @return array<int, array<string, mixed>>
      */
-    public function get_all_users_stats( int $limit = 0, string $orderby = 'last_login' ): array {
+    public function get_all_users_stats( int $limit = 0, string $orderby = 'last_login', int $offset = 0 ): array {
+        $meta_key = $orderby === 'login_count' ? 'lmsc_rsum_login_count' : 'lmsc_rsum_last_login';
+
         $args = [
-            'fields' => [ 'ID', 'user_login', 'user_email', 'display_name' ],
+            'fields'   => [ 'ID', 'user_login', 'user_email', 'display_name' ],
+            'meta_key' => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            'orderby'  => 'meta_value_num',
+            'order'    => 'DESC',
         ];
 
         if ( $limit > 0 ) {
             $args['number'] = $limit;
         }
 
+        if ( $offset > 0 ) {
+            $args['offset'] = $offset;
+        }
+
         $users = get_users( $args );
         $stats = [];
 
         foreach ( $users as $user ) {
-            $this->maybe_migrate_user_meta( $user->ID ); // Ensure data available
+            $this->maybe_migrate_user_meta( $user->ID );
 
             $login_count = (int) get_user_meta( $user->ID, 'lmsc_rsum_login_count', true );
-            $last_login = get_user_meta( $user->ID, 'lmsc_rsum_last_login', true );
+            $last_login  = get_user_meta( $user->ID, 'lmsc_rsum_last_login', true );
             $first_login = get_user_meta( $user->ID, 'lmsc_rsum_first_login', true );
 
             $stats[] = [
@@ -116,18 +129,6 @@ class LMSC_RSUM_Analytics {
                 'last_login'   => $last_login ? (int) $last_login : 0,
                 'first_login'  => $first_login ? (int) $first_login : 0,
             ];
-        }
-
-        // Sort by specified field
-        usort( $stats, function( $a, $b ) use ( $orderby ) {
-            if ( $orderby === 'login_count' ) {
-                return $b['login_count'] - $a['login_count'];
-            }
-            return $b['last_login'] - $a['last_login'];
-        });
-
-        if ( $limit > 0 ) {
-            $stats = array_slice( $stats, 0, $limit );
         }
 
         return $stats;
@@ -142,7 +143,7 @@ class LMSC_RSUM_Analytics {
     public function get_dashboard_stats(): array {
         global $wpdb;
 
-        $now = current_time( 'timestamp' );
+        $now = time();
         $today_start = strtotime( 'today midnight', $now );
         $week_start = strtotime( '-7 days', $now );
 
@@ -256,7 +257,7 @@ class LMSC_RSUM_Analytics {
             return __( 'Never', 'lmscrafter-user-menu-redirects' );
         }
 
-        $now = current_time( 'timestamp' );
+        $now = time();
         $diff = $now - $timestamp;
 
         if ( $diff < 60 ) {
@@ -291,14 +292,14 @@ class LMSC_RSUM_Analytics {
             $stats = $this->get_dashboard_stats();
             wp_send_json_success( $stats );
         } elseif ( $type === 'users' ) {
-            $page = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
+            $page     = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
             $per_page = 20;
-            $offset = ( $page - 1 ) * $per_page;
-            
-            $users = $this->get_all_users_stats( $per_page );
+            $offset   = ( $page - 1 ) * $per_page;
+
+            $users = $this->get_all_users_stats( $per_page, 'last_login', $offset );
             wp_send_json_success( [
-                'users' => $users,
-                'page' => $page,
+                'users'    => $users,
+                'page'     => $page,
                 'per_page' => $per_page,
             ] );
         } else {

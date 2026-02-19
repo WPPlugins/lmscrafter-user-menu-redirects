@@ -218,6 +218,9 @@ class LMSC_RSUM_Core {
 
         // Login redirect
         $this->loader->add_filter( 'login_redirect', $public, 'filter_login_redirect', 99, 3 );
+
+        // Logout redirect (role-based, membership-based)
+        $this->loader->add_filter( 'logout_redirect', $public, 'filter_logout_redirect', 99, 3 );
     }
 
     /**

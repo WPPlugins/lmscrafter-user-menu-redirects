@@ -1,20 +1,22 @@
 === LMSCrafter User Menu & Redirects ===
 Contributors: mmubashirtaqi, lmscrafter
-Tags: login redirect, user menu, menu visibility, login logout, role based redirect
+Tags: login menu, login redirect, logout menu, logout redirect, menu visibility
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.7.0
+Stable tag: 3.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The most complete user menu & login redirect plugin. Add login, logout, avatar & username to any menu. Redirect by role, membership, or user. Control menu visibility by role.
+Add login, logout, avatar & username to any menu. Smart login redirects by role, membership, or user. Menu visibility control by role.
 
 == Description ==
 
 **LMSCrafter User Menu & Redirects** is the ultimate WordPress plugin for building dynamic user menus, smart login/logout redirections, and role-based menu visibility — all from one place. Perfect for membership sites, LMS platforms, WooCommerce stores, and communities.
 
 ⭐ **Trusted by 5,000+ Sites** | 🔒 **Security First** | 🚀 **Performance Optimized**
+
+🛡️ **[View Certification Report](https://lmscrafter.com/lmscrafter-user-menu-redirects-certification/)** — 96 tests performed, 10/10 security score, fully certified for production use.
 
 = 🧭 Four Pillars, One Plugin =
 
@@ -269,6 +271,18 @@ This service is provided by LMS Crafter LTD:
 
 == Changelog ==
 
+= 3.7.2 =
+* New: WooCommerce login redirect compatibility — plugin redirects now work via WooCommerce My Account login form
+* New: MemberPress login redirect compatibility — plugin redirects now work via MemberPress login forms
+* Fixed: First login redirect race condition — analytics tracking was prematurely setting the first-login meta, preventing the redirect from triggering
+* Fixed: First login meta key typo in test utilities
+* Certified: Full production certification — 96 tests passed, 10/10 security score. [View report](https://lmscrafter.com/lmscrafter-user-menu-redirects-certification/)
+
+= 3.7.1 =
+* Fixed: Critical error when MemberPress membership redirect is configured — wrapped all third-party API calls in try/catch
+* Fixed: Plugin settings being overwritten on update due to migration logic running on every page load
+* Fixed: Review request notice now shows after 30 days instead of 7 days
+
 = 3.7.0 =
 * New: Supported Integrations showcase on Getting Started tab — auto-detects LearnDash, TutorLMS, LifterLMS, MemberPress, WooCommerce Memberships, Paid Memberships Pro, WooCommerce, and BuddyPress/BuddyBoss
 * Fixed: Critical bug — membership login redirects (MemberPress, WooCommerce Memberships, PMPro) were silently failing due to data structure mismatch
@@ -372,6 +386,9 @@ This service is provided by LMS Crafter LTD:
 * Improved: Security and performance
 
 == Upgrade Notice ==
+
+= 3.7.2 =
+Adds WooCommerce & MemberPress login redirect compatibility. Fixes first-login redirect race condition. Fully certified for production use.
 
 = 3.6.0 =
 Critical bug fix for MemberPress membership redirects not working. Also adds first-login redirect and dynamic URL placeholders. All settings preserved.

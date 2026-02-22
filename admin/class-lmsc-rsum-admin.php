@@ -306,7 +306,7 @@ class LMSC_RSUM_Admin {
             return;
         }
 
-        // Check if plugin has been active for 7 days
+        // Check if plugin has been active for 30 days
         $installed_time = get_option( 'lmsc_rsum_installed_time' );
         if ( ! $installed_time ) {
             update_option( 'lmsc_rsum_installed_time', time() );
@@ -314,7 +314,7 @@ class LMSC_RSUM_Admin {
         }
 
         $days_active = ( time() - $installed_time ) / DAY_IN_SECONDS;
-        if ( $days_active < 7 ) {
+        if ( $days_active < 30 ) {
             return;
         }
 

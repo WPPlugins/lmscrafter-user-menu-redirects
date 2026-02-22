@@ -519,6 +519,72 @@
     }
 
     /**
+     * Avatar Live Preview — dynamically updates the preview image
+     * when appearance settings change.
+     */
+    function initAvatarLivePreview() {
+        var $img = $('.rsum-avatar-preview-img');
+        if (!$img.length) return;
+
+        function updatePreview() {
+            var style = $('#rsum_avatar_style').val() || 'circle';
+            var bWidth = parseInt($('#rsum_avatar_border_width').val(), 10) || 0;
+            var bType = $('#rsum_avatar_border_type').val() || 'solid';
+
+            // Shape
+            var radius = style === 'circle' ? '50%' : (style === 'rounded' ? '8px' : '0');
+            $img.css('border-radius', radius);
+
+            // Border
+            if (bWidth > 0) {
+                if (bType === 'gradient') {
+                    // Gradient ring: use box-shadow trick or outline
+                    var gStart = $('input[name="lmsc_rsum_options[avatar_gradient_start]"]').val() || '#667eea';
+                    var gEnd = $('input[name="lmsc_rsum_options[avatar_gradient_end]"]').val() || '#764ba2';
+                    var gAngle = $('input[name="lmsc_rsum_options[avatar_gradient_angle]"]').val() || '135';
+                    $img.css({
+                        'border': bWidth + 'px solid transparent',
+                        'background-image': 'linear-gradient(white, white), linear-gradient(' + gAngle + 'deg, ' + gStart + ', ' + gEnd + ')',
+                        'background-origin': 'border-box',
+                        'background-clip': 'padding-box, border-box'
+                    });
+                } else {
+                    var bColor = $('#rsum_avatar_border_color').val() || '#ffffff';
+                    $img.css({
+                        'border': bWidth + 'px solid ' + bColor,
+                        'background-image': 'none',
+                        'background-clip': 'unset'
+                    });
+                }
+            } else {
+                $img.css({
+                    'border': 'none',
+                    'background-image': 'none',
+                    'background-clip': 'unset'
+                });
+            }
+        }
+
+        // Bind to all relevant fields
+        $('#rsum_avatar_style, #rsum_avatar_border_width, #rsum_avatar_border_type').on('change', updatePreview);
+        $('#rsum_avatar_border_color').on('input change', updatePreview);
+        $('input[name="lmsc_rsum_options[avatar_gradient_start]"], input[name="lmsc_rsum_options[avatar_gradient_end]"], input[name="lmsc_rsum_options[avatar_gradient_angle]"]').on('input change', updatePreview);
+
+        // WordPress color picker fires 'irischange' event
+        $(document).on('irischange', '#rsum_avatar_border_color, input[name="lmsc_rsum_options[avatar_gradient_start]"], input[name="lmsc_rsum_options[avatar_gradient_end]"]', function () {
+            updatePreview();
+        });
+
+        // Preset buttons also change values
+        $(document).on('click', '.rsum-preset-btn', function () {
+            setTimeout(updatePreview, 50);
+        });
+
+        // Run once on load
+        updatePreview();
+    }
+
+    /**
      * Initialize all handlers on document ready
      */
     $(document).ready(function () {
@@ -532,6 +598,7 @@
         initBulkToggle();
         initAriaLabels();
         initUrlValidation();
+        initAvatarLivePreview();
     });
 
 })(jQuery);

@@ -135,7 +135,7 @@ class LMSC_RSUM_Security {
             // Check for subdomain match
             $is_allowed = false;
             foreach ( $allowed_hosts as $allowed ) {
-                if ( str_ends_with( $host, '.' . $allowed ) ) {
+                if ( substr( $host, -strlen( '.' . $allowed ) ) === '.' . $allowed ) {
                     $is_allowed = true;
                     break;
                 }

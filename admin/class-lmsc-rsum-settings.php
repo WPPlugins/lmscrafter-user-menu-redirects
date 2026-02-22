@@ -241,9 +241,18 @@ class LMSC_RSUM_Settings {
         if ( isset( $input['membership_redirects'] ) && is_array( $input['membership_redirects'] ) ) {
             foreach ( $input['membership_redirects'] as $plugin => $rules ) {
                 if ( is_array( $rules ) ) {
-                    foreach ( $rules as $level_id => $url ) {
-                        if ( ! empty( $url ) ) {
-                            $sanitized['membership_redirects'][$plugin][$level_id] = esc_url_raw( $url );
+                    foreach ( $rules as $level_id => $rule ) {
+                        if ( is_array( $rule ) && ! empty( $rule['url'] ) ) {
+                            $sanitized['membership_redirects'][$plugin][$level_id] = [
+                                'url'     => esc_url_raw( $rule['url'] ),
+                                'enabled' => ! empty( $rule['enabled'] ),
+                            ];
+                        } elseif ( is_string( $rule ) && ! empty( $rule ) ) {
+                            // Legacy string format
+                            $sanitized['membership_redirects'][$plugin][$level_id] = [
+                                'url'     => esc_url_raw( $rule ),
+                                'enabled' => true,
+                            ];
                         }
                     }
                 }
@@ -2127,26 +2136,38 @@ class LMSC_RSUM_Settings {
         $plugin_data = [];
 
         if ( $plugins['memberpress']['active'] && class_exists( 'MeprProduct' ) ) {
-            $products = \MeprProduct::get_all();
-            $plugin_data['memberpress'] = [];
-            foreach ( $products as $product ) {
-                $plugin_data['memberpress'][ $product->ID ] = $product->post_title;
+            try {
+                $products = \MeprProduct::get_all();
+                $plugin_data['memberpress'] = [];
+                foreach ( $products as $product ) {
+                    $plugin_data['memberpress'][ $product->ID ] = $product->post_title;
+                }
+            } catch ( \Throwable $e ) {
+                $plugin_data['memberpress'] = [];
             }
         }
 
         if ( $plugins['wc_memberships']['active'] && function_exists( 'wc_memberships_get_membership_plans' ) ) {
-            $plans = wc_memberships_get_membership_plans();
-            $plugin_data['wc_memberships'] = [];
-            foreach ( $plans as $plan ) {
-                $plugin_data['wc_memberships'][ $plan->get_id() ] = $plan->get_name();
+            try {
+                $plans = wc_memberships_get_membership_plans();
+                $plugin_data['wc_memberships'] = [];
+                foreach ( $plans as $plan ) {
+                    $plugin_data['wc_memberships'][ $plan->get_id() ] = $plan->get_name();
+                }
+            } catch ( \Throwable $e ) {
+                $plugin_data['wc_memberships'] = [];
             }
         }
 
         if ( $plugins['pmpro']['active'] && function_exists( 'pmpro_getAllLevels' ) ) {
-            $levels = pmpro_getAllLevels( true, true );
-            $plugin_data['pmpro'] = [];
-            foreach ( $levels as $level ) {
-                $plugin_data['pmpro'][ $level->id ] = $level->name;
+            try {
+                $levels = pmpro_getAllLevels( true, true );
+                $plugin_data['pmpro'] = [];
+                foreach ( $levels as $level ) {
+                    $plugin_data['pmpro'][ $level->id ] = $level->name;
+                }
+            } catch ( \Throwable $e ) {
+                $plugin_data['pmpro'] = [];
             }
         }
 

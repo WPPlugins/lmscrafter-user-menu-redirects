@@ -60,11 +60,18 @@ class LMSC_RSUM_Core {
      * @return array<string, mixed>
      */
     public function get_options(): array {
-        // Migration logic: Check if old option exists
+        // Migration logic: Check if old option exists and merge (not overwrite)
         $old_options = get_option( 'rsum_options' );
-        if ( false !== $old_options ) {
-             update_option( 'lmsc_rsum_options', $old_options );
-             delete_option( 'rsum_options' );
+        if ( false !== $old_options && is_array( $old_options ) ) {
+            $current = get_option( 'lmsc_rsum_options', [] );
+            if ( is_array( $current ) ) {
+                // Merge old into current — current takes priority
+                $merged = wp_parse_args( $current, $old_options );
+                update_option( 'lmsc_rsum_options', $merged );
+            } else {
+                update_option( 'lmsc_rsum_options', $old_options );
+            }
+            delete_option( 'rsum_options' );
         }
 
         $saved_options = get_option( 'lmsc_rsum_options', [] );
@@ -221,6 +228,14 @@ class LMSC_RSUM_Core {
 
         // Logout redirect (role-based, membership-based)
         $this->loader->add_filter( 'logout_redirect', $public, 'filter_logout_redirect', 99, 3 );
+
+        // WooCommerce login redirect compatibility (Added in 3.7.2)
+        // WooCommerce uses its own 'woocommerce_login_redirect' filter instead of 'login_redirect'
+        $this->loader->add_filter( 'woocommerce_login_redirect', $public, 'filter_wc_login_redirect', 99, 2 );
+
+        // MemberPress login redirect compatibility (Added in 3.7.2)
+        // MemberPress uses 'mepr_process_login_redirect_url' instead of 'login_redirect'
+        $this->loader->add_filter( 'mepr_process_login_redirect_url', $public, 'filter_mepr_login_redirect', 99, 2 );
     }
 
     /**

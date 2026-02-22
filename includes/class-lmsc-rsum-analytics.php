@@ -46,11 +46,12 @@ class LMSC_RSUM_Analytics {
         // Update last login
         update_user_meta( $user_id, 'lmsc_rsum_last_login', $now );
 
-        // Set first login if not already set
-        $first_login = get_user_meta( $user_id, 'lmsc_rsum_first_login', true );
-        if ( empty( $first_login ) ) {
-            update_user_meta( $user_id, 'lmsc_rsum_first_login', $now );
-        }
+        // Note: We intentionally do NOT set lmsc_rsum_first_login here.
+        // The wp_login action fires BEFORE the login_redirect filter, so setting
+        // the meta here would prevent the first login redirect from ever triggering.
+        // The first login meta is managed by filter_login_redirect() in the public class,
+        // which checks and sets it during the redirect decision process.
+        // If analytics needs to know if this was a first login, check login_count === 1.
     }
 
     /**

@@ -194,13 +194,21 @@ class LMSC_RSUM_Public {
 
         // Avatar shape
         $avatar_style = $this->options['avatar_style'] ?? 'circle';
-        $border_radius = match( $avatar_style ) {
-            'circle'  => '50%',
-            'rounded' => '8px',
-            'square'  => '0',
-            'hexagon' => '0', // Hexagon uses clip-path
-            default   => '50%',
-        };
+        switch ( $avatar_style ) {
+            case 'circle':
+                $border_radius = '50%';
+                break;
+            case 'rounded':
+                $border_radius = '8px';
+                break;
+            case 'square':
+            case 'hexagon': // Hexagon uses clip-path
+                $border_radius = '0';
+                break;
+            default:
+                $border_radius = '50%';
+                break;
+        }
 
         // Avatar border
         $border_width = absint( $this->options['avatar_border_width'] ?? 2 );
@@ -563,8 +571,23 @@ class LMSC_RSUM_Public {
         }
 
         // 3. Global logout redirect (fallback)
-        if ( empty( $redirect_url ) && ! empty( $this->options['logout_redirect'] ) ) {
-            $redirect_url = $this->options['logout_redirect'];
+        if ( empty( $redirect_url ) ) {
+            $logout_type = $this->options['logout_redirect_type'] ?? 'custom';
+
+            switch ( $logout_type ) {
+                case 'home':
+                    $redirect_url = home_url();
+                    break;
+                case 'login':
+                    $redirect_url = wp_login_url();
+                    break;
+                case 'custom':
+                default:
+                    if ( ! empty( $this->options['logout_redirect'] ) ) {
+                        $redirect_url = $this->options['logout_redirect'];
+                    }
+                    break;
+            }
         }
 
         return wp_logout_url( $redirect_url );
@@ -1044,39 +1067,44 @@ class LMSC_RSUM_Public {
 
         $redirects = $this->options['membership_redirects'];
 
-        // 1. MemberPress
-        if ( ! empty( $redirects['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
-            $mepr_user = new \MeprUser( $user_id );
-            foreach ( $redirects['memberpress'] as $product_id => $rule ) {
-                // Handle both new format {url, enabled} and legacy string format.
-                $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
-                $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
-                if ( $enabled && ! empty( $url ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
-                    return $url;
+        try {
+            // 1. MemberPress
+            if ( ! empty( $redirects['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
+                $mepr_user = new \MeprUser( $user_id );
+                foreach ( $redirects['memberpress'] as $product_id => $rule ) {
+                    // Handle both new format {url, enabled} and legacy string format.
+                    $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
+                    $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
+                    if ( $enabled && ! empty( $url ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
+                        return $url;
+                    }
                 }
             }
-        }
 
-        // 2. WooCommerce Memberships
-        if ( ! empty( $redirects['wc_memberships'] ) && function_exists( 'wc_memberships_is_user_member' ) ) {
-            foreach ( $redirects['wc_memberships'] as $plan_id => $rule ) {
-                $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
-                $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
-                if ( $enabled && ! empty( $url ) && wc_memberships_is_user_member( $user_id, (int) $plan_id ) ) {
-                    return $url;
+            // 2. WooCommerce Memberships
+            if ( ! empty( $redirects['wc_memberships'] ) && function_exists( 'wc_memberships_is_user_member' ) ) {
+                foreach ( $redirects['wc_memberships'] as $plan_id => $rule ) {
+                    $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
+                    $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
+                    if ( $enabled && ! empty( $url ) && wc_memberships_is_user_member( $user_id, (int) $plan_id ) ) {
+                        return $url;
+                    }
                 }
             }
-        }
 
-        // 3. Paid Memberships Pro
-        if ( ! empty( $redirects['pmpro'] ) && function_exists( 'pmpro_hasMembershipLevel' ) ) {
-            foreach ( $redirects['pmpro'] as $level_id => $rule ) {
-                $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
-                $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
-                if ( $enabled && ! empty( $url ) && pmpro_hasMembershipLevel( (int) $level_id, $user_id ) ) {
-                    return $url;
+            // 3. Paid Memberships Pro
+            if ( ! empty( $redirects['pmpro'] ) && function_exists( 'pmpro_hasMembershipLevel' ) ) {
+                foreach ( $redirects['pmpro'] as $level_id => $rule ) {
+                    $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
+                    $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
+                    if ( $enabled && ! empty( $url ) && pmpro_hasMembershipLevel( (int) $level_id, $user_id ) ) {
+                        return $url;
+                    }
                 }
             }
+        } catch ( \Throwable $e ) {
+            // Silently fail — do not crash the site for a redirect.
+            return null;
         }
 
         return null;
@@ -1244,6 +1272,56 @@ class LMSC_RSUM_Public {
         }
 
         return $redirect_to;
+    }
+
+    /**
+     * Filter WooCommerce login redirect.
+     *
+     * WooCommerce processes logins via its own form handler and applies
+     * the 'woocommerce_login_redirect' filter instead of the standard
+     * 'login_redirect'. This method bridges the gap so our redirect rules
+     * also apply to WooCommerce My Account logins.
+     *
+     * @since 3.7.2
+     * @param string  $redirect The redirect URL from WooCommerce.
+     * @param WP_User $user     The authenticated user object.
+     * @return string
+     */
+    public function filter_wc_login_redirect( string $redirect, $user ): string {
+        if ( ! ( $user instanceof \WP_User ) ) {
+            return $redirect;
+        }
+
+        // Delegate to the main login redirect logic.
+        // Pass the WooCommerce redirect as the default $redirect_to so
+        // it is respected if no plugin-specific rule matches.
+        $resolved = $this->filter_login_redirect( $redirect, '', $user );
+
+        return $resolved;
+    }
+
+    /**
+     * Filter MemberPress login redirect.
+     *
+     * MemberPress processes logins via its own form handler and applies
+     * the 'mepr_process_login_redirect_url' filter instead of the standard
+     * 'login_redirect'. This method bridges the gap so our redirect rules
+     * also apply to MemberPress Account page logins.
+     *
+     * @since 3.7.2
+     * @param string  $redirect_to The redirect URL from MemberPress.
+     * @param WP_User $user        The authenticated user object.
+     * @return string
+     */
+    public function filter_mepr_login_redirect( string $redirect_to, $user ): string {
+        if ( ! ( $user instanceof \WP_User ) ) {
+            return $redirect_to;
+        }
+
+        // Delegate to the main login redirect logic.
+        $resolved = $this->filter_login_redirect( $redirect_to, '', $user );
+
+        return $resolved;
     }
 
     /**

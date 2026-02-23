@@ -1117,7 +1117,9 @@ class LMSC_RSUM_Public {
      * @param string $redirect_url Current redirect URL.
      * @return string
      */
-    public function filter_registration_redirect( string $redirect_url ): string {
+    public function filter_registration_redirect( $redirect_url = '' ): string {
+        $redirect_url = (string) ( $redirect_url ?? '' );
+
         if ( ! empty( $this->options['register_redirect'] ) ) {
             return wp_validate_redirect( esc_url_raw( $this->options['register_redirect'] ), $redirect_url );
         }
@@ -1134,7 +1136,10 @@ class LMSC_RSUM_Public {
      * @param WP_User|WP_Error $user        User object or error.
      * @return string
      */
-    public function filter_login_redirect( string $redirect_to, string $request, $user ): string {
+    public function filter_login_redirect( $redirect_to = '', $request = '', $user = null ): string {
+        $redirect_to = (string) ( $redirect_to ?? '' );
+        $request     = (string) ( $request ?? '' );
+
         // If there's an error or no user, return default
         if ( is_wp_error( $user ) || ! ( $user instanceof WP_User ) ) {
             return $redirect_to;
@@ -1287,7 +1292,9 @@ class LMSC_RSUM_Public {
      * @param WP_User $user     The authenticated user object.
      * @return string
      */
-    public function filter_wc_login_redirect( string $redirect, $user ): string {
+    public function filter_wc_login_redirect( $redirect = '', $user = null ): string {
+        $redirect = (string) ( $redirect ?? '' );
+
         if ( ! ( $user instanceof \WP_User ) ) {
             return $redirect;
         }
@@ -1313,7 +1320,9 @@ class LMSC_RSUM_Public {
      * @param WP_User $user        The authenticated user object.
      * @return string
      */
-    public function filter_mepr_login_redirect( string $redirect_to, $user ): string {
+    public function filter_mepr_login_redirect( $redirect_to = '', $user = null ): string {
+        $redirect_to = (string) ( $redirect_to ?? '' );
+
         if ( ! ( $user instanceof \WP_User ) ) {
             return $redirect_to;
         }
@@ -1335,7 +1344,10 @@ class LMSC_RSUM_Public {
      * @param object $user        User object (WP_User before logout completes).
      * @return string
      */
-    public function filter_logout_redirect( string $redirect_to, string $request, $user ): string {
+    public function filter_logout_redirect( $redirect_to = '', $request = '', $user = null ): string {
+        $redirect_to = (string) ( $redirect_to ?? '' );
+        $request     = (string) ( $request ?? '' );
+
         if ( ! ( $user instanceof \WP_User ) ) {
             return $redirect_to;
         }

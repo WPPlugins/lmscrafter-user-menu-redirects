@@ -4,7 +4,7 @@ Tags: login menu, login redirect, logout menu, logout redirect, menu visibility
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.7.2
+Stable tag: 3.7.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -271,6 +271,10 @@ This service is provided by LMS Crafter LTD:
 
 == Changelog ==
 
+= 3.7.3 =
+* Fixed: Fatal error (TypeError) on sites using social login plugins (e.g., Google login via Nextend Social Login) — strict PHP type declarations on redirect filters caused a crash on PHP 8.0+ when null was passed
+* Compatibility: All redirect filter methods now safely handle null parameters from third-party login plugins
+
 = 3.7.2 =
 * New: WooCommerce login redirect compatibility — plugin redirects now work via WooCommerce My Account login form
 * New: MemberPress login redirect compatibility — plugin redirects now work via MemberPress login forms
@@ -386,6 +390,9 @@ This service is provided by LMS Crafter LTD:
 * Improved: Security and performance
 
 == Upgrade Notice ==
+
+= 3.7.3 =
+Critical fix for fatal error when using social login plugins (Google, Facebook, etc.) on PHP 8.0+. All redirect filters now safely handle null parameters.
 
 = 3.7.2 =
 Adds WooCommerce & MemberPress login redirect compatibility. Fixes first-login redirect race condition. Fully certified for production use.

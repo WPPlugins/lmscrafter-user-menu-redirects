@@ -184,6 +184,9 @@ class LMSC_RSUM_Core {
         
         // Lazy loading for analytics data (performance optimization)
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_load_analytics', $analytics, 'ajax_load_analytics' );
+
+        // Clear analytics data (Added in 3.8.1)
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_clear_analytics', $analytics, 'ajax_clear_logs' );
     }
 
     /**

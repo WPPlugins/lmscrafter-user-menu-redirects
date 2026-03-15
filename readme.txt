@@ -4,7 +4,7 @@ Tags: login redirect, logout redirect, login menu, logout menu, menu visibility
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.8.0
+Stable tag: 3.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -325,6 +325,10 @@ This service is provided by LMS Crafter LTD:
 
 == Changelog ==
 
+= 3.8.1 =
+* New: Clear All Analytics Data button on the Analytics tab — allows admins to delete all login tracking data
+* Improved: Analytics tab now includes a dedicated card for data management
+
 = 3.8.0 =
 * New: LmsCrafter Diagnostics Module — opt-in anonymous error reporting and daily heartbeat
 * New: Diagnostics toggle added to Settings > Tools tab
@@ -450,6 +454,9 @@ This service is provided by LMS Crafter LTD:
 * Improved: Security and performance
 
 == Upgrade Notice ==
+
+= 3.8.1 =
+New: Clear All Analytics Data button on the Analytics tab for easy data management.
 
 = 3.8.0 =
 New diagnostics module for proactive stability monitoring. Opt-in toggle in Settings > Tools. No personal data collected.

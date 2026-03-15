@@ -414,6 +414,38 @@ class LMSC_RSUM_Settings {
             return;
         }
 
+        // Handle clear analytics data action.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if ( isset( $_GET['action'] ) && 'clear_analytics' === $_GET['action'] ) {
+            check_admin_referer( 'lmsc_rsum_clear_analytics' );
+
+            global $wpdb;
+
+            $meta_keys = [
+                'lmsc_rsum_login_count',
+                'lmsc_rsum_last_login',
+                'lmsc_rsum_first_login',
+                'lmsc_rsum_migrated',
+            ];
+
+            foreach ( $meta_keys as $key ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+                $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", $key ) );
+            }
+
+            wp_cache_flush();
+
+            wp_safe_redirect( add_query_arg(
+                [
+                    'page' => 'rsum-settings',
+                    'tab'  => 'analytics',
+                    'cleared' => '1',
+                ],
+                admin_url( 'options-general.php' )
+            ) );
+            exit;
+        }
+
         // Get current tab
         $current_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'general'; // phpcs:ignore
 
@@ -2325,6 +2357,15 @@ private function render_analytics_tab(): void {
         $users_stats = $analytics->get_all_users_stats();
         ?>
         <div class="rsum-section-grid">
+
+            <?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if ( isset( $_GET['cleared'] ) && '1' === $_GET['cleared'] ) : ?>
+                <div style="display: flex; align-items: center; gap: 12px; padding: 14px 18px; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-radius: 12px; border: 1px solid #86efac; margin-bottom: 4px; grid-column: 1 / -1;">
+                    <span class="dashicons dashicons-yes-alt" style="color: #16a34a; font-size: 20px; width: 20px; height: 20px; flex-shrink: 0;"></span>
+                    <strong style="color: #166534; font-size: 13px;"><?php esc_html_e( 'All analytics data has been cleared successfully.', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                </div>
+            <?php endif; ?>
+
             <!-- Overview Stats -->
             <div class="rsum-card">
                 <div class="rsum-card-header">
@@ -2456,6 +2497,31 @@ private function render_analytics_tab(): void {
                         <li><?php esc_html_e( 'A dashboard widget is also available on your WordPress Dashboard.', 'lmscrafter-user-menu-redirects' ); ?></li>
                         <li><?php esc_html_e( 'All data is stored in user meta and deleted when the plugin is uninstalled.', 'lmscrafter-user-menu-redirects' ); ?></li>
                     </ul>
+                </div>
+            </div>
+
+            <!-- Clear Analytics Data -->
+            <div class="rsum-card" style="grid-column: 1 / -1;">
+                <div class="rsum-card-header">
+                    <div class="icon-wrapper bg-red">
+                        <span class="dashicons dashicons-trash"></span>
+                    </div>
+                    <div>
+                        <h3><?php esc_html_e( 'Clear Analytics Data', 'lmscrafter-user-menu-redirects' ); ?></h3>
+                        <p><?php esc_html_e( 'Remove all login tracking data from the database.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    </div>
+                </div>
+                <div class="rsum-card-body">
+                    <p><?php esc_html_e( 'This will permanently delete all login counts, last login timestamps, and first login records for every user. This action cannot be undone.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    <?php
+                    $clear_url = wp_nonce_url(
+                        admin_url( 'options-general.php?page=rsum-settings&tab=analytics&action=clear_analytics' ),
+                        'lmsc_rsum_clear_analytics'
+                    );
+                    ?>
+                    <a href="<?php echo esc_url( $clear_url ); ?>" class="button" style="color: #d63638; border-color: #d63638;" onclick="return confirm('<?php echo esc_js( __( 'Are you sure you want to clear ALL analytics data? This cannot be undone.', 'lmscrafter-user-menu-redirects' ) ); ?>');">
+                        <?php esc_html_e( 'Clear All Analytics Data', 'lmscrafter-user-menu-redirects' ); ?>
+                    </a>
                 </div>
             </div>
         </div>

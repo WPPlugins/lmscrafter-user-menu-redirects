@@ -307,4 +307,38 @@ class LMSC_RSUM_Analytics {
             wp_send_json_error( 'Invalid type' );
         }
     }
+
+    /**
+     * AJAX handler to clear all analytics data.
+     *
+     * Deletes all login tracking user meta from the database.
+     *
+     * @since 3.8.1
+     * @return void
+     */
+    public function ajax_clear_logs(): void {
+        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized', 403 );
+        }
+
+        global $wpdb;
+
+        $meta_keys = [
+            'lmsc_rsum_login_count',
+            'lmsc_rsum_last_login',
+            'lmsc_rsum_first_login',
+            'lmsc_rsum_migrated',
+        ];
+
+        foreach ( $meta_keys as $key ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", $key ) );
+        }
+
+        wp_cache_flush();
+
+        wp_send_json_success( [ 'message' => __( 'All analytics data has been cleared.', 'lmscrafter-user-menu-redirects' ) ] );
+    }
 }

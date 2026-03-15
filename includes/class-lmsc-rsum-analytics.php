@@ -136,6 +136,42 @@ class LMSC_RSUM_Analytics {
     }
 
     /**
+     * Get the total number of users who have login tracking data.
+     *
+     * @since 3.8.2
+     * @return int
+     */
+    public function get_tracked_users_count(): int {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        return (int) $wpdb->get_var(
+            "SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} WHERE meta_key = 'lmsc_rsum_login_count'"
+        );
+    }
+
+    /**
+     * Get paginated user stats with total count.
+     *
+     * @since 3.8.2
+     * @param int    $page     Current page (1-indexed).
+     * @param int    $per_page Items per page.
+     * @param string $orderby  Order by field.
+     * @return array{users: array, total: int, pages: int}
+     */
+    public function get_users_stats_paged( int $page = 1, int $per_page = 20, string $orderby = 'last_login' ): array {
+        $total  = $this->get_tracked_users_count();
+        $pages  = (int) ceil( $total / $per_page );
+        $offset = ( $page - 1 ) * $per_page;
+
+        return [
+            'users' => $this->get_all_users_stats( $per_page, $orderby, $offset ),
+            'total' => $total,
+            'pages' => max( 1, $pages ),
+        ];
+    }
+
+    /**
      * Get dashboard statistics.
      *
      * @since 3.5.0

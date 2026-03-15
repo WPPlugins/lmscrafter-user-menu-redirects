@@ -64,25 +64,15 @@ class LMSC_RSUM_Settings {
                 'label' => __( 'Appearance', 'lmscrafter-user-menu-redirects' ),
                 'desc'  => __( 'Customize avatar and username styling.', 'lmscrafter-user-menu-redirects' ),
             ],
-            'role-redirects' => [
-                'icon'  => 'dashicons-groups',
-                'label' => __( 'Role based redirection', 'lmscrafter-user-menu-redirects' ),
-                'desc'  => __( 'Redirect users based on their assigned role.', 'lmscrafter-user-menu-redirects' ),
-            ],
-            'membership-redirects' => [
-                'icon'  => 'dashicons-awards',
-                'label' => __( 'Membership based redirection', 'lmscrafter-user-menu-redirects' ),
-                'desc'  => __( 'Redirects for MemberPress, PMPro, etc.', 'lmscrafter-user-menu-redirects' ),
+            'redirect-engine' => [
+                'icon'  => 'dashicons-randomize',
+                'label' => __( 'Redirect Engine', 'lmscrafter-user-menu-redirects' ),
+                'desc'  => __( 'Smart priority-based redirect rules.', 'lmscrafter-user-menu-redirects' ),
             ],
             'analytics' => [
                 'icon'  => 'dashicons-chart-bar',
                 'label' => __( 'Analytics', 'lmscrafter-user-menu-redirects' ),
                 'desc'  => __( 'User login statistics and reports.', 'lmscrafter-user-menu-redirects' ),
-            ],
-            'advanced-redirects' => [
-                'icon'  => 'dashicons-admin-links',
-                'label' => __( 'Advanced Redirects', 'lmscrafter-user-menu-redirects' ),
-                'desc'  => __( 'User, WooCommerce, and LMS specific redirects.', 'lmscrafter-user-menu-redirects' ),
             ],
             'tools' => [
                 'icon'  => 'dashicons-admin-tools',
@@ -473,7 +463,7 @@ class LMSC_RSUM_Settings {
                     <nav class="rsum-nav-menu">
                         <?php foreach ( $this->tabs as $tab_id => $tab ) : ?>
                             <a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=' . $tab_id ) ); ?>" 
-                               class="rsum-nav-item <?php echo $current_tab === $tab_id ? 'active' : ''; ?>">
+                               class="rsum-nav-item <?php echo $current_tab === $tab_id ? 'active' : ''; ?> <?php echo $tab_id === 'redirect-engine' ? 'rsum-nav-featured' : ''; ?>">
                                 <span class="dashicons <?php echo esc_attr( $tab['icon'] ); ?>"></span>
                                 <div class="nav-content">
                                     <span class="nav-title"><?php echo esc_html( $tab['label'] ); ?></span>
@@ -498,12 +488,19 @@ class LMSC_RSUM_Settings {
 
                 <!-- Main Content Area -->
                 <main class="rsum-content">
+                    <?php
+                    // Readonly tabs don't need a form wrapper
+                    $readonly_tabs = [ 'getting-started', 'analytics' ];
+                    $is_readonly   = in_array( $current_tab, $readonly_tabs, true );
+
+                    if ( ! $is_readonly ) : ?>
                     <form method="post" action="options.php" class="rsum-form">
                         <?php settings_fields( 'lmsc_rsum_options_group' ); ?>
+                    <?php endif; ?>
 
                         <header class="rsum-content-header">
                             <h2><?php echo esc_html( $this->tabs[ $current_tab ]['label'] ); ?></h2>
-                            <?php if ( ! in_array( $current_tab, [ 'getting-started', 'analytics' ], true ) ) : ?>
+                            <?php if ( ! $is_readonly ) : ?>
                                 <?php submit_button( __( 'Save Changes', 'lmscrafter-user-menu-redirects' ), 'primary', 'submit', false ); ?>
                             <?php endif; ?>
                         </header>
@@ -517,17 +514,11 @@ class LMSC_RSUM_Settings {
                                 case 'appearance':
                                     $this->render_appearance_tab();
                                     break;
-                                case 'role-redirects':
-                                    $this->render_role_redirects_tab();
-                                    break;
-                                case 'membership-redirects':
-                                    $this->render_membership_redirects_tab();
+                                case 'redirect-engine':
+                                    $this->render_redirect_engine_tab();
                                     break;
                                 case 'analytics':
                                     $this->render_analytics_tab();
-                                    break;
-                                case 'advanced-redirects':
-                                    $this->render_advanced_redirects_tab();
                                     break;
                                 case 'tools':
                                     $this->render_tools_tab();
@@ -535,17 +526,16 @@ class LMSC_RSUM_Settings {
                                 default:
                                     $this->render_general_tab();
                             }
-                            // Determine if this is a read-only tab (no save needed)
-                            $readonly_tabs = [ 'getting-started', 'analytics' ];
-                            $readonly_class = in_array( $current_tab, $readonly_tabs, true ) ? ' rsum-tab-readonly' : '';
                             ?>
                         </div>
                         
+                        <?php if ( ! $is_readonly ) : ?>
                         <!-- Floating Save Button for Mobile -->
-                        <div class="rsum-mobile-actions<?php echo esc_attr( $readonly_class ); ?>">
+                        <div class="rsum-mobile-actions">
                             <?php submit_button( __( 'Save Changes', 'lmscrafter-user-menu-redirects' ), 'primary large', 'submit', false ); ?>
                         </div>
                     </form>
+                    <?php endif; ?>
                 </main>
             </div>
         </div>
@@ -568,10 +558,10 @@ class LMSC_RSUM_Settings {
             <div class="rsum-card" style="grid-column: 1 / -1; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff;">
                 <div class="rsum-card-body" style="padding: 30px;">
                     <h2 style="color: #fff; margin: 0 0 10px 0; font-size: 24px;">
-                        👋 <?php esc_html_e( 'Welcome to Login Logout Menu & Redirect!', 'lmscrafter-user-menu-redirects' ); ?>
+                        <?php esc_html_e( 'Login Logout Menu & Redirect', 'lmscrafter-user-menu-redirects' ); ?>
                     </h2>
                     <p style="margin: 0; font-size: 16px; opacity: 0.9;">
-                        <?php esc_html_e( 'Add professional login, logout, register, and profile menus to your WordPress site in minutes.', 'lmscrafter-user-menu-redirects' ); ?>
+                        <?php esc_html_e( 'Dynamic menus, smart redirects, role-based visibility, and login analytics. All in one lightweight plugin.', 'lmscrafter-user-menu-redirects' ); ?>
                     </p>
                 </div>
             </div>
@@ -623,6 +613,46 @@ class LMSC_RSUM_Settings {
                             <?php esc_html_e( 'Open Menu Editor', 'lmscrafter-user-menu-redirects' ); ?>
                         </a>
                     </div>
+                </div>
+            </div>
+
+            <!-- Smart Redirect Engine Feature Card -->
+            <div class="rsum-card" style="grid-column: 1 / -1; border-left: 4px solid #6366f1;">
+                <div class="rsum-card-header">
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                        <span class="dashicons dashicons-randomize"></span>
+                    </div>
+                    <div>
+                        <h3><?php esc_html_e( 'Smart Redirect Engine', 'lmscrafter-user-menu-redirects' ); ?></h3>
+                        <p><?php esc_html_e( 'LMSCrafter\'s intelligent priority-based redirection system.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    </div>
+                </div>
+                <div class="rsum-card-body">
+                    <p style="margin: 0 0 16px; color: #475569; font-size: 14px;">
+                        <?php esc_html_e( 'Unlike basic redirect plugins, our Smart Redirect Engine evaluates rules in a strict priority order. The most specific rule always wins:', 'lmscrafter-user-menu-redirects' ); ?>
+                    </p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+                        <?php
+                        $priorities = [
+                            '1' => __( 'Individual User', 'lmscrafter-user-menu-redirects' ),
+                            '2' => __( 'First Login', 'lmscrafter-user-menu-redirects' ),
+                            '3' => __( 'WooCommerce', 'lmscrafter-user-menu-redirects' ),
+                            '4' => __( 'LMS Course', 'lmscrafter-user-menu-redirects' ),
+                            '5' => __( 'Membership', 'lmscrafter-user-menu-redirects' ),
+                            '6' => __( 'Role', 'lmscrafter-user-menu-redirects' ),
+                            '7' => __( 'Global', 'lmscrafter-user-menu-redirects' ),
+                        ];
+                        foreach ( $priorities as $num => $label ) : ?>
+                            <div style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; font-size: 12px;">
+                                <span style="background: #6366f1; color: #fff; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 10px; flex-shrink: 0;"><?php echo esc_html( $num ); ?></span>
+                                <span style="color: #334155; font-weight: 500;"><?php echo esc_html( $label ); ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=redirect-engine' ) ); ?>" class="button button-primary" style="display: inline-flex; align-items: center; gap: 6px;">
+                        <span class="dashicons dashicons-randomize" style="margin: 0; font-size: 16px; width: 16px; height: 16px;"></span>
+                        <?php esc_html_e( 'Configure Redirect Engine', 'lmscrafter-user-menu-redirects' ); ?>
+                    </a>
                 </div>
             </div>
 
@@ -699,11 +729,9 @@ class LMSC_RSUM_Settings {
                     ];
                     ?>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
-                        <?php foreach ( $integrations as $plugin ) :
-                            $status_class = $plugin['active'] ? 'rsum-integration-active' : 'rsum-integration-inactive';
-                        ?>
-                            <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid <?php echo $plugin['active'] ? '#d1fae5' : '#e5e7eb'; ?>; border-radius: 10px; background: <?php echo $plugin['active'] ? '#f0fdf4' : '#fafafa'; ?>; transition: all 0.2s;">
-                                <div style="width: 36px; height: 36px; border-radius: 8px; background: <?php echo esc_attr( $plugin['color'] ); ?>14; color: <?php echo esc_attr( $plugin['color'] ); ?>; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <?php foreach ( $integrations as $plugin ) : ?>
+                            <div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid <?php echo $plugin['active'] ? '#c7d2fe' : '#e5e7eb'; ?>; border-radius: 10px; background: <?php echo $plugin['active'] ? '#eef2ff' : '#fafafa'; ?>; transition: all 0.2s;">
+                                <div style="width: 36px; height: 36px; border-radius: 8px; background: #f1f5f9; color: #64748b; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                                     <span class="dashicons <?php echo esc_attr( $plugin['icon'] ); ?>" style="font-size: 18px; width: 18px; height: 18px;"></span>
                                 </div>
                                 <div style="flex: 1; min-width: 0;">
@@ -722,64 +750,11 @@ class LMSC_RSUM_Settings {
                     </div>
                     <p class="description" style="margin-top: 14px;">
                         <span class="dashicons dashicons-info" style="font-size: 14px; width: 14px; height: 14px; color: #2271b1;"></span>
-                        <?php esc_html_e( 'Active plugins are automatically detected. Install & activate a plugin to enable its integration — no extra configuration needed.', 'lmscrafter-user-menu-redirects' ); ?>
+                        <?php esc_html_e( 'Active plugins are automatically detected. Install & activate a plugin to enable its integration. No extra configuration needed.', 'lmscrafter-user-menu-redirects' ); ?>
                     </p>
                 </div>
             </div>
 
-            <!-- Stay Updated Card - Premium Design -->
-            <div class="rsum-card rsum-subscribe-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff;">
-                <div class="rsum-card-header" style="border-bottom: 1px solid rgba(255,255,255,0.2);">
-                    <div class="icon-wrapper" style="background: rgba(255,255,255,0.2);">
-                        <span class="dashicons dashicons-email-alt" style="color: #fff;"></span>
-                    </div>
-                    <div>
-                        <h3 style="color: #fff;"><?php esc_html_e( 'Get Tips & Updates', 'lmscrafter-user-menu-redirects' ); ?></h3>
-                        <p style="color: rgba(255,255,255,0.9);"><?php esc_html_e( 'Join 5,000+ site owners for exclusive tips.', 'lmscrafter-user-menu-redirects' ); ?></p>
-                    </div>
-                </div>
-                <div class="rsum-card-body">
-                        <div style="display: flex; gap: 20px; flex-wrap: wrap;">
-                            <div style="flex: 1; min-width: 200px;">
-                                <p style="margin: 0 0 12px; font-weight: 500; color: rgba(255,255,255,0.95);">
-                                    <?php esc_html_e( 'Subscribe to receive:', 'lmscrafter-user-menu-redirects' ); ?>
-                                </p>
-                                <ul style="margin: 0; padding: 0; list-style: none; color: rgba(255,255,255,0.9);">
-                                    <li style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                                        <span style="background: rgba(255,255,255,0.2); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px;">✨</span>
-                                        <?php esc_html_e( 'Pro tips for menu optimization', 'lmscrafter-user-menu-redirects' ); ?>
-                                    </li>
-                                    <li style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-                                        <span style="background: rgba(255,255,255,0.2); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px;">🚀</span>
-                                        <?php esc_html_e( 'New feature announcements', 'lmscrafter-user-menu-redirects' ); ?>
-                                    </li>
-                                    <li style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="background: rgba(255,255,255,0.2); border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px;">💰</span>
-                                        <?php esc_html_e( 'Exclusive discounts on premium plugins', 'lmscrafter-user-menu-redirects' ); ?>
-                                    </li>
-                                </ul>
-                            </div>
-                            <div style="flex: 1; min-width: 280px;">
-                                <div id="rsum-subscribe-form">
-                                    <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 12px; backdrop-filter: blur(10px);">
-                                        <input type="email" 
-                                               id="rsum-subscribe-email" 
-                                               value="<?php echo esc_attr( $admin_email ); ?>" 
-                                               placeholder="<?php esc_attr_e( 'Your email address', 'lmscrafter-user-menu-redirects' ); ?>"
-                                               style="width: 100%; padding: 14px 16px; border: 2px solid rgba(255,255,255,0.3); border-radius: 8px; background: rgba(255,255,255,0.95); font-size: 15px; margin-bottom: 12px; color: #333;" />
-                                        <button type="button" id="rsum-subscribe-btn" class="button rsum-subscribe-btn">
-                                            <span class="dashicons dashicons-email" style="margin-right: 6px; font-size: 18px; vertical-align: middle;"></span>
-                                            <?php esc_html_e( 'Subscribe Now', 'lmscrafter-user-menu-redirects' ); ?>
-                                        </button>
-                                    </div>
-                                </div>
-                                <p style="margin: 12px 0 0; font-size: 12px; color: rgba(255,255,255,0.7); text-align: center;">
-                                    🔒 <?php esc_html_e( 'No spam, ever. Unsubscribe anytime.', 'lmscrafter-user-menu-redirects' ); ?>
-                                </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
             <!-- Quick Links -->
             <div class="rsum-card" style="grid-column: 1 / -1;">
@@ -1693,6 +1668,154 @@ class LMSC_RSUM_Settings {
      * @access private
      * @return void
      */
+    private function render_redirect_engine_tab(): void {
+        ?>
+        <div class="rsum-section-grid">
+
+            <!-- Smart Redirect Engine Hero Card -->
+            <div class="rsum-card" style="grid-column: 1 / -1;">
+                <div class="rsum-card-header" style="border-left: 4px solid #6366f1;">
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                        <span class="dashicons dashicons-randomize"></span>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 16px;"><?php esc_html_e( 'Smart Redirect Engine', 'lmscrafter-user-menu-redirects' ); ?></h3>
+                        <p><?php esc_html_e( 'Priority-based evaluation ensures the most specific rule always wins.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    </div>
+                </div>
+                <div class="rsum-card-body">
+                    <p style="margin: 0 0 14px; color: #475569; font-size: 13px; line-height: 1.6;">
+                        <?php esc_html_e( 'When a user logs in, the engine checks rules from most specific to most general. The first match wins. Think of it like a funnel: if a specific rule exists for that user, it fires immediately. Otherwise, it falls through to broader rules.', 'lmscrafter-user-menu-redirects' ); ?>
+                    </p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                        <?php
+                        $priorities = [
+                            '1' => __( 'Individual User', 'lmscrafter-user-menu-redirects' ),
+                            '2' => __( 'First Login', 'lmscrafter-user-menu-redirects' ),
+                            '3' => __( 'WooCommerce', 'lmscrafter-user-menu-redirects' ),
+                            '4' => __( 'LMS Course', 'lmscrafter-user-menu-redirects' ),
+                            '5' => __( 'Membership', 'lmscrafter-user-menu-redirects' ),
+                            '6' => __( 'Role', 'lmscrafter-user-menu-redirects' ),
+                            '7' => __( 'Global', 'lmscrafter-user-menu-redirects' ),
+                        ];
+                        foreach ( $priorities as $num => $label ) : ?>
+                            <div style="display: flex; align-items: center; gap: 5px; padding: 5px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 20px; font-size: 12px;">
+                                <span style="background: #6366f1; color: #fff; width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 9px; flex-shrink: 0;"><?php echo esc_html( $num ); ?></span>
+                                <span style="color: #334155; font-weight: 500;"><?php echo esc_html( $label ); ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <p style="margin: 12px 0 0; color: #64748b; font-size: 12px;">
+                        <span class="dashicons dashicons-lightbulb" style="font-size: 14px; width: 14px; height: 14px; color: #f59e0b; vertical-align: text-bottom;"></span>
+                        <?php esc_html_e( 'Tip: Use the Redirect Test tool in the Tools tab to see exactly which rule fires for any user.', 'lmscrafter-user-menu-redirects' ); ?>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Accordion: Role-Based Rules -->
+            <div class="rsum-accordion" style="grid-column: 1 / -1;">
+                <button type="button" class="rsum-accordion-header" aria-expanded="true">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="icon-wrapper bg-purple" style="width: 36px; height: 36px; min-width: 36px;">
+                            <span class="dashicons dashicons-groups" style="font-size: 18px; width: 18px; height: 18px;"></span>
+                        </div>
+                        <div>
+                            <strong style="font-size: 14px; color: #1e293b;"><?php esc_html_e( 'Role-Based Rules', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                            <span style="display: block; font-size: 12px; color: #64748b; font-weight: 400;"><?php esc_html_e( 'Redirect users based on their WordPress role', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        </div>
+                    </div>
+                    <span class="rsum-accordion-icon dashicons dashicons-arrow-down-alt2"></span>
+                </button>
+                <div class="rsum-accordion-body rsum-accordion-open">
+                    <?php $this->render_role_redirects_tab(); ?>
+                </div>
+            </div>
+
+            <!-- Accordion: Membership Rules -->
+            <div class="rsum-accordion" style="grid-column: 1 / -1;">
+                <button type="button" class="rsum-accordion-header" aria-expanded="false">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="icon-wrapper bg-purple" style="width: 36px; height: 36px; min-width: 36px;">
+                            <span class="dashicons dashicons-awards" style="font-size: 18px; width: 18px; height: 18px;"></span>
+                        </div>
+                        <div>
+                            <strong style="font-size: 14px; color: #1e293b;"><?php esc_html_e( 'Membership Rules', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                            <span style="display: block; font-size: 12px; color: #64748b; font-weight: 400;"><?php esc_html_e( 'MemberPress, PMPro & WooCommerce Memberships', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        </div>
+                    </div>
+                    <span class="rsum-accordion-icon dashicons dashicons-arrow-down-alt2"></span>
+                </button>
+                <div class="rsum-accordion-body">
+                    <?php $this->render_membership_redirects_tab(); ?>
+                </div>
+            </div>
+
+            <!-- Accordion: Advanced Rules -->
+            <div class="rsum-accordion" style="grid-column: 1 / -1;">
+                <button type="button" class="rsum-accordion-header" aria-expanded="false">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div class="icon-wrapper bg-blue" style="width: 36px; height: 36px; min-width: 36px;">
+                            <span class="dashicons dashicons-admin-links" style="font-size: 18px; width: 18px; height: 18px;"></span>
+                        </div>
+                        <div>
+                            <strong style="font-size: 14px; color: #1e293b;"><?php esc_html_e( 'Advanced Rules', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                            <span style="display: block; font-size: 12px; color: #64748b; font-weight: 400;"><?php esc_html_e( 'User-specific, WooCommerce & LMS redirects', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        </div>
+                    </div>
+                    <span class="rsum-accordion-icon dashicons dashicons-arrow-down-alt2"></span>
+                </button>
+                <div class="rsum-accordion-body">
+                    <?php $this->render_advanced_redirects_tab(); ?>
+                </div>
+            </div>
+
+            <!-- Dynamic URL Placeholders (shared by all sections) -->
+            <div class="rsum-card" style="grid-column: 1 / -1;">
+                <div class="rsum-card-header">
+                    <div class="icon-wrapper" style="background: #6366f1;">
+                        <span class="dashicons dashicons-editor-code"></span>
+                    </div>
+                    <div>
+                        <h3><?php esc_html_e( 'Dynamic URL Placeholders', 'lmscrafter-user-menu-redirects' ); ?></h3>
+                        <p><?php esc_html_e( 'Use these in any redirect URL. They get replaced with user data at login time.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    </div>
+                </div>
+                <div class="rsum-card-body">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px;">
+                        <?php
+                        $placeholders = [
+                            '{{username}}'     => __( 'Login username', 'lmscrafter-user-menu-redirects' ),
+                            '{{user_slug}}'    => __( 'URL-safe nicename', 'lmscrafter-user-menu-redirects' ),
+                            '{{user_id}}'      => __( 'Numeric user ID', 'lmscrafter-user-menu-redirects' ),
+                            '{{display_name}}' => __( 'Display name', 'lmscrafter-user-menu-redirects' ),
+                            '{{home_url}}'     => __( 'Site home URL', 'lmscrafter-user-menu-redirects' ),
+                            '{{site_url}}'     => __( 'WordPress URL', 'lmscrafter-user-menu-redirects' ),
+                        ];
+                        foreach ( $placeholders as $code => $desc ) : ?>
+                            <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+                                <code style="background: #1e293b; color: #a5f3fc; padding: 3px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap;"><?php echo esc_html( $code ); ?></code>
+                                <span style="font-size: 13px; color: #64748b;"><?php echo esc_html( $desc ); ?></span>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <p class="description" style="margin-top: 12px;">
+                        <strong><?php esc_html_e( 'Example:', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                        <code>https://example.com/members/{{user_slug}}/dashboard</code>
+                    </p>
+                </div>
+            </div>
+
+        </div>
+        <?php
+    }
+
+    /**
+     * Render role redirects (used as accordion content).
+     *
+     * @since  3.0.0
+     * @access private
+     * @return void
+     */
     private function render_role_redirects_tab(): void {
         global $wp_roles;
         $all_roles = $wp_roles->get_names();
@@ -1799,7 +1922,7 @@ class LMSC_RSUM_Settings {
             <!-- Role Based Logout Redirects -->
             <div class="rsum-card">
                 <div class="rsum-card-header">
-                    <div class="icon-wrapper" style="background: #dc2626;">
+                    <div class="icon-wrapper" style="background: linear-gradient(135deg, #6366f1, #4f46e5);">
                         <span class="dashicons dashicons-migrate"></span>
                     </div>
                     <div>
@@ -2312,41 +2435,6 @@ class LMSC_RSUM_Settings {
                 </div>
             <?php endif; ?>
 
-            <!-- Placeholder Help Card -->
-            <div class="rsum-card">
-                <div class="rsum-card-header">
-                    <div class="icon-wrapper" style="background: #6366f1;">
-                        <span class="dashicons dashicons-editor-code"></span>
-                    </div>
-                    <div>
-                        <h3><?php esc_html_e( 'Dynamic URL Placeholders', 'lmscrafter-user-menu-redirects' ); ?></h3>
-                        <p><?php esc_html_e( 'Use these placeholders in any redirect URL — they are replaced with the user\'s data at login time.', 'lmscrafter-user-menu-redirects' ); ?></p>
-                    </div>
-                </div>
-                <div class="rsum-card-body">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px;">
-                        <?php
-                        $placeholders = [
-                            '{{username}}'     => __( 'Login username', 'lmscrafter-user-menu-redirects' ),
-                            '{{user_slug}}'    => __( 'URL-safe nicename', 'lmscrafter-user-menu-redirects' ),
-                            '{{user_id}}'      => __( 'Numeric user ID', 'lmscrafter-user-menu-redirects' ),
-                            '{{display_name}}' => __( 'Display name', 'lmscrafter-user-menu-redirects' ),
-                            '{{home_url}}'     => __( 'Site home URL', 'lmscrafter-user-menu-redirects' ),
-                            '{{site_url}}'     => __( 'WordPress URL', 'lmscrafter-user-menu-redirects' ),
-                        ];
-                        foreach ( $placeholders as $code => $desc ) : ?>
-                            <div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
-                                <code style="background: #1e293b; color: #a5f3fc; padding: 3px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap;"><?php echo esc_html( $code ); ?></code>
-                                <span style="font-size: 13px; color: #64748b;"><?php echo esc_html( $desc ); ?></span>
-                            </div>
-                        <?php endforeach; ?>
-                    </div>
-                    <p class="description" style="margin-top: 12px;">
-                        <strong><?php esc_html_e( 'Example:', 'lmscrafter-user-menu-redirects' ); ?></strong>
-                        <code>https://example.com/members/{{user_slug}}/dashboard</code>
-                    </p>
-                </div>
-            </div>
         </div>
         <?php
     }
@@ -2354,7 +2442,14 @@ class LMSC_RSUM_Settings {
 private function render_analytics_tab(): void {
         $analytics = new LMSC_RSUM_Analytics();
         $stats = $analytics->get_dashboard_stats();
-        $users_stats = $analytics->get_all_users_stats();
+
+        // Pagination
+        $per_page     = 20;
+        $current_page = isset( $_GET['apage'] ) ? max( 1, absint( $_GET['apage'] ) ) : 1; // phpcs:ignore
+        $paged_data   = $analytics->get_users_stats_paged( $current_page, $per_page );
+        $users_stats  = $paged_data['users'];
+        $total_users_tracked = $paged_data['total'];
+        $total_pages  = $paged_data['pages'];
         ?>
         <div class="rsum-section-grid">
 
@@ -2379,20 +2474,20 @@ private function render_analytics_tab(): void {
                 </div>
                 <div class="rsum-card-body">
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 20px;">
-                        <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); padding: 20px; border-radius: 12px; text-align: center;">
-                            <span style="font-size: 32px; font-weight: 700; color: #1e40af; display: block;"><?php echo esc_html( number_format_i18n( $stats['total_users'] ) ); ?></span>
+                        <div style="background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); padding: 20px; border-radius: 12px; text-align: center;">
+                            <span style="font-size: 32px; font-weight: 700; color: #3730a3; display: block;"><?php echo esc_html( number_format_i18n( $stats['total_users'] ) ); ?></span>
                             <span style="font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;"><?php esc_html_e( 'Total Users', 'lmscrafter-user-menu-redirects' ); ?></span>
                         </div>
-                        <div style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); padding: 20px; border-radius: 12px; text-align: center;">
-                            <span style="font-size: 32px; font-weight: 700; color: #166534; display: block;"><?php echo esc_html( number_format_i18n( $stats['total_logins'] ) ); ?></span>
+                        <div style="background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); padding: 20px; border-radius: 12px; text-align: center;">
+                            <span style="font-size: 32px; font-weight: 700; color: #334155; display: block;"><?php echo esc_html( number_format_i18n( $stats['total_logins'] ) ); ?></span>
                             <span style="font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;"><?php esc_html_e( 'Total Logins', 'lmscrafter-user-menu-redirects' ); ?></span>
                         </div>
-                        <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 20px; border-radius: 12px; text-align: center;">
-                            <span style="font-size: 32px; font-weight: 700; color: #92400e; display: block;"><?php echo esc_html( number_format_i18n( $stats['logged_today'] ) ); ?></span>
+                        <div style="background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); padding: 20px; border-radius: 12px; text-align: center;">
+                            <span style="font-size: 32px; font-weight: 700; color: #3730a3; display: block;"><?php echo esc_html( number_format_i18n( $stats['logged_today'] ) ); ?></span>
                             <span style="font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;"><?php esc_html_e( 'Today', 'lmscrafter-user-menu-redirects' ); ?></span>
                         </div>
-                        <div style="background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%); padding: 20px; border-radius: 12px; text-align: center;">
-                            <span style="font-size: 32px; font-weight: 700; color: #9d174d; display: block;"><?php echo esc_html( number_format_i18n( $stats['logged_week'] ) ); ?></span>
+                        <div style="background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); padding: 20px; border-radius: 12px; text-align: center;">
+                            <span style="font-size: 32px; font-weight: 700; color: #334155; display: block;"><?php echo esc_html( number_format_i18n( $stats['logged_week'] ) ); ?></span>
                             <span style="font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;"><?php esc_html_e( 'This Week', 'lmscrafter-user-menu-redirects' ); ?></span>
                         </div>
                     </div>
@@ -2425,9 +2520,12 @@ private function render_analytics_tab(): void {
                             <tbody>
                                 <?php if ( empty( $users_stats ) ) : ?>
                                     <tr>
-                                        <td colspan="5" style="text-align: center; padding: 40px;">
-                                            <span class="dashicons dashicons-info" style="font-size: 32px; width: 32px; height: 32px; color: #94a3b8;"></span>
-                                            <p style="margin: 10px 0 0; color: #64748b;"><?php esc_html_e( 'No user login data yet. Statistics will appear here after users log in.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                                        <td colspan="5" style="text-align: center; padding: 60px 40px;">
+                                            <div style="width: 64px; height: 64px; margin: 0 auto 16px; background: linear-gradient(135deg, #e0e7ff, #c7d2fe); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                                                <span class="dashicons dashicons-chart-line" style="font-size: 28px; width: 28px; height: 28px; color: #6366f1;"></span>
+                                            </div>
+                                            <p style="margin: 0 0 6px; font-size: 16px; font-weight: 600; color: #334155;"><?php esc_html_e( 'No login activity yet', 'lmscrafter-user-menu-redirects' ); ?></p>
+                                            <p style="margin: 0; color: #64748b; font-size: 13px;"><?php esc_html_e( 'User login statistics will appear here automatically once users start logging in.', 'lmscrafter-user-menu-redirects' ); ?></p>
                                         </td>
                                     </tr>
                                 <?php else : ?>
@@ -2451,7 +2549,7 @@ private function render_analytics_tab(): void {
                                                         <?php echo esc_html( number_format_i18n( $user['login_count'] ) ); ?>
                                                     </span>
                                                 <?php else : ?>
-                                                    <span style="color: #94a3b8;">—</span>
+                                                    <span style="color: #94a3b8;">·</span>
                                                 <?php endif; ?>
                                             </td>
                                             <td style="padding: 12px 16px;">
@@ -2467,7 +2565,7 @@ private function render_analytics_tab(): void {
                                                 <?php if ( $user['first_login'] ) : ?>
                                                     <?php echo esc_html( date_i18n( get_option( 'date_format' ), $user['first_login'] ) ); ?>
                                                 <?php else : ?>
-                                                    <span style="color: #94a3b8;">—</span>
+                                                    <span style="color: #94a3b8;">·</span>
                                                 <?php endif; ?>
                                             </td>
                                         </tr>
@@ -2477,6 +2575,45 @@ private function render_analytics_tab(): void {
                         </table>
                     </div>
                 </div>
+
+                <?php if ( $total_pages > 1 ) : ?>
+                <div style="padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e8f0;">
+                    <span style="color: #64748b; font-size: 13px;">
+                        <?php
+                        printf(
+                            /* translators: 1: total users with login data */
+                            esc_html__( '%s users with login data', 'lmscrafter-user-menu-redirects' ),
+                            '<strong>' . esc_html( number_format_i18n( $total_users_tracked ) ) . '</strong>'
+                        );
+                        ?>
+                    </span>
+                    <div style="display: flex; align-items: center; gap: 4px;">
+                        <?php
+                        $base_url = admin_url( 'options-general.php?page=rsum-settings&tab=analytics' );
+                        $prev_disabled = $current_page <= 1;
+                        $next_disabled = $current_page >= $total_pages;
+                        ?>
+                        <a href="<?php echo esc_url( add_query_arg( 'apage', 1, $base_url ) ); ?>"
+                           class="button" style="padding: 0 8px; min-width: 30px;<?php echo $prev_disabled ? ' pointer-events: none; opacity: 0.4;' : ''; ?>">&laquo;</a>
+                        <a href="<?php echo esc_url( add_query_arg( 'apage', max( 1, $current_page - 1 ), $base_url ) ); ?>"
+                           class="button" style="padding: 0 8px; min-width: 30px;<?php echo $prev_disabled ? ' pointer-events: none; opacity: 0.4;' : ''; ?>">&lsaquo;</a>
+                        <span style="padding: 0 10px; font-size: 13px; color: #475569;">
+                            <?php
+                            printf(
+                                /* translators: 1: current page, 2: total pages */
+                                esc_html__( 'Page %1$s of %2$s', 'lmscrafter-user-menu-redirects' ),
+                                esc_html( $current_page ),
+                                esc_html( $total_pages )
+                            );
+                            ?>
+                        </span>
+                        <a href="<?php echo esc_url( add_query_arg( 'apage', min( $total_pages, $current_page + 1 ), $base_url ) ); ?>"
+                           class="button" style="padding: 0 8px; min-width: 30px;<?php echo $next_disabled ? ' pointer-events: none; opacity: 0.4;' : ''; ?>">&rsaquo;</a>
+                        <a href="<?php echo esc_url( add_query_arg( 'apage', $total_pages, $base_url ) ); ?>"
+                           class="button" style="padding: 0 8px; min-width: 30px;<?php echo $next_disabled ? ' pointer-events: none; opacity: 0.4;' : ''; ?>">&raquo;</a>
+                    </div>
+                </div>
+                <?php endif; ?>
             </div>
 
             <!-- Info Box -->
@@ -2539,6 +2676,51 @@ private function render_analytics_tab(): void {
         $export_data = wp_json_encode( $this->options, JSON_PRETTY_PRINT );
         ?>
         <div class="rsum-section-grid">
+
+            <!-- Redirect Test Tool -->
+            <div class="rsum-card" style="grid-column: 1 / -1; border-left: 4px solid #6366f1;">
+                <div class="rsum-card-header">
+                    <div class="icon-wrapper bg-purple">
+                        <span class="dashicons dashicons-randomize"></span>
+                    </div>
+                    <div>
+                        <h3><?php esc_html_e( 'Redirect Test', 'lmscrafter-user-menu-redirects' ); ?></h3>
+                        <p><?php esc_html_e( 'Simulate which redirect rule would fire for any user.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    </div>
+                </div>
+                <div class="rsum-card-body">
+                    <div style="display: flex; gap: 10px; align-items: flex-end; margin-bottom: 16px; flex-wrap: wrap;">
+                        <div style="flex: 1; min-width: 200px;">
+                            <label for="rsum-test-username" style="display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: #334155;">
+                                <?php esc_html_e( 'Username or Email', 'lmscrafter-user-menu-redirects' ); ?>
+                            </label>
+                            <input type="text" 
+                                   id="rsum-test-username" 
+                                   placeholder="<?php esc_attr_e( 'e.g. admin or user@example.com', 'lmscrafter-user-menu-redirects' ); ?>"
+                                   style="width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px;" />
+                        </div>
+                        <div>
+                            <label style="display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: #334155;">
+                                <?php esc_html_e( 'Simulate', 'lmscrafter-user-menu-redirects' ); ?>
+                            </label>
+                            <div id="rsum-test-mode-toggle" style="display: inline-flex; border: 1px solid #d1d5db; border-radius: 8px; overflow: hidden;">
+                                <button type="button" data-mode="login" class="rsum-test-mode active" style="padding: 10px 16px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; background: #6366f1; color: #fff; transition: all 0.2s;">
+                                    <?php esc_html_e( 'Login', 'lmscrafter-user-menu-redirects' ); ?>
+                                </button>
+                                <button type="button" data-mode="logout" class="rsum-test-mode" style="padding: 10px 16px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; background: #fff; color: #64748b; transition: all 0.2s;">
+                                    <?php esc_html_e( 'Logout', 'lmscrafter-user-menu-redirects' ); ?>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="button" id="rsum-test-redirect-btn" class="button button-primary" style="padding: 10px 20px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
+                            <span class="dashicons dashicons-search" style="font-size: 16px; width: 16px; height: 16px; margin: 0;"></span>
+                            <?php esc_html_e( 'Test Redirect', 'lmscrafter-user-menu-redirects' ); ?>
+                        </button>
+                    </div>
+                    <div id="rsum-test-results" style="display: none;"></div>
+                </div>
+            </div>
+
             <!-- Export Settings -->
             <div class="rsum-card">
                 <div class="rsum-card-header">

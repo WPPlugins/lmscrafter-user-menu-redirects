@@ -169,6 +169,7 @@ class LMSC_RSUM_Core {
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_users', $admin, 'ajax_search_users' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_products', $admin, 'ajax_search_products' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_courses', $admin, 'ajax_search_courses' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_test_redirect', $admin, 'ajax_test_redirect' );
 
         // Nav menu metabox
         $this->loader->add_action( 'admin_head-nav-menus.php', $admin, 'add_nav_menu_metabox' );

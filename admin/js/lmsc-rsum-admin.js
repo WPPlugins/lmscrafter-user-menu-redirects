@@ -109,23 +109,40 @@
                 data: formData,
                 processData: false,
                 contentType: false,
+                timeout: 15000,
                 success: function (response) {
-                    // Success notification
-                    $notice.css('background', '#00a32a').css('color', '#fff').text('✓ ' + lmscRsumAdmin.i18n.saved);
+                    if (response.success) {
+                        // Success notification
+                        $notice.css('background', '#00a32a').css('color', '#fff').text('✓ ' + lmscRsumAdmin.i18n.saved);
+                    } else {
+                        // Server returned an error response
+                        var msg = (response.data && response.data.message) ? response.data.message : lmscRsumAdmin.i18n.error;
+                        $notice.css('background', '#d63638').css('color', '#fff').text('✗ ' + msg);
+                    }
                     $('body').append($notice);
 
                     setTimeout(function () {
                         $notice.fadeOut(300, function () { $(this).remove(); });
                     }, 2500);
                 },
-                error: function () {
+                error: function (xhr, status) {
+                    var msg = lmscRsumAdmin.i18n.error;
+
+                    if (status === 'timeout') {
+                        msg = 'Request timed out. Please try again.';
+                    } else if (xhr.status === 403 || xhr.status === 401) {
+                        msg = 'Session expired. Please reload the page and try again.';
+                    } else if (xhr.status === 0) {
+                        msg = 'Network error. Please check your connection.';
+                    }
+
                     // Error notification
-                    $notice.css('background', '#d63638').css('color', '#fff').text('✗ ' + lmscRsumAdmin.i18n.error);
+                    $notice.css('background', '#d63638').css('color', '#fff').text('✗ ' + msg);
                     $('body').append($notice);
 
                     setTimeout(function () {
                         $notice.fadeOut(300, function () { $(this).remove(); });
-                    }, 3000);
+                    }, 4000);
                 },
                 complete: function () {
                     $button.prop('disabled', false).text(originalText);
@@ -358,6 +375,105 @@
     }
 
     /**
+     * Initialize accordion toggles.
+     */
+    function initAccordion() {
+        $('.rsum-accordion-header').on('click', function () {
+            var $header = $(this);
+            var $body = $header.next('.rsum-accordion-body');
+            var isExpanded = $header.attr('aria-expanded') === 'true';
+
+            $header.attr('aria-expanded', !isExpanded);
+            $body.toggleClass('rsum-accordion-open');
+        });
+    }
+
+    /**
+     * Initialize Redirect Test tool.
+     */
+    function initRedirectTest() {
+        var $btn = $('#rsum-test-redirect-btn');
+        var $input = $('#rsum-test-username');
+        var $results = $('#rsum-test-results');
+        var testMode = 'login';
+
+        if (!$btn.length) return;
+
+        // Mode toggle handler
+        $('.rsum-test-mode').on('click', function () {
+            testMode = $(this).data('mode');
+            $('.rsum-test-mode').css({ background: '#fff', color: '#64748b' }).removeClass('active');
+            $(this).css({ background: '#6366f1', color: '#fff' }).addClass('active');
+        });
+
+        $btn.on('click', function () {
+            var username = $input.val().trim();
+            if (!username) {
+                $input.focus();
+                return;
+            }
+
+            $btn.prop('disabled', true).text('Testing...');
+            $results.hide();
+
+            $.post(lmscRsumAdmin.ajaxUrl, {
+                action: 'lmsc_rsum_test_redirect',
+                nonce: lmscRsumAdmin.nonce,
+                username: username,
+                mode: testMode
+            }, function (res) {
+                $btn.prop('disabled', false).html('<span class="dashicons dashicons-search" style="font-size:16px;width:16px;height:16px;margin:0;"></span> Test Redirect');
+
+                if (!res.success) {
+                    $results.html(
+                        '<div style="padding:12px 16px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:13px;">' +
+                        '<span class="dashicons dashicons-warning" style="font-size:14px;width:14px;height:14px;margin-right:6px;color:#ef4444;"></span>' +
+                        res.data.message + '</div>'
+                    ).show();
+                    return;
+                }
+
+                var d = res.data;
+                var modeLabel = testMode === 'logout' ? 'Logout' : 'Login';
+                var html = '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;">';
+                // User info header
+                html += '<div style="padding:12px 16px;background:#eef2ff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:10px;">';
+                html += '<span class="dashicons dashicons-admin-users" style="color:#6366f1;font-size:18px;width:18px;height:18px;"></span>';
+                html += '<div><strong style="color:#1e293b;">' + d.user.display_name + '</strong>';
+                html += '<span style="color:#64748b;font-size:12px;margin-left:8px;">' + d.user.email + ' · ' + d.user.roles.join(', ') + '</span></div>';
+                html += '<span style="margin-left:auto;font-size:11px;padding:3px 10px;border-radius:12px;font-weight:600;background:' + (testMode === 'logout' ? '#fef3c7;color:#92400e' : '#e0e7ff;color:#4338ca') + ';">' + modeLabel + '</span>';
+                html += '</div>';
+
+                // Steps
+                for (var i = 0; i < d.steps.length; i++) {
+                    var s = d.steps[i];
+                    var isWinner = d.matched && d.matched.priority === s.priority && s.status === 'match';
+                    var bg = isWinner ? '#f0fdf4' : (s.status === 'match' ? '#fefce8' : '#fff');
+                    var icon = s.status === 'match' ? (isWinner ? '✅' : '⚠️') : '⬜';
+
+                    html += '<div style="padding:10px 16px;border-bottom:1px solid #f1f5f9;background:' + bg + ';display:flex;align-items:center;gap:10px;">';
+                    html += '<span style="font-size:14px;">' + icon + '</span>';
+                    html += '<span style="background:#6366f1;color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:10px;flex-shrink:0;">' + s.priority + '</span>';
+                    html += '<strong style="min-width:140px;color:#334155;font-size:13px;">' + s.label + '</strong>';
+                    html += '<span style="color:#64748b;font-size:12px;flex:1;">' + s.detail + '</span>';
+                    if (isWinner) {
+                        html += '<span style="font-size:10px;background:#10b981;color:#fff;padding:2px 8px;border-radius:10px;font-weight:700;">WINNER</span>';
+                    }
+                    html += '</div>';
+                }
+                html += '</div>';
+
+                $results.html(html).show();
+            });
+        });
+
+        // Also trigger on Enter key
+        $input.on('keypress', function (e) {
+            if (e.which === 13) { e.preventDefault(); $btn.click(); }
+        });
+    }
+
+    /**
      * Document ready handler.
      */
     $(document).ready(function () {
@@ -368,6 +484,8 @@
         initRoleRedirects();
         initAdvancedRedirects();
         initSubscriptionForm(); // Must be before initAjaxFormSubmission
+        initAccordion();
+        initRedirectTest();
 
         // Only init form submission if lmscRsumAdmin is defined
         if (typeof lmscRsumAdmin !== 'undefined') {

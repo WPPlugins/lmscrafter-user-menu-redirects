@@ -1,5 +1,5 @@
 /**
- * LMSCrafter User Menu & Redirects - Settings Page JavaScript
+ * Login Logout Menu & Redirect - Settings Page JavaScript
  *
  * Handles all interactive functionality on the plugin settings page.
  *

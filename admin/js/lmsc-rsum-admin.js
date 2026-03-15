@@ -1,5 +1,5 @@
 /**
- * LMSCrafter User Menu & Redirects - Admin JavaScript
+ * Login Logout Menu & Redirect - Admin JavaScript
  *
  * Admin interface interactions and color picker initialization.
  *

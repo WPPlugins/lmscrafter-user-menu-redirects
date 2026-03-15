@@ -100,7 +100,7 @@ class LMSC_RSUM_Settings {
      */
     public function add_admin_menu(): void {
         add_options_page(
-            __( 'LMSCrafter User Menu & Redirects', 'lmscrafter-user-menu-redirects' ),
+            __( 'Login Logout Menu & Redirect', 'lmscrafter-user-menu-redirects' ),
             __( 'User Menu & Redirect', 'lmscrafter-user-menu-redirects' ),
             'manage_options',
             'rsum-settings',
@@ -142,7 +142,7 @@ class LMSC_RSUM_Settings {
         }
 
         // Booleans
-        $bool_fields = [ 'hide_on_mobile', 'dismiss_admin_notices' ];
+        $bool_fields = [ 'hide_on_mobile', 'dismiss_admin_notices', 'enable_diagnostics' ];
         foreach ( $bool_fields as $field ) {
             $sanitized[ $field ] = ! empty( $input[ $field ] );
         }
@@ -425,7 +425,7 @@ class LMSC_RSUM_Settings {
         $this->options = get_option( 'lmsc_rsum_options', [] );
         ?>
         <div class="wrap rsum-settings-wrapper">
-            <h1 class="wp-heading-inline screen-reader-text"><?php esc_html_e( 'LMSCrafter User Menu & Redirects', 'lmscrafter-user-menu-redirects' ); ?></h1>
+            <h1 class="wp-heading-inline screen-reader-text"><?php esc_html_e( 'Login Logout Menu & Redirect', 'lmscrafter-user-menu-redirects' ); ?></h1>
             
             <div class="rsum-layout">
                 <!-- Sidebar Navigation -->
@@ -433,7 +433,7 @@ class LMSC_RSUM_Settings {
                     <div class="rsum-branding">
                         <img src="<?php echo esc_url( LMSC_RSUM_PLUGIN_URL . 'admin/images/icon.png' ); ?>" alt="RSUM Logo" class="rsum-logo-img">
                         <div class="rsum-plugin-info">
-                            <h2><?php esc_html_e( 'LMSCrafter User Menu & Redirects', 'lmscrafter-user-menu-redirects' ); ?></h2>
+                            <h2><?php esc_html_e( 'Login Logout Menu & Redirect', 'lmscrafter-user-menu-redirects' ); ?></h2>
                             <span class="version">v<?php echo esc_html( LMSC_RSUM_VERSION ); ?></span>
                         </div>
                     </div>
@@ -536,7 +536,7 @@ class LMSC_RSUM_Settings {
             <div class="rsum-card" style="grid-column: 1 / -1; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff;">
                 <div class="rsum-card-body" style="padding: 30px;">
                     <h2 style="color: #fff; margin: 0 0 10px 0; font-size: 24px;">
-                        👋 <?php esc_html_e( 'Welcome to LMSCrafter User Menu & Redirects!', 'lmscrafter-user-menu-redirects' ); ?>
+                        👋 <?php esc_html_e( 'Welcome to Login Logout Menu & Redirect!', 'lmscrafter-user-menu-redirects' ); ?>
                     </h2>
                     <p style="margin: 0; font-size: 16px; opacity: 0.9;">
                         <?php esc_html_e( 'Add professional login, logout, register, and profile menus to your WordPress site in minutes.', 'lmscrafter-user-menu-redirects' ); ?>
@@ -2523,6 +2523,29 @@ private function render_analytics_tab(): void {
                         <span class="dashicons dashicons-info" style="font-size: 14px; width: 14px; height: 14px; color: #6b7280;"></span>
                         <?php esc_html_e( 'Supported format: .json files only (exported from this plugin).', 'lmscrafter-user-menu-redirects' ); ?>
                     </p>
+                </div>
+            </div>
+
+            <!-- Diagnostics & Reporting -->
+            <div class="rsum-card">
+                <div class="rsum-card-header">
+                    <div class="icon-wrapper bg-purple">
+                        <span class="dashicons dashicons-chart-bar"></span>
+                    </div>
+                    <div>
+                        <h3><?php esc_html_e( 'Diagnostics & Reporting', 'lmscrafter-user-menu-redirects' ); ?></h3>
+                        <p><?php esc_html_e( 'Help improve this plugin by sharing anonymous diagnostics.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    </div>
+                </div>
+                <div class="rsum-card-body">
+                    <div class="rsum-field">
+                        <label class="rsum-toggle-label">
+                            <input type="hidden" name="lmsc_rsum_options[enable_diagnostics]" value="0">
+                            <input type="checkbox" name="lmsc_rsum_options[enable_diagnostics]" value="1" <?php checked( ! empty( $this->options['enable_diagnostics'] ) ); ?> />
+                            <?php esc_html_e( 'Send Diagnostic Data', 'lmscrafter-user-menu-redirects' ); ?>
+                        </label>
+                        <span class="help-text"><?php esc_html_e( 'When enabled, the plugin sends anonymous error reports and a daily heartbeat to LMSCrafter to help us proactively fix issues. No personal data is collected.', 'lmscrafter-user-menu-redirects' ); ?></span>
+                    </div>
                 </div>
             </div>
 

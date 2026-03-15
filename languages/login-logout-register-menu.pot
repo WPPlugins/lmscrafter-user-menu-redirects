@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: LMSCrafter User Menu & Redirects 3.5.0\n"
+"Project-Id-Version: Login Logout Menu & Redirect 3.8.0\n"
 "Report-Msgid-Bugs-To: https://lmscrafter.com/support-center/\n"
 "POT-Creation-Date: 2026-01-31 17:00:00+0000\n"
 "MIME-Version: 1.0\n"
@@ -15,7 +15,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: really-simple-user-menu.php:11
-msgid "LMSCrafter User Menu & Redirects"
+msgid "Login Logout Menu & Redirect"
 msgstr ""
 
 #: really-simple-user-menu.php:13

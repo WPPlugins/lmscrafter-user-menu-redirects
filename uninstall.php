@@ -85,5 +85,14 @@ foreach ( $lmsc_rsum_post_meta_keys as $lmsc_rsum_key ) {
     $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key = %s", $lmsc_rsum_key ) );
 }
 
+// Clean up diagnostics module data.
+delete_option( 'lmsc_rsum_diagnostics_notice_dismissed' );
+delete_option( 'lmsc_rsum_sent_error_hashes' );
+delete_transient( 'lmsc_rsum_error_queue' );
+delete_transient( 'lmsc_rsum_last_report_sent' );
+delete_transient( 'lmsc_rsum_heartbeat_sent' );
+wp_clear_scheduled_hook( 'lmsc_rsum_send_error_report' );
+wp_clear_scheduled_hook( 'lmsc_rsum_heartbeat' );
+
 // Clear any cached data.
 wp_cache_flush();

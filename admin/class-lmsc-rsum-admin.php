@@ -275,7 +275,7 @@ class LMSC_RSUM_Admin {
             sprintf(
                 wp_kses(
                     /* translators: 1: Settings page URL, 2: Contact page URL */
-                    __( 'Thank you for installing <strong>LMSCrafter User Menu & Redirects</strong>! Visit the <a href="%1$s">settings page</a> to get started, or <a href="%2$s" target="_blank">contact us</a> for help.', 'lmscrafter-user-menu-redirects' ),
+                    __( 'Thank you for installing <strong>Login Logout Menu & Redirect</strong>! Visit the <a href="%1$s">settings page</a> to get started, or <a href="%2$s" target="_blank">contact us</a> for help.', 'lmscrafter-user-menu-redirects' ),
                     [
                         'strong' => [],
                         'a'      => [
@@ -335,7 +335,7 @@ class LMSC_RSUM_Admin {
                 <span style="font-size: 40px;">⭐</span>
                 <div>
                     <p style="margin: 0 0 8px 0; font-size: 15px;">
-                        <strong><?php esc_html_e( 'Enjoying LMSCrafter User Menu & Redirects?', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                        <strong><?php esc_html_e( 'Enjoying Login Logout Menu & Redirect?', 'lmscrafter-user-menu-redirects' ); ?></strong>
                     </p>
                     <p style="margin: 0 0 12px 0; color: #666;">
                         <?php esc_html_e( "We've been working hard to make this plugin great! If you're finding it useful, would you mind leaving a quick review? It really helps!", 'lmscrafter-user-menu-redirects' ); ?>

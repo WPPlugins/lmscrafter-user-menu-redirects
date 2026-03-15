@@ -1,5 +1,5 @@
 /**
- * LMSCrafter User Menu & Redirects - Nav Menus JavaScript
+ * Login Logout Menu & Redirect - Nav Menus JavaScript
  *
  * Handles visibility controls on the nav-menus.php page.
  *

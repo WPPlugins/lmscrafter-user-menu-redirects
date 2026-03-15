@@ -1,5 +1,5 @@
 /**
- * LMSCrafter User Menu & Redirects - Admin Notices
+ * Login Logout Menu & Redirect - Admin Notices
  *
  * Handle admin notice dismissal.
  *

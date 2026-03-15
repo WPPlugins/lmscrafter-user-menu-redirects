@@ -1,18 +1,18 @@
-=== LMSCrafter User Menu & Redirects ===
+=== Login Logout Menu & Redirect ===
 Contributors: mmubashirtaqi, lmscrafter
-Tags: login menu, login redirect, logout menu, logout redirect, menu visibility
+Tags: login redirect, logout redirect, login menu, logout menu, menu visibility
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.7.3
+Stable tag: 3.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add login, logout, avatar & username to any menu. Smart login redirects by role, membership, or user. Menu visibility control by role.
+Add login, logout, register & profile links to any menu. Smart redirect after login by role, membership, or user. Menu visibility by role.
 
 == Description ==
 
-**LMSCrafter User Menu & Redirects** is the ultimate WordPress plugin for building dynamic user menus, smart login/logout redirections, and role-based menu visibility — all from one place. Perfect for membership sites, LMS platforms, WooCommerce stores, and communities.
+**Login Logout Menu & Redirect** is the ultimate WordPress plugin for building dynamic user menus, smart login/logout redirections, and role-based menu visibility — all from one place. Perfect for membership sites, LMS platforms, WooCommerce stores, and communities.
 
 ⭐ **Trusted by 5,000+ Sites** | 🔒 **Security First** | 🚀 **Performance Optimized**
 
@@ -142,7 +142,7 @@ Example: `[lmsc_rsum_login text="Sign In" redirect="/dashboard"]`
 
 = Automatic Installation =
 1. Go to Plugins > Add New in your WordPress admin
-2. Search for "LMSCrafter User Menu"
+2. Search for "Login Logout Menu & Redirect"
 3. Click Install Now, then Activate
 
 = Manual Installation =
@@ -161,7 +161,7 @@ Example: `[lmsc_rsum_login text="Sign In" redirect="/dashboard"]`
 
 = What is the best login redirect plugin for WordPress? =
 
-LMSCrafter User Menu & Redirects is a complete user menu, login redirect, and menu visibility solution — all in one plugin. Unlike single-purpose redirect plugins, it combines dynamic user menus (login/logout/avatar), a powerful redirection engine (by role, membership, user, course, or product), and menu visibility control. It's a great alternative to LoginWP (Peter's Login Redirect) with additional user menu and visibility features included for free.
+Login Logout Menu & Redirect is a complete user menu, login redirect, and menu visibility solution — all in one plugin. Unlike single-purpose redirect plugins, it combines dynamic user menus (login/logout/avatar), a powerful redirection engine (by role, membership, user, course, or product), and menu visibility control. It's a great alternative to LoginWP (Peter's Login Redirect) with additional user menu and visibility features included for free.
 
 = How do I redirect users after login based on their role? =
 
@@ -240,6 +240,46 @@ Visit our [Support Center](https://lmscrafter.com/support-center/) to submit a t
 
 Yes! Go to Settings > User Menu & Redirect > Tools to export your settings as a JSON file. You can import this file on another site.
 
+= How do I add login and logout links to my WordPress menu? =
+
+1. Go to Appearance > Menus in your WordPress admin
+2. Find the "User Menu Links" metabox on the left side
+3. Check the items you want — Login, Logout, Register, Profile, Login/Logout Toggle, Avatar, or Username
+4. Click "Add to Menu" and save
+
+The links automatically show or hide based on login status — Login and Register appear for guests, while Logout, Profile, Avatar, and Username appear for logged-in users. No shortcodes or code needed.
+
+= How do I redirect users after logout in WordPress? =
+
+Go to Settings > User Menu & Redirect > Role Based Redirection. Each role has a Logout Redirect URL field. Enter the page URL where you want that role to land after logging out. For example, send Subscribers to a "Goodbye" page and Administrators to the homepage. You can also set membership-based logout redirects for MemberPress and Paid Memberships Pro members.
+
+= How do I show different menu items to different user roles? =
+
+This plugin adds a Visibility dropdown to every menu item across your entire site:
+
+1. Go to Appearance > Menus
+2. Expand any menu item
+3. Find the "Visibility" dropdown
+4. Choose "Logged In Only", "Logged Out Only", or select a specific role like Administrator, Editor, or Subscriber
+
+This works on ALL menu items — not just plugin items. You can show a "Members Dashboard" link only to Subscribers while keeping it hidden from everyone else.
+
+= How do I redirect WordPress users to a custom page after login? =
+
+You have multiple options depending on your needs:
+
+* **All users** — Go to Settings > User Menu & Redirect > General and set the Global Login Redirect URL
+* **By role** — Go to Role Based Redirection and set different URLs for Administrators, Subscribers, etc.
+* **By membership** — Go to Membership Redirects to set per-level URLs for MemberPress, PMPro, or WooCommerce Memberships
+* **By individual user** — Go to Advanced Redirects, search for a specific user, and set their personal redirect URL
+* **First-time users** — Set a First Login Redirect to send new users to a welcome or onboarding page
+
+The plugin processes these through a 7-level priority chain, so the most specific rule always wins.
+
+= What is the best alternative to Login Logout Menu plugin? =
+
+Login Logout Menu & Redirect is a comprehensive alternative that goes beyond basic login/logout menu items. While the Login Logout Menu plugin only adds dynamic menu links, this plugin includes four complete features in one package: dynamic user menu items (login, logout, register, profile, avatar, username), a 7-level smart redirection engine (by role, membership, user, course, or product), menu visibility control for any menu item by role, and built-in login analytics. If you need more than just menu links — especially redirect control and menu visibility — this is the most complete solution available.
+
 == Screenshots ==
 
 1. Getting Started - welcome wizard with quick 3-step setup, email subscription, and quick links to all settings
@@ -269,7 +309,27 @@ This service is provided by LMS Crafter LTD:
 * [Terms of Use](https://lmscrafter.com/terms-and-conditions/)
 * [Privacy Policy](https://lmscrafter.com/privacy-policy/)
 
+= Diagnostics & Error Reporting (Optional) =
+
+When an administrator enables the "Diagnostics & Reporting" toggle in Settings > User Menu & Redirect > Tools, the plugin sends:
+
+* Anonymous error reports (PHP errors related to this plugin only)
+* A daily heartbeat with environment info (WordPress version, PHP version, active theme/plugins)
+* Site URL and admin email for identification
+
+No personal user data, passwords, or content is transmitted. All data is sent via HTTPS to lmscrafter.com.
+
+This service is provided by LMS Crafter LTD:
+* [Terms of Use](https://lmscrafter.com/terms-and-conditions/)
+* [Privacy Policy](https://lmscrafter.com/privacy-policy/)
+
 == Changelog ==
+
+= 3.8.0 =
+* New: LmsCrafter Diagnostics Module — opt-in anonymous error reporting and daily heartbeat
+* New: Diagnostics toggle added to Settings > Tools tab
+* New: Dismissible admin notice encouraging diagnostics opt-in on first activation
+* Improved: Better plugin stability monitoring and proactive conflict detection
 
 = 3.7.3 =
 * Fixed: Fatal error (TypeError) on sites using social login plugins (e.g., Google login via Nextend Social Login) — strict PHP type declarations on redirect filters caused a crash on PHP 8.0+ when null was passed
@@ -391,8 +451,8 @@ This service is provided by LMS Crafter LTD:
 
 == Upgrade Notice ==
 
-= 3.7.3 =
-Critical fix for fatal error when using social login plugins (Google, Facebook, etc.) on PHP 8.0+. All redirect filters now safely handle null parameters.
+= 3.8.0 =
+New diagnostics module for proactive stability monitoring. Opt-in toggle in Settings > Tools. No personal data collected.
 
 = 3.7.2 =
 Adds WooCommerce & MemberPress login redirect compatibility. Fixes first-login redirect race condition. Fully certified for production use.

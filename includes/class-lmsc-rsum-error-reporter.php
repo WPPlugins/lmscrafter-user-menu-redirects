@@ -61,6 +61,9 @@ class LMSC_RSUM_Error_Reporter {
 			$this->send_heartbeat();
 			set_transient( 'lmsc_rsum_heartbeat_sent', 1, DAY_IN_SECONDS );
 		}
+
+		// REST endpoint for remote error verification pings.
+		add_action( 'rest_api_init', array( $this, 'register_verify_endpoint' ) );
 	}
 
 	/* ── Error Handling ─────────────────────────────────── */
@@ -241,6 +244,83 @@ class LMSC_RSUM_Error_Reporter {
 		} catch ( \Exception $e ) {
 			return false;
 		}
+	}
+
+	/* ── Verify Endpoint (remote ping) ─────────────────── */
+
+	/**
+	 * Register the REST endpoint for error verification pings.
+	 * Allows the receiver (lmscrafter.com) to check whether a
+	 * reported error still exists on this site.
+	 */
+	public function register_verify_endpoint() {
+		register_rest_route( 'lmsc-errcheck/v1', '/verify', array(
+			'methods'             => 'POST',
+			'callback'            => array( $this, 'handle_verify' ),
+			'permission_callback' => array( $this, 'validate_verify_token' ),
+		) );
+	}
+
+	/**
+	 * Validate the incoming verify request token.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return bool|WP_Error
+	 */
+	public function validate_verify_token( $request ) {
+		$token = $request->get_header( 'X-LMSC-Token' );
+		if ( empty( $token ) ) {
+			return new \WP_Error( 'missing_token', 'Token required.', array( 'status' => 401 ) );
+		}
+		$identity = home_url();
+		$expected = hash( 'sha256', $identity . 'lmsc_error_reporter_salt_2026' );
+		if ( ! hash_equals( $expected, $token ) ) {
+			return new \WP_Error( 'invalid_token', 'Bad token.', array( 'status' => 401 ) );
+		}
+		return true;
+	}
+
+	/**
+	 * Handle the verify ping — check if a specific error hash
+	 * still exists in the current error queue.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return WP_REST_Response
+	 */
+	public function handle_verify( $request ) {
+		$hash = sanitize_text_field( $request->get_param( 'error_hash' ) );
+		if ( empty( $hash ) ) {
+			return new \WP_REST_Response( array(
+				'still_exists' => false,
+				'reason'       => 'no_hash_provided',
+			), 200 );
+		}
+
+		// Check the current error queue.
+		$queue       = get_transient( self::QUEUE_KEY );
+		$still_found = false;
+
+		if ( is_array( $queue ) ) {
+			foreach ( $queue as $e ) {
+				if ( isset( $e['hash'] ) && $e['hash'] === $hash ) {
+					$still_found = true;
+					break;
+				}
+			}
+		}
+
+		// Also check if the hash is in the "already sent" list.
+		// If it was sent once but not in the current queue, the
+		// error may have been fixed.
+		$sent = get_option( self::HASH_OPT, array() );
+		$was_reported = in_array( $hash, $sent, true );
+
+		return new \WP_REST_Response( array(
+			'still_exists'   => $still_found,
+			'was_reported'   => $was_reported,
+			'plugin_version' => defined( 'LMSC_RSUM_VERSION' ) ? LMSC_RSUM_VERSION : 'unknown',
+			'product'        => self::PRODUCT,
+		), 200 );
 	}
 
 	/* ── Helpers ─────────────────────────────────────────── */

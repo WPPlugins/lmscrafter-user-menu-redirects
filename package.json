@@ -1,0 +1,13 @@
+{
+  "name": "lmscrafter-user-menu-redirects",
+  "version": "3.8.1",
+  "private": true,
+  "description": "Build tools for Login Logout Menu & Redirect WordPress plugin",
+  "scripts": {
+    "build:js": "npx -y terser admin/js/lmsc-rsum-admin.js -o admin/js/lmsc-rsum-admin.min.js --compress --mangle",
+    "build:css-admin": "npx -y cssnano-cli admin/css/lmsc-rsum-admin.css admin/css/lmsc-rsum-admin.min.css",
+    "build:css-public": "npx -y cssnano-cli public/css/lmsc-rsum-public.css public/css/lmsc-rsum-public.min.css",
+    "build": "npm run build:js && npm run build:css-admin && npm run build:css-public",
+    "prebuild": "echo '🔨 Building minified assets...'"
+  }
+}

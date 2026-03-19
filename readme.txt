@@ -4,7 +4,7 @@ Tags: login redirect, logout redirect, login menu, login, redirect
 Requires at least: 5.8
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.9.0
+Stable tag: 3.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,6 +169,9 @@ When enabled in Settings > Tools, the plugin sends anonymous error reports and a
 
 == Changelog ==
 
+= 3.9.1 =
+* Improved: Added remote error verification endpoint for proactive diagnostics
+
 = 3.9.0 =
 * New: Unified "Redirect Engine" tab with accordion sections for Role, Membership, and Advanced redirects
 * New: Redirect Test tool in Tools tab. Simulates login and logout redirect chains for any user
@@ -240,6 +243,9 @@ When enabled in Settings > Tools, the plugin sends anonymous error reports and a
 * Complete code rewrite. Now maintained by LMS Crafter LTD.
 
 == Upgrade Notice ==
+
+= 3.9.1 =
+Minor diagnostics improvement. All settings preserved.
 
 = 3.9.0 =
 Major UX overhaul: unified Redirect Engine tab, Redirect Test tool, Outfit font, cleaner UI. All settings preserved.

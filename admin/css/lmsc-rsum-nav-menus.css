@@ -37,9 +37,20 @@
 
 .field-lmsc-rsum-visibility,
 .field-lmsc-rsum-roles,
-.field-lmsc-rsum-memberships {
+.field-lmsc-rsum-memberships,
+.field-lmsc-rsum-capability,
+.field-lmsc-rsum-schedule {
     margin: 10px 0;
     padding: 10px;
     background: #f9f9f9;
     border-left: 3px solid #2271b1;
+}
+
+.field-lmsc-rsum-capability input[type="text"] {
+    margin-top: 4px;
+}
+
+.field-lmsc-rsum-schedule input[type="datetime-local"] {
+    margin-top: 4px;
+    max-width: 100%;
 }

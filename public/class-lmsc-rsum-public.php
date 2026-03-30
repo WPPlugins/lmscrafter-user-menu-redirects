@@ -134,6 +134,71 @@ class LMSC_RSUM_Public {
     }
 
     /**
+     * Restrict WP Admin access for specific user roles.
+     *
+     * Prevents selected roles from accessing /wp-admin/ by redirecting
+     * them to a configured URL or the homepage. AJAX and admin-post.php
+     * requests are always allowed to prevent breaking frontend plugins.
+     *
+     * @since 4.0.0
+     * @return void
+     */
+    public function maybe_restrict_admin_access(): void {
+        // Must be in admin context
+        if ( ! is_admin() ) {
+            return;
+        }
+
+        // Always allow AJAX requests (many frontend features depend on admin-ajax.php)
+        if ( defined( 'DOING_AJAX' ) && DOING_AJAX ) {
+            return;
+        }
+
+        // Allow admin-post.php (custom form handlers)
+        if ( isset( $GLOBALS['pagenow'] ) && 'admin-post.php' === $GLOBALS['pagenow'] ) {
+            return;
+        }
+
+        // Check if feature is enabled
+        if ( empty( $this->options['restrict_admin_enabled'] ) ) {
+            return;
+        }
+
+        // Must be logged in
+        if ( ! is_user_logged_in() ) {
+            return;
+        }
+
+        $user = wp_get_current_user();
+        $user_roles = (array) $user->roles;
+
+        // Never restrict administrators
+        if ( in_array( 'administrator', $user_roles, true ) ) {
+            return;
+        }
+
+        $restrict_roles = $this->options['restrict_admin_roles'] ?? [];
+
+        if ( empty( $restrict_roles ) ) {
+            return;
+        }
+
+        // Check if user has a restricted role
+        if ( ! array_intersect( $user_roles, $restrict_roles ) ) {
+            return;
+        }
+
+        // Redirect to configured URL or homepage
+        $redirect_url = $this->options['restrict_admin_redirect'] ?? '';
+        if ( empty( $redirect_url ) ) {
+            $redirect_url = home_url();
+        }
+
+        wp_safe_redirect( esc_url_raw( $redirect_url ) );
+        exit;
+    }
+
+    /**
      * Enqueue public styles (conditional).
      *
      * @since 3.3.0
@@ -1128,10 +1193,47 @@ class LMSC_RSUM_Public {
     }
 
     /**
+     * Log a redirect event to the activity log.
+     *
+     * @since 4.0.0
+     * @param WP_User $user             The user being redirected.
+     * @param string  $redirect_type    'login' or 'logout'.
+     * @param string  $rule_type        Which rule matched (e.g. 'role', 'global').
+     * @param string  $rule_detail      Human-readable detail.
+     * @param string  $destination_url  Where the user is going.
+     * @param string  $source           Where the login came from.
+     * @return void
+     */
+    private function log_redirect( $user, string $redirect_type, string $rule_type, string $rule_detail, string $destination_url, string $source = 'wp-login' ): void {
+        if ( ! class_exists( 'LMSC_RSUM_Redirect_Log' ) ) {
+            return;
+        }
+
+        LMSC_RSUM_Redirect_Log::log( [
+            'user_id'         => $user->ID,
+            'username'        => $user->user_login,
+            'redirect_type'   => $redirect_type,
+            'rule_type'       => $rule_type,
+            'rule_detail'     => $rule_detail,
+            'destination_url' => $destination_url,
+            'source'          => $source,
+        ] );
+    }
+
+    /**
      * Filter login redirect.
      *
-     * @since 3.2.0
-     * @param string           $redirect_to Requested redirect URL.
+     * Priority-based redirect evaluation chain:
+     * 1. Individual User (highest)
+     * 1.5. First Login
+     * 2. WooCommerce Product
+     * 3. LMS Course
+     * 4. Membership
+     * 5. Role
+     * 6. Global (lowest)
+     *
+     * @since 3.0.0
+     * @param string           $redirect_to Default redirect URL.
      * @param string           $request     Original request URL.
      * @param WP_User|WP_Error $user        User object or error.
      * @return string
@@ -1150,6 +1252,7 @@ class LMSC_RSUM_Public {
             foreach ( $this->options['user_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && (int) $rule['user_id'] === $user->ID && ! empty( $rule['url'] ) ) {
                     $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    $this->log_redirect( $user, 'login', 'individual_user', 'User #' . $user->ID, $url, 'wp-login' );
                     return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
@@ -1163,6 +1266,7 @@ class LMSC_RSUM_Public {
                 // This is set here explicitly so it doesn't depend on the analytics class.
                 update_user_meta( $user->ID, 'lmsc_rsum_first_login', time() );
                 $url = $this->process_redirect_placeholders( $this->options['first_login_redirect'], $user->ID );
+                $this->log_redirect( $user, 'login', 'first_login', 'First login', $url, 'wp-login' );
                 return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
             }
         }
@@ -1186,6 +1290,7 @@ class LMSC_RSUM_Public {
 
                 if ( $match ) {
                     $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    $this->log_redirect( $user, 'login', 'woocommerce_product', 'Product #' . $rule['product_id'], $url, 'wp-login' );
                     return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
@@ -1197,6 +1302,7 @@ class LMSC_RSUM_Public {
             foreach ( $this->options['learndash_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && sfwd_lms_has_access( $rule['course_id'], $user->ID ) ) {
                     $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    $this->log_redirect( $user, 'login', 'learndash_course', 'Course #' . $rule['course_id'], $url, 'wp-login' );
                     return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
@@ -1234,6 +1340,7 @@ class LMSC_RSUM_Public {
 
         if ( ! empty( $membership_url ) ) {
             $membership_url = $this->process_redirect_placeholders( $membership_url, $user->ID );
+            $this->log_redirect( $user, 'login', 'membership', 'Membership redirect', $membership_url, 'wp-login' );
             return wp_validate_redirect( esc_url_raw( $membership_url ), $redirect_to );
         }
 
@@ -1242,6 +1349,7 @@ class LMSC_RSUM_Public {
             foreach ( $this->options['role_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
                     $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    $this->log_redirect( $user, 'login', 'role', 'Role: ' . $rule['role'], $url, 'wp-login' );
                     return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
@@ -1255,21 +1363,25 @@ class LMSC_RSUM_Public {
             
             switch ( $redirect_type ) {
                 case 'home':
+                    $this->log_redirect( $user, 'login', 'global', 'Home page', home_url(), 'wp-login' );
                     return home_url();
                 
                 case 'referrer':
                     // Try to get referrer from request or server
                     $referrer = wp_get_referer();
                     if ( ! empty( $referrer ) && false === strpos( $referrer, 'wp-login.php' ) && false === strpos( $referrer, 'wp-admin' ) ) {
+                        $this->log_redirect( $user, 'login', 'global', 'Referrer', $referrer, 'wp-login' );
                         return $referrer;
                     }
                     // Fallback to home if referrer is invalid (like wp-login.php)
+                    $this->log_redirect( $user, 'login', 'global', 'Referrer fallback to home', home_url(), 'wp-login' );
                     return home_url();
 
                 case 'custom':
                 default:
                     if ( ! empty( $this->options['login_redirect'] ) ) {
                         $url = $this->process_redirect_placeholders( $this->options['login_redirect'], $user->ID );
+                        $this->log_redirect( $user, 'login', 'global', 'Custom URL', $url, 'wp-login' );
                         return wp_validate_redirect( esc_url_raw( $url ), home_url() );
                     }
                     break;
@@ -1365,6 +1477,7 @@ class LMSC_RSUM_Public {
                     }
                     if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
                         $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                        $this->log_redirect( $user, 'logout', 'membership_logout', 'MemberPress #' . $product_id, $url, 'wp-login' );
                         return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                     }
                 }
@@ -1378,6 +1491,7 @@ class LMSC_RSUM_Public {
                     }
                     if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && pmpro_hasMembershipLevel( (int) $level_id, $user->ID ) ) {
                         $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                        $this->log_redirect( $user, 'logout', 'membership_logout', 'PMPro Level #' . $level_id, $url, 'wp-login' );
                         return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                     }
                 }
@@ -1389,6 +1503,7 @@ class LMSC_RSUM_Public {
             foreach ( $this->options['role_logout_redirects'] as $rule ) {
                 if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
                     $url = $this->process_redirect_placeholders( $rule['url'], $user->ID );
+                    $this->log_redirect( $user, 'logout', 'role_logout', 'Role: ' . $rule['role'], $url, 'wp-login' );
                     return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
             }
@@ -1399,13 +1514,16 @@ class LMSC_RSUM_Public {
 
         switch ( $logout_type ) {
             case 'home':
+                $this->log_redirect( $user, 'logout', 'global_logout', 'Home page', home_url(), 'wp-login' );
                 return home_url();
             case 'login':
+                $this->log_redirect( $user, 'logout', 'global_logout', 'Login page', wp_login_url(), 'wp-login' );
                 return wp_login_url();
             case 'custom':
             default:
                 if ( ! empty( $this->options['logout_redirect'] ) ) {
                     $url = $this->process_redirect_placeholders( $this->options['logout_redirect'], $user->ID );
+                    $this->log_redirect( $user, 'logout', 'global_logout', 'Custom URL', $url, 'wp-login' );
                     return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
                 }
                 break;

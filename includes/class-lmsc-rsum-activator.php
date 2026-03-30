@@ -117,6 +117,15 @@ class LMSC_RSUM_Activator {
             update_option( 'lmsc_rsum_activation_time', time() );
         }
 
+        // Create redirect log table
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-redirect-log.php';
+        LMSC_RSUM_Redirect_Log::create_table();
+
+        // Schedule daily pruning cron
+        if ( ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
+            wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
+        }
+
         // Clear any cached data
         wp_cache_flush();
 
@@ -133,6 +142,12 @@ class LMSC_RSUM_Activator {
     public static function deactivate(): void {
         // Clear transients
         delete_transient( 'lmsc_rsum_activation_redirect' );
+
+        // Unschedule cron jobs
+        $timestamp = wp_next_scheduled( 'lmsc_rsum_daily_log_prune' );
+        if ( $timestamp ) {
+            wp_unschedule_event( $timestamp, 'lmsc_rsum_daily_log_prune' );
+        }
         
         // Clear any cached data
         wp_cache_flush();

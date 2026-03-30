@@ -60,24 +60,34 @@ class LMSC_RSUM_Core {
      * @return array<string, mixed>
      */
     public function get_options(): array {
-        // Migration logic: Check if old option exists and merge (not overwrite)
-        $old_options = get_option( 'rsum_options' );
-        if ( false !== $old_options && is_array( $old_options ) ) {
-            $current = get_option( 'lmsc_rsum_options', [] );
-            if ( is_array( $current ) ) {
-                // Merge old into current — current takes priority
-                $merged = wp_parse_args( $current, $old_options );
-                update_option( 'lmsc_rsum_options', $merged );
-            } else {
-                update_option( 'lmsc_rsum_options', $old_options );
-            }
-            delete_option( 'rsum_options' );
-        }
-
         $saved_options = get_option( 'lmsc_rsum_options', [] );
         
         if ( ! is_array( $saved_options ) ) {
             $saved_options = [];
+        }
+
+        // Run migration only once per version upgrade (not every pageload)
+        $saved_version = $saved_options['version'] ?? '';
+        if ( $saved_version !== LMSC_RSUM_VERSION ) {
+            // Migration logic: Check if old option exists and merge (not overwrite)
+            $old_options = get_option( 'rsum_options' );
+            if ( false !== $old_options && is_array( $old_options ) ) {
+                // Merge old into current — current takes priority
+                $saved_options = wp_parse_args( $saved_options, $old_options );
+                delete_option( 'rsum_options' );
+            }
+            $saved_options['version'] = LMSC_RSUM_VERSION;
+            update_option( 'lmsc_rsum_options', $saved_options );
+
+            // Ensure redirect log table exists (for upgrades from < 4.0.0)
+            if ( class_exists( 'LMSC_RSUM_Redirect_Log' ) ) {
+                LMSC_RSUM_Redirect_Log::create_table();
+            }
+
+            // Ensure daily prune cron is scheduled
+            if ( ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
+                wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
+            }
         }
 
         // Merge with defaults
@@ -108,6 +118,9 @@ class LMSC_RSUM_Core {
 
         // Analytics - Added in 3.5.0
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-analytics.php';
+
+        // Redirect Activity Log - Added in 4.0.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-redirect-log.php';
 
         // Security utilities - Added in 3.4.0
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-security.php';
@@ -188,6 +201,14 @@ class LMSC_RSUM_Core {
 
         // Clear analytics data (Added in 3.8.1)
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_clear_analytics', $analytics, 'ajax_clear_logs' );
+
+        // Redirect Activity Log AJAX handlers (Added in 4.0.0)
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_get_redirect_log', $this, 'ajax_get_redirect_log' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_clear_redirect_log', $this, 'ajax_clear_redirect_log' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_export_redirect_log', $this, 'ajax_export_redirect_log' );
+
+        // Redirect log cron (Added in 4.0.0)
+        add_action( 'lmsc_rsum_daily_log_prune', [ 'LMSC_RSUM_Redirect_Log', 'prune_old_entries' ] );
     }
 
     /**
@@ -208,6 +229,9 @@ class LMSC_RSUM_Core {
 
         // Hide admin bar for specific roles (Added in 3.5.0)
         $this->loader->add_action( 'init', $public, 'maybe_hide_admin_bar' );
+
+        // Restrict WP Admin access for specific roles (Added in 4.0.0)
+        $this->loader->add_action( 'admin_init', $public, 'maybe_restrict_admin_access' );
 
         // Nav menu processing
         $this->loader->add_filter( 'wp_setup_nav_menu_item', $public, 'setup_nav_menu_item' );
@@ -260,5 +284,84 @@ class LMSC_RSUM_Core {
      */
     public function get_loader(): LMSC_RSUM_Loader {
         return $this->loader;
+    }
+
+    /**
+     * AJAX handler: Get redirect log entries.
+     *
+     * @since 4.0.0
+     * @return void
+     */
+    public function ajax_get_redirect_log(): void {
+        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Permission denied.', 'lmscrafter-user-menu-redirects' ) ] );
+        }
+
+        $args = [
+            'page'          => isset( $_POST['log_page'] ) ? absint( $_POST['log_page'] ) : 1,
+            'per_page'      => 20,
+            'redirect_type' => isset( $_POST['redirect_type'] ) ? sanitize_key( wp_unslash( $_POST['redirect_type'] ) ) : '',
+            'search'        => isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '',
+            'date_from'     => isset( $_POST['date_from'] ) ? sanitize_text_field( wp_unslash( $_POST['date_from'] ) ) : '',
+            'date_to'       => isset( $_POST['date_to'] ) ? sanitize_text_field( wp_unslash( $_POST['date_to'] ) ) : '',
+        ];
+
+        $result = LMSC_RSUM_Redirect_Log::get_entries( $args );
+        $stats  = LMSC_RSUM_Redirect_Log::get_stats();
+
+        wp_send_json_success( [
+            'items' => $result['items'],
+            'total' => $result['total'],
+            'pages' => $result['pages'],
+            'stats' => $stats,
+        ] );
+    }
+
+    /**
+     * AJAX handler: Clear redirect log.
+     *
+     * @since 4.0.0
+     * @return void
+     */
+    public function ajax_clear_redirect_log(): void {
+        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Permission denied.', 'lmscrafter-user-menu-redirects' ) ] );
+        }
+
+        $cleared = LMSC_RSUM_Redirect_Log::clear_all();
+
+        if ( $cleared ) {
+            wp_send_json_success( [ 'message' => __( 'Redirect log cleared successfully.', 'lmscrafter-user-menu-redirects' ) ] );
+        } else {
+            wp_send_json_error( [ 'message' => __( 'Failed to clear redirect log.', 'lmscrafter-user-menu-redirects' ) ] );
+        }
+    }
+
+    /**
+     * AJAX handler: Export redirect log as CSV.
+     *
+     * @since 4.0.0
+     * @return void
+     */
+    public function ajax_export_redirect_log(): void {
+        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Permission denied.', 'lmscrafter-user-menu-redirects' ) ] );
+        }
+
+        $args = [
+            'redirect_type' => isset( $_POST['redirect_type'] ) ? sanitize_key( wp_unslash( $_POST['redirect_type'] ) ) : '',
+            'date_from'     => isset( $_POST['date_from'] ) ? sanitize_text_field( wp_unslash( $_POST['date_from'] ) ) : '',
+            'date_to'       => isset( $_POST['date_to'] ) ? sanitize_text_field( wp_unslash( $_POST['date_to'] ) ) : '',
+        ];
+
+        $csv = LMSC_RSUM_Redirect_Log::export_csv( $args );
+
+        wp_send_json_success( [ 'csv' => $csv ] );
     }
 }

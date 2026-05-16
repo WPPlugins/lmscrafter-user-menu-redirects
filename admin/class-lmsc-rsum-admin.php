@@ -79,23 +79,23 @@ class LMSC_RSUM_Admin {
         // Use minified CSS in production for better performance
         $suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
 
-        // Google Fonts - Outfit
-        wp_enqueue_style(
-            'lmsc-rsum-google-fonts',
-            'https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap',
-            [],
-            null // No version for external URL
-        );
-
+        // Note: External Google Fonts CDN removed per WordPress.org guidelines.
+        // The admin CSS uses a system-font stack as fallback when 'Outfit' is unavailable.
         wp_enqueue_style(
             'lmsc-rsum-admin',
             LMSC_RSUM_PLUGIN_URL . 'admin/css/lmsc-rsum-admin' . $suffix . '.css',
-            [ 'lmsc-rsum-google-fonts' ],
+            [],
             LMSC_RSUM_VERSION
         );
 
-        // WordPress color picker
-        wp_enqueue_style( 'wp-color-picker' );
+        // v5 polished UI (Phase 7) — loaded on top of admin.css (still needed for
+        // .rsum-card styles inside the embedded Redirect Activity Log).
+        wp_enqueue_style(
+            'lmsc-rsum-v5',
+            LMSC_RSUM_PLUGIN_URL . 'admin/css/lmsc-rsum-v5.css',
+            [ 'lmsc-rsum-admin', 'dashicons' ],
+            LMSC_RSUM_VERSION
+        );
     }
 
     /**
@@ -160,89 +160,44 @@ class LMSC_RSUM_Admin {
             );
         }
 
-        // Only load settings script on our settings page
+        // Only load v5 scripts on our settings page
         if ( strpos( $hook_suffix, 'rsum-settings' ) === false ) {
             return;
         }
 
-        // Use minified JS in production for better performance
-        $suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
-
+        // v5 Tools JS — handles the Tools tab buttons (test redirect, export, import, reset).
+        // Replaces the old admin.js + settings.js bundles (~46 KB) which targeted v4-only selectors.
         wp_enqueue_script(
-            'lmsc-rsum-admin',
-            LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-admin' . $suffix . '.js',
-            [ 'jquery', 'wp-color-picker', 'jquery-ui-sortable' ],
+            'lmsc-rsum-tools',
+            LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-tools.js',
+            [ 'jquery' ],
             LMSC_RSUM_VERSION,
             true
         );
 
-        wp_localize_script( 'lmsc-rsum-admin', 'lmscRsumAdmin', [
-            'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-            'nonce'   => wp_create_nonce( 'lmsc_rsum_admin_nonce' ),
-            'i18n'    => [
-                'saved'  => __( 'Settings saved!', 'lmscrafter-user-menu-redirects' ),
-                'error'  => __( 'Error saving settings.', 'lmscrafter-user-menu-redirects' ),
-                'saving' => __( 'Saving...', 'lmscrafter-user-menu-redirects' ),
+        wp_localize_script( 'lmsc-rsum-tools', 'lmscRsumTools', [
+            'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+            'adminNonce'  => wp_create_nonce( 'lmsc_rsum_admin_nonce' ),
+            'importNonce' => wp_create_nonce( 'lmsc_rsum_import_settings' ),
+            'resetNonce'  => wp_create_nonce( 'lmsc_rsum_reset_settings' ),
+            'i18n'        => [
+                'enterUsername'   => __( 'Enter a username or email first.', 'lmscrafter-user-menu-redirects' ),
+                'testing'         => __( 'Testing…', 'lmscrafter-user-menu-redirects' ),
+                'testError'       => __( 'Could not test redirect.', 'lmscrafter-user-menu-redirects' ),
+                'wouldRedirect'   => __( 'Would redirect to', 'lmscrafter-user-menu-redirects' ),
+                'evaluationChain' => __( 'Evaluation chain', 'lmscrafter-user-menu-redirects' ),
+                'copied'          => __( 'Copied', 'lmscrafter-user-menu-redirects' ),
+                'invalidJson'     => __( 'Invalid JSON format.', 'lmscrafter-user-menu-redirects' ),
+                'confirmImport'   => __( 'Replace all current settings with the pasted JSON?', 'lmscrafter-user-menu-redirects' ),
+                'importing'       => __( 'Importing…', 'lmscrafter-user-menu-redirects' ),
+                'importSuccess'   => __( 'Settings imported.', 'lmscrafter-user-menu-redirects' ),
+                'importFailed'    => __( 'Import failed.', 'lmscrafter-user-menu-redirects' ),
+                'confirmReset'    => __( 'Type RESET to confirm. This restores all settings to defaults.', 'lmscrafter-user-menu-redirects' ),
+                'resetting'       => __( 'Resetting…', 'lmscrafter-user-menu-redirects' ),
+                'resetSuccess'    => __( 'Settings reset to defaults.', 'lmscrafter-user-menu-redirects' ),
+                'resetFailed'     => __( 'Reset failed.', 'lmscrafter-user-menu-redirects' ),
             ],
         ] );
-
-        // Settings-specific scripts
-        wp_enqueue_script(
-            'lmsc-rsum-settings',
-            LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-settings.js',
-            [ 'jquery', 'lmsc-rsum-admin' ],
-            LMSC_RSUM_VERSION,
-            true
-        );
-
-        // Get all roles for menu builder
-        global $wp_roles;
-        $roles_options = '';
-        if ( $wp_roles ) {
-            foreach ( $wp_roles->get_names() as $role_key => $role_name ) {
-                $roles_options .= '<option value="' . esc_attr( $role_key ) . '">' . esc_html( translate_user_role( $role_name ) ) . '</option>';
-            }
-        }
-
-        wp_localize_script( 'lmsc-rsum-settings', 'lmscRsumSettings', [
-            'subscribeNonce' => wp_create_nonce( 'lmsc_rsum_subscribe_email' ),
-            'importNonce'    => wp_create_nonce( 'lmsc_rsum_import_settings' ),
-            'resetNonce'     => wp_create_nonce( 'lmsc_rsum_reset_settings' ),
-            'rolesOptions'   => $roles_options,
-            'i18n'           => [
-                'invalidEmail'       => __( 'Please enter a valid email address.', 'lmscrafter-user-menu-redirects' ),
-                'subscribing'        => __( 'Subscribing...', 'lmscrafter-user-menu-redirects' ),
-                'subscribeNow'       => __( 'Subscribe Now', 'lmscrafter-user-menu-redirects' ),
-                'subscriptionFailed' => __( 'Subscription failed.', 'lmscrafter-user-menu-redirects' ),
-                'networkError'       => __( 'Network error. Please try again.', 'lmscrafter-user-menu-redirects' ),
-                'label'              => __( 'Label', 'lmscrafter-user-menu-redirects' ),
-                'url'                => __( 'URL', 'lmscrafter-user-menu-redirects' ),
-                'urlHelp'            => __( 'Leave empty for separator', 'lmscrafter-user-menu-redirects' ),
-                'iconClass'          => __( 'Icon Class', 'lmscrafter-user-menu-redirects' ),
-                'visibility'         => __( 'Visibility', 'lmscrafter-user-menu-redirects' ),
-                'everyone'           => __( 'Everyone', 'lmscrafter-user-menu-redirects' ),
-                'newTab'             => __( 'New Tab', 'lmscrafter-user-menu-redirects' ),
-                'remove'             => __( 'Remove', 'lmscrafter-user-menu-redirects' ),
-                'copied'             => __( 'Copied!', 'lmscrafter-user-menu-redirects' ),
-                'copyToClipboard'    => __( 'Copy to Clipboard', 'lmscrafter-user-menu-redirects' ),
-                'confirmImport'      => __( 'This will replace all current settings. Continue?', 'lmscrafter-user-menu-redirects' ),
-                'importSuccess'      => __( 'Settings imported successfully!', 'lmscrafter-user-menu-redirects' ),
-                'importFailed'       => __( 'Import failed.', 'lmscrafter-user-menu-redirects' ),
-                'invalidJson'        => __( 'Invalid JSON format.', 'lmscrafter-user-menu-redirects' ),
-                'confirmReset'       => __( 'This will reset all plugin settings to their defaults. This action cannot be undone.', 'lmscrafter-user-menu-redirects' ),
-                'confirmResetTitle'  => __( 'Reset All Settings', 'lmscrafter-user-menu-redirects' ),
-                'confirmImportTitle' => __( 'Import Settings', 'lmscrafter-user-menu-redirects' ),
-                'resetAll'           => __( 'Confirm Reset', 'lmscrafter-user-menu-redirects' ),
-                'importSettings'     => __( 'Import Settings', 'lmscrafter-user-menu-redirects' ),
-                'cancel'             => __( 'Cancel', 'lmscrafter-user-menu-redirects' ),
-                'typeReset'          => __( 'Type RESET to confirm', 'lmscrafter-user-menu-redirects' ),
-                'resetSuccess'       => __( 'Settings reset to defaults!', 'lmscrafter-user-menu-redirects' ),
-                'resetFailed'        => __( 'Reset failed.', 'lmscrafter-user-menu-redirects' ),
-            ],
-        ] );
-
-        // Color picker
-        wp_enqueue_script( 'wp-color-picker' );
     }
 
     /**
@@ -264,13 +219,19 @@ class LMSC_RSUM_Admin {
             esc_html__( 'Settings', 'lmscrafter-user-menu-redirects' )
         );
 
+        $wizard_link = sprintf(
+            '<a href="%s">%s</a>',
+            esc_url( admin_url( 'admin.php?page=lmsc-rsum-setup' ) ),
+            esc_html__( 'Setup Wizard', 'lmscrafter-user-menu-redirects' )
+        );
+
         $docs_link = sprintf(
             '<a href="%s" target="_blank">%s</a>',
             'https://lmscrafter.com/all-in-one-user-menu/',
             esc_html__( 'Support', 'lmscrafter-user-menu-redirects' )
         );
 
-        array_unshift( $links, $settings_link, $docs_link );
+        array_unshift( $links, $settings_link, $wizard_link, $docs_link );
 
         return $links;
     }
@@ -433,58 +394,6 @@ class LMSC_RSUM_Admin {
         }
 
         wp_send_json_success();
-    }
-
-    /**
-     * AJAX handler for email subscription.
-     *
-     * Subscribes users via a secure server-side proxy to protect API credentials.
-     *
-     * @since 3.3.0
-     * @return void
-     */
-    public function ajax_subscribe_email(): void {
-        check_ajax_referer( 'lmsc_rsum_subscribe', '_wpnonce' );
-
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( __( 'Unauthorized', 'lmscrafter-user-menu-redirects' ), 403 );
-        }
-
-        $email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
-
-        if ( ! is_email( $email ) ) {
-            wp_send_json_error( __( 'Please enter a valid email address.', 'lmscrafter-user-menu-redirects' ) );
-        }
-
-        // Subscribe via secure server-side proxy (API key is stored server-side, not in plugin)
-        $response = wp_remote_post( 'https://lmscrafter.com/wp-json/lmsc/v1/subscribe', [
-            'body' => [
-                'email'  => $email,
-                'source' => 'lmscrafter-user-menu-redirects',
-                'site'   => home_url(),
-            ],
-            'timeout' => 15,
-        ] );
-
-        // Log errors but don't fail the subscription UX
-        if ( is_wp_error( $response ) ) {
-            // Silently continue - subscription will be stored locally
-        }
-
-        // Store subscription locally as backup
-        update_option( 'lmsc_rsum_email_subscribed', true );
-        update_option( 'lmsc_rsum_subscriber_email', $email );
-        update_option( 'lmsc_rsum_subscription_date', current_time( 'mysql' ) );
-
-        /**
-         * Action hook for email subscription.
-         *
-         * @since 3.3.0
-         * @param string $email The subscriber's email address.
-         */
-        do_action( 'lmsc_rsum_email_subscribed', $email );
-
-        wp_send_json_success( __( 'Thank you for subscribing!', 'lmscrafter-user-menu-redirects' ) );
     }
 
     /**
@@ -800,6 +709,62 @@ class LMSC_RSUM_Admin {
         }
 
         wp_send_json_success( $courses );
+    }
+
+    /**
+     * AJAX search EDD downloads (Phase 6).
+     *
+     * @since 4.2.0
+     * @return void
+     */
+    public function ajax_search_edd_downloads(): void {
+        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
+
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( 'Unauthorized' );
+        }
+
+        // Rate limiting: 30 requests per minute
+        if ( LMSC_RSUM_Security::is_rate_limited( 'search_edd_downloads', 30, 60 ) ) {
+            LMSC_RSUM_Security::log_event( 'rate_limit', 'EDD download search rate limit exceeded', 'warning' );
+            wp_send_json_error( __( 'Too many requests. Please wait a moment.', 'lmscrafter-user-menu-redirects' ), 429 );
+        }
+
+        // Only available when EDD is loaded.
+        if ( ! ( class_exists( 'Easy_Digital_Downloads' ) || function_exists( 'EDD' ) ) ) {
+            wp_send_json_error( 'EDD not active' );
+        }
+
+        $term = isset( $_POST['term'] ) ? sanitize_text_field( wp_unslash( $_POST['term'] ) ) : '';
+        if ( empty( $term ) ) {
+            wp_send_json_success( [] );
+        }
+
+        $args = [
+            'post_type'      => 'download',
+            'post_status'    => 'publish',
+            'posts_per_page' => 10,
+            's'              => $term,
+        ];
+
+        $downloads = [];
+        try {
+            $query = new WP_Query( $args );
+            if ( $query->have_posts() ) {
+                while ( $query->have_posts() ) {
+                    $query->the_post();
+                    $downloads[] = [
+                        'id'    => get_the_ID(),
+                        'label' => get_the_title(),
+                    ];
+                }
+                wp_reset_postdata();
+            }
+        } catch ( \Throwable $e ) {
+            $downloads = [];
+        }
+
+        wp_send_json_success( $downloads );
     }
 
     /**

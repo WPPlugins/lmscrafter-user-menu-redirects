@@ -275,88 +275,278 @@ class LMSC_RSUM_Public {
                 break;
         }
 
-        // Avatar border
-        $border_width = absint( $this->options['avatar_border_width'] ?? 2 );
+        // Avatar border. We cap the visible ring at 3px regardless of what's saved —
+        // anything thicker turns the avatar into a "thick frame" with a tiny picture inside,
+        // which is the BuddyBoss anti-pattern we're trying to avoid.
+        $border_width = min( 3, absint( $this->options['avatar_border_width'] ?? 2 ) );
         $border_color = $this->options['avatar_border_color'] ?? '#ffffff';
-        $border_type = $this->options['avatar_border_type'] ?? 'solid';
+        $border_type  = $this->options['avatar_border_type'] ?? 'solid';
 
         // Avatar shadow
         $shadow = ! empty( $this->options['avatar_shadow'] ) 
             ? '0 2px 8px rgba(0, 0, 0, 0.1)' 
             : 'none';
 
-        // Glow effect
+        // Glow effect — kept very restrained. Anything more turns it into a purple cloud.
         $glow_enabled = ! empty( $this->options['avatar_glow'] );
         $glow_shadow = '';
         if ( $glow_enabled && $border_type === 'gradient' ) {
             $gradient_start = $this->options['avatar_gradient_start'] ?? '#667eea';
-            $glow_shadow = ", 0 0 20px " . esc_attr( $gradient_start ) . "80, 0 0 40px " . esc_attr( $gradient_start ) . "40";
+            $glow_shadow = ", 0 0 0 2px " . esc_attr( $gradient_start ) . "1f";
         } elseif ( $glow_enabled ) {
-            $glow_shadow = ", 0 0 15px " . esc_attr( $border_color ) . "80";
+            $glow_shadow = ", 0 0 0 2px " . esc_attr( $border_color ) . "33";
         }
 
-        // Hexagon shape CSS
+        // ── Kill the theme's hover/active "box" behind the circular avatar ──────
+        // Themes paint backgrounds on the <li>, <a>, shell, pseudo-elements,
+        // focus outlines, AND various active/open/expanded states for dropdowns.
+        // Each selector below is doubled (e.g. .rsum-avatar-item.rsum-avatar-item)
+        // to bump specificity above the theme's likely rule, while still being
+        // valid CSS that doesn't need !important alone to win.
+        $base   = 'li.rsum-avatar-item.rsum-avatar-item'; // doubled class = +1 specificity
+        $states = [
+            '',
+            ':hover',
+            ':focus',
+            ':focus-within',
+            ':active',
+            '.current-menu-item',
+            '.current-menu-item:hover',
+            '.current_page_item',
+            '.current-menu-ancestor',
+            '.current-menu-parent',
+            '.is-active',
+            '.is-open',
+            '.opened',
+            '[aria-expanded="true"]',
+            '[aria-current]',
+            '.elementor-item-active',
+            '.menu-item-has-children',
+        ];
+        $bg_targets = [];
+        foreach ( $states as $s ) {
+            $bg_targets[] = $base . $s;
+            $bg_targets[] = $base . $s . ' > a';
+            $bg_targets[] = $base . $s . ' > a:hover';
+            $bg_targets[] = $base . $s . ' > a:focus';
+            $bg_targets[] = $base . $s . ' > a:focus-visible';
+            $bg_targets[] = $base . $s . ' > a:active';
+            $bg_targets[] = $base . $s . ' > a[aria-expanded="true"]';
+        }
+        // Aria states often live ON the <a>, not the <li>.
+        $bg_targets[] = $base . ' > a[aria-expanded="true"]';
+        $bg_targets[] = $base . ' > a[aria-current]';
+        $css .= implode( ",\n", $bg_targets ) . " {\n";
+        $css .= "    background: transparent !important;\n";
+        $css .= "    background-color: transparent !important;\n";
+        $css .= "    background-image: none !important;\n";
+        $css .= "    box-shadow: none !important;\n";
+        $css .= "    outline: 0 !important;\n";
+        $css .= "    outline-offset: 0 !important;\n";
+        $css .= "    border-color: transparent !important;\n";
+        $css .= "    text-decoration: none !important;\n";
+        $css .= "}\n";
+        // Pseudo-elements many themes use to paint a fill / underline / pill / active bar.
+        $css .= "li.rsum-avatar-item > a::before,\n";
+        $css .= "li.rsum-avatar-item > a::after,\n";
+        $css .= "li.rsum-avatar-item::before,\n";
+        $css .= "li.rsum-avatar-item::after,\n";
+        $css .= "li.rsum-avatar-item.current-menu-item > a::before,\n";
+        $css .= "li.rsum-avatar-item.current-menu-item > a::after,\n";
+        $css .= "li.rsum-avatar-item.current-menu-item::before,\n";
+        $css .= "li.rsum-avatar-item.current-menu-item::after {\n";
+        $css .= "    display: none !important;\n";
+        $css .= "    background: transparent !important;\n";
+        $css .= "    background-image: none !important;\n";
+        $css .= "    content: none !important;\n";
+        $css .= "    border: 0 !important;\n";
+        $css .= "    opacity: 0 !important;\n";
+        $css .= "}\n";
+        // Shrink-wrap the link tight to the avatar — no padding rectangle to fill.
+        $css .= "li.rsum-avatar-item > a {\n";
+        $css .= "    padding: 0 !important;\n";
+        $css .= "    margin: 0 !important;\n";
+        $css .= "    line-height: 0 !important;\n";
+        $css .= "    font-size: 0 !important;\n";
+        $css .= "    border-radius: 999px !important;\n";
+        $css .= "    width: -moz-fit-content !important;\n";
+        $css .= "    width: fit-content !important;\n";
+        $css .= "    min-width: 0 !important;\n";
+        $css .= "    max-width: none !important;\n";
+        $css .= "}\n";
+
+        // Lock the avatar img to a perfect square (themes sometimes set width:auto or
+        // squash height in flex menu items — this is what was making the ring oval).
+        $av_size = absint( $this->options['avatar_size'] ?? 36 );
+        $css .= ".rsum-avatar-item .rsum-avatar {\n";
+        $css .= "    width: {$av_size}px !important;\n";
+        $css .= "    height: {$av_size}px !important;\n";
+        $css .= "    min-width: {$av_size}px;\n";
+        $css .= "    min-height: {$av_size}px;\n";
+        $css .= "    max-width: {$av_size}px;\n";
+        $css .= "    max-height: {$av_size}px;\n";
+        $css .= "    aspect-ratio: 1 / 1;\n";
+        $css .= "    object-fit: cover;\n";
+        $css .= "    box-sizing: border-box;\n";
+        $css .= "}\n";
+
+        // Hexagon shape CSS — grid centering is bulletproof against theme box-sizing resets.
         if ( $avatar_style === 'hexagon' ) {
+            $ring_size = $av_size + ( $border_width > 0 ? $border_width * 2 : 0 );
             $css .= ".rsum-avatar-item .rsum-avatar-wrapper {\n";
-            $css .= "    position: relative;\n";
-            $css .= "    display: inline-block;\n";
+            $css .= "    position: relative !important;\n";
+            $css .= "    display: grid !important;\n";
+            $css .= "    place-items: center !important;\n";
+            $css .= "    width: {$ring_size}px !important;\n";
+            $css .= "    height: {$ring_size}px !important;\n";
+            $css .= "    aspect-ratio: 1 / 1 !important;\n";
+            $css .= "    box-sizing: border-box !important;\n";
+            $css .= "    padding: 0 !important;\n";
             $css .= "    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);\n";
-            if ( $border_type === 'gradient' ) {
+            if ( $border_type === 'gradient' && $border_width > 0 ) {
                 $gradient_start = $this->options['avatar_gradient_start'] ?? '#8b5cf6';
-                $gradient_end = $this->options['avatar_gradient_end'] ?? '#06b6d4';
+                $gradient_end   = $this->options['avatar_gradient_end']   ?? '#06b6d4';
                 $css .= "    background: linear-gradient(135deg, " . esc_attr( $gradient_start ) . ", " . esc_attr( $gradient_end ) . ");\n";
-                $css .= "    padding: 4px;\n";
             }
+            $css .= "    box-shadow: {$shadow}{$glow_shadow};\n";
             $css .= "}\n";
 
             $css .= ".rsum-avatar-item .rsum-avatar {\n";
             $css .= "    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);\n";
             $css .= "    border-radius: 0 !important;\n";
-            $css .= "    display: block;\n";
+            $css .= "    display: block !important;\n";
+            $css .= "    border: 0 !important;\n";
+            $css .= "    margin: 0 !important;\n";
             $css .= "}\n";
         }
-        // Build avatar CSS based on border type
+        // Gradient ring (non-hexagon) — uses grid to perfectly center the avatar.
         elseif ( $border_type === 'gradient' && $border_width > 0 ) {
-            // Gradient ring using pseudo-element technique
             $gradient_start = $this->options['avatar_gradient_start'] ?? '#667eea';
-            $gradient_end = $this->options['avatar_gradient_end'] ?? '#764ba2';
+            $gradient_end   = $this->options['avatar_gradient_end']   ?? '#764ba2';
             $gradient_angle = $this->options['avatar_gradient_angle'] ?? '135';
 
-            // Container for gradient ring
+            $ring_size = $av_size + $border_width * 2;
             $css .= ".rsum-avatar-item .rsum-avatar-wrapper {\n";
-            $css .= "    position: relative;\n";
-            $css .= "    display: inline-block;\n";
-            $css .= "    padding: {$border_width}px;\n";
+            $css .= "    position: relative !important;\n";
+            $css .= "    display: grid !important;\n";
+            $css .= "    place-items: center !important;\n";
+            $css .= "    width: {$ring_size}px !important;\n";
+            $css .= "    height: {$ring_size}px !important;\n";
+            $css .= "    aspect-ratio: 1 / 1 !important;\n";
+            $css .= "    box-sizing: border-box !important;\n";
+            $css .= "    padding: 0 !important;\n";
             $css .= "    background: linear-gradient({$gradient_angle}deg, " . esc_attr( $gradient_start ) . ", " . esc_attr( $gradient_end ) . ");\n";
-            $css .= "    border-radius: {$border_radius};\n";
+            $css .= "    border-radius: {$border_radius} !important;\n";
             $css .= "    box-shadow: {$shadow}{$glow_shadow};\n";
+            $css .= "    flex: 0 0 auto;\n";
             $css .= "}\n";
 
             $css .= ".rsum-avatar-item .rsum-avatar {\n";
             $css .= "    border-radius: {$border_radius} !important;\n";
-            $css .= "    display: block;\n";
-            $css .= "    border: none !important;\n";
+            $css .= "    display: block !important;\n";
+            $css .= "    border: 0 !important;\n";
+            $css .= "    margin: 0 !important;\n";
             $css .= "}\n";
         } else {
-            // Standard solid border
+            // Standard solid (or no) border. Same grid-centered wrapper for consistency.
+            $wrapper_size = $av_size + ( $border_width > 0 ? $border_width * 2 : 0 );
+            $css .= ".rsum-avatar-item .rsum-avatar-wrapper {\n";
+            $css .= "    display: grid !important;\n";
+            $css .= "    place-items: center !important;\n";
+            $css .= "    width: {$wrapper_size}px !important;\n";
+            $css .= "    height: {$wrapper_size}px !important;\n";
+            $css .= "    aspect-ratio: 1 / 1 !important;\n";
+            $css .= "    flex: 0 0 auto;\n";
+            $css .= "    box-sizing: border-box !important;\n";
+            $css .= "}\n";
             $css .= ".rsum-avatar-item .rsum-avatar {\n";
             $css .= "    border-radius: {$border_radius} !important;\n";
+            $css .= "    display: block !important;\n";
+            $css .= "    margin: 0 !important;\n";
             if ( $border_width > 0 ) {
-                $css .= "    border: {$border_width}px solid " . esc_attr( $border_color ) . ";\n";
+                $css .= "    border: {$border_width}px solid " . esc_attr( $border_color ) . " !important;\n";
+            } else {
+                $css .= "    border: 0 !important;\n";
             }
             $shadow_with_glow = $shadow . $glow_shadow;
             $css .= "    box-shadow: {$shadow_with_glow};\n";
             $css .= "}\n";
         }
 
-        // Avatar hover effect
-        if ( ! empty( $this->options['avatar_hover_effect'] ) ) {
+        // Avatar hover effect — v5 supports a string picker (none/scale/lift/glow/rotate).
+        // Back-compat: v4 stored this as a boolean; truthy → "scale".
+        $hover_raw = $this->options['avatar_hover_effect'] ?? 'none';
+        if ( $hover_raw === true || $hover_raw === 1 || $hover_raw === '1' ) {
+            $hover_raw = 'scale';
+        }
+        if ( ! in_array( $hover_raw, [ 'none', 'scale', 'lift', 'glow', 'rotate' ], true ) ) {
+            $hover_raw = 'none';
+        }
+        if ( $hover_raw !== 'none' ) {
+            $css .= ".rsum-avatar-item .rsum-avatar,\n";
+            $css .= ".rsum-avatar-item .rsum-avatar-wrapper { transition: transform .25s ease, box-shadow .25s ease, filter .25s ease; }\n";
             $css .= ".rsum-avatar-item:hover .rsum-avatar,\n";
             $css .= ".rsum-avatar-item:hover .rsum-avatar-wrapper {\n";
-            $css .= "    transform: scale(1.05);\n";
+            switch ( $hover_raw ) {
+                case 'scale':
+                    $css .= "    transform: scale(1.08);\n";
+                    break;
+                case 'lift':
+                    $css .= "    transform: translateY(-2px);\n";
+                    $css .= "    box-shadow: 0 8px 18px rgba(15, 23, 42, .18);\n";
+                    break;
+                case 'glow':
+                    $glow_c = $border_type === 'gradient' ? ( $this->options['avatar_gradient_start'] ?? '#667eea' ) : $border_color;
+                    $css .= "    box-shadow: 0 0 0 4px " . esc_attr( $glow_c ) . "33, 0 0 18px " . esc_attr( $glow_c ) . "66;\n";
+                    break;
+                case 'rotate':
+                    $css .= "    transform: rotate(-3deg) scale(1.04);\n";
+                    break;
+            }
             $css .= "}\n";
-            $css .= ".rsum-avatar-item:hover .rsum-avatar {\n";
-            $css .= "    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);\n";
+        }
+
+        // Shell — un-clipped positioning context.
+        $css .= ".rsum-avatar-shell { position: relative; display: inline-block; line-height: 0; vertical-align: middle; }\n";
+        $css .= ".rsum-avatar-shell .rsum-avatar-wrapper { display: inline-block; line-height: 0; }\n";
+
+        // Online status dot — anchored to the shell. The offset is calculated so the dot
+        // sits at the avatar's bottom-right corner (not the gradient-ring's corner),
+        // which is what BuddyBoss / Discord / Facebook all do.
+        $online_mode = $this->options['avatar_online_indicator'] ?? 'none';
+        if ( $online_mode === 'dot' && is_user_logged_in() ) {
+            $online_c    = $this->options['avatar_online_color'] ?? '#22c55e';
+            $avatar_size = absint( $this->options['avatar_size'] ?? 36 );
+            $dot_size    = max( 8, (int) round( $avatar_size * 0.22 ) );
+            // If there's a gradient ring, the wrapper has padding = border_width.
+            // Push the dot inward by that much so it lands on the avatar edge.
+            $inset = ( $border_type === 'gradient' && $border_width > 0 ) ? $border_width : 0;
+            // Standard circle geometry: bottom-right point of inscribed square inside circle.
+            // We approximate with an offset of ~12% of avatar size from the visual corner.
+            $corner_offset = max( 0, (int) round( $avatar_size * 0.05 ) ) - 1;
+            $css .= ".rsum-avatar-shell .rsum-avatar-dot {\n";
+            $css .= "    position: absolute;\n";
+            $css .= "    right: " . ( $inset + $corner_offset ) . "px;\n";
+            $css .= "    bottom: " . ( $inset + $corner_offset ) . "px;\n";
+            $css .= "    width: {$dot_size}px; height: {$dot_size}px; border-radius: 50%;\n";
+            $css .= "    background: " . esc_attr( $online_c ) . ";\n";
+            $css .= "    border: 2px solid #ffffff;\n";
+            $css .= "    box-shadow: 0 1px 3px rgba(0,0,0,.18);\n";
+            $css .= "    pointer-events: none;\n";
+            $css .= "    z-index: 2;\n";
+            $css .= "    box-sizing: border-box;\n";
+            $css .= "}\n";
+        }
+
+        // Inline username beside the avatar — restore readable font-size since the
+        // link's font-size was zeroed out to kill phantom whitespace boxes.
+        if ( ! empty( $this->options['avatar_show_name'] ) ) {
+            $css .= ".rsum-avatar-item > a { display: inline-flex !important; align-items: center !important; gap: 8px !important; }\n";
+            $css .= ".rsum-avatar-name {\n";
+            $css .= "    font-size: 14px !important;\n";
+            $css .= "    line-height: 1 !important;\n";
+            $css .= "    font-weight: 500;\n";
+            $css .= "    color: inherit;\n";
             $css .= "}\n";
         }
 
@@ -786,10 +976,30 @@ class LMSC_RSUM_Public {
          */
         $avatar = apply_filters( 'lmsc_rsum_user_avatar', $avatar, $user, $size );
 
-        // Wrap in gradient container if gradient border is enabled
-        $border_type = $this->options['avatar_border_type'] ?? 'solid';
-        if ( $border_type === 'gradient' ) {
-            $avatar = '<span class="rsum-avatar-wrapper">' . $avatar . '</span>';
+        // Always wrap. The inner .rsum-avatar-wrapper may be clip-path'd (hexagon) or
+        // padded with a gradient (gradient border). The outer .rsum-avatar-shell stays
+        // un-clipped so the online dot can overflow the visible bounds.
+        $online_mode = $this->options['avatar_online_indicator'] ?? 'none';
+        $dot_html    = ( $online_mode === 'dot' && is_user_logged_in() )
+            ? '<span class="rsum-avatar-dot" aria-hidden="true"></span>'
+            : '';
+        $avatar = '<span class="rsum-avatar-shell"><span class="rsum-avatar-wrapper">' . $avatar . '</span>' . $dot_html . '</span>';
+
+        // Inline username next to the avatar (optional)
+        if ( ! empty( $this->options['avatar_show_name'] ) && is_user_logged_in() ) {
+            $format = $this->options['username_format'] ?? 'display_name';
+            $name   = $user->display_name;
+            if ( $format === 'first_name' && ! empty( $user->first_name ) ) {
+                $name = $user->first_name;
+            } elseif ( $format === 'nickname' && ! empty( $user->nickname ) ) {
+                $name = $user->nickname;
+            } elseif ( $format === 'username' ) {
+                $name = $user->user_login;
+            }
+            $prefix = isset( $this->options['username_prefix'] ) && $this->options['username_prefix'] !== ''
+                ? $this->options['username_prefix'] . ' '
+                : '';
+            $avatar .= '<span class="rsum-avatar-name">' . esc_html( $prefix . $name ) . '</span>';
         }
 
         // Add dropdown menu if enabled

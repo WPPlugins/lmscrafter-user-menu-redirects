@@ -41,6 +41,18 @@ class LMSC_RSUM_Core {
     protected array $options;
 
     /**
+     * @since 4.2.0
+     * @var   LMSC_RSUM_Rule_Resolver|null
+     */
+    public ?LMSC_RSUM_Rule_Resolver $rule_resolver = null;
+
+    /**
+     * @since 4.2.0
+     * @var   LMSC_RSUM_Rules_Controller|null
+     */
+    public ?LMSC_RSUM_Rules_Controller $rules_controller = null;
+
+    /**
      * Initialize the plugin.
      *
      * @since 3.0.0
@@ -125,6 +137,28 @@ class LMSC_RSUM_Core {
         // Security utilities - Added in 3.4.0
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-security.php';
 
+        // Setup Wizard - Added in 4.1.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-setup-wizard.php';
+        ( new LMSC_RSUM_Setup_Wizard() )->init();
+
+        // Unified Rules system - Added in 4.2.0 (Phase 4)
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rules-repository.php';
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rule-resolver.php';
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-rules-table.php';
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-rules-controller.php';
+        $this->rule_resolver     = new LMSC_RSUM_Rule_Resolver();
+        $this->rule_resolver->init();
+        $this->rules_controller  = new LMSC_RSUM_Rules_Controller( $this->rule_resolver );
+        $this->rules_controller->init();
+
+        // v4 → v5 Migration - Added in 4.2.0 (Phase 5)
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-migration.php';
+        ( new LMSC_RSUM_Migration() )->init();
+
+        // Form-login bridges - Added in 5.0.0 (Integration Batch 2)
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-form-bridges.php';
+        ( new LMSC_RSUM_Form_Bridges( $this->rule_resolver ) )->init();
+
         $this->loader = new LMSC_RSUM_Loader();
     }
 
@@ -149,7 +183,7 @@ class LMSC_RSUM_Core {
      */
     private function define_admin_hooks(): void {
         $admin = new LMSC_RSUM_Admin( $this->options );
-        $settings = new LMSC_RSUM_Settings( $this->options );
+        $settings = new LMSC_RSUM_Settings( $this->options, $this->rules_controller );
 
         // Admin menu and settings
         $this->loader->add_action( 'admin_menu', $settings, 'add_admin_menu' );
@@ -173,7 +207,6 @@ class LMSC_RSUM_Core {
         // AJAX handlers
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_notice', $admin, 'ajax_dismiss_notice' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_review', $admin, 'ajax_dismiss_review' );
-        $this->loader->add_action( 'wp_ajax_lmsc_rsum_subscribe_email', $admin, 'ajax_subscribe_email' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_save_settings', $admin, 'ajax_save_settings' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_import_settings', $admin, 'ajax_import_settings' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_reset_settings', $admin, 'ajax_reset_settings' );
@@ -182,6 +215,7 @@ class LMSC_RSUM_Core {
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_users', $admin, 'ajax_search_users' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_products', $admin, 'ajax_search_products' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_courses', $admin, 'ajax_search_courses' );
+        $this->loader->add_action( 'wp_ajax_lmsc_rsum_search_edd_downloads', $admin, 'ajax_search_edd_downloads' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_test_redirect', $admin, 'ajax_test_redirect' );
 
         // Nav menu metabox

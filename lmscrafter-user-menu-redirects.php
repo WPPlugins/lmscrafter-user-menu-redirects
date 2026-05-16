@@ -11,7 +11,7 @@
  * Plugin Name:       Login Logout Menu & Redirect
  * Plugin URI:        https://lmscrafter.com/all-in-one-user-menu/
  * Description:       Add login, logout, avatar & username to menus with smart role-based redirections. Includes membership redirects, menu visibility control, and login analytics.
- * Version:           4.0.0
+ * Version:           5.0.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LMS Crafter LTD
@@ -31,7 +31,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Current plugin version.
  */
-define( 'LMSC_RSUM_VERSION', '4.0.0' );
+define( 'LMSC_RSUM_VERSION', '5.0.0' );
 
 /**
  * Plugin directory path.
@@ -184,35 +184,3 @@ register_deactivation_hook( __FILE__, 'lmsc_rsum_deactivate' );
 
 // Initialize plugin on plugins_loaded hook
 add_action( 'plugins_loaded', 'lmsc_rsum_init' );
-
-// Remote error reporter (only when opted in).
-add_action( 'plugins_loaded', function () {
-	$options = get_option( 'lmsc_rsum_options', array() );
-	if ( ! empty( $options['enable_diagnostics'] ) ) {
-		require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-error-reporter.php';
-		$reporter = new LMSC_RSUM_Error_Reporter();
-		$reporter->init();
-	}
-}, 25 );
-
-// Diagnostics opt-in admin notice.
-add_action( 'admin_notices', function () {
-	$options = get_option( 'lmsc_rsum_options', array() );
-	if ( ! empty( $options['enable_diagnostics'] ) || get_option( 'lmsc_rsum_diagnostics_notice_dismissed' ) ) {
-		return;
-	}
-	?>
-	<div class="notice notice-info is-dismissible" id="lmsc-rsum-diagnostics-notice">
-		<p>
-			<strong><?php esc_html_e( '📊 Help Improve User Menu & Redirects', 'lmscrafter-user-menu-redirects' ); ?></strong> —
-			<?php esc_html_e( 'Enable anonymous diagnostics to help us catch errors, fix conflicts, and improve plugin stability. No personal data is collected.', 'lmscrafter-user-menu-redirects' ); ?>
-			<a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=tools' ) ); ?>" style="margin-left:6px;"><?php esc_html_e( 'Enable in Settings →', 'lmscrafter-user-menu-redirects' ); ?></a>
-		</p>
-	</div>
-	<script>jQuery(function($){$('#lmsc-rsum-diagnostics-notice').on('click','.notice-dismiss',function(){$.post(ajaxurl,{action:'lmsc_rsum_dismiss_diagnostics_notice'})})});</script>
-	<?php
-} );
-add_action( 'wp_ajax_lmsc_rsum_dismiss_diagnostics_notice', function () {
-	update_option( 'lmsc_rsum_diagnostics_notice_dismissed', 1, false );
-	wp_die();
-} );

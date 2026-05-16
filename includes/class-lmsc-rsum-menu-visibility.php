@@ -122,9 +122,6 @@ class LMSC_RSUM_Menu_Visibility {
                 <option value="device_desktop" <?php selected( $visibility_mode, 'device_desktop' ); ?>>
                     <?php esc_html_e( 'Desktop only', 'lmscrafter-user-menu-redirects' ); ?>
                 </option>
-                <option value="schedule" <?php selected( $visibility_mode, 'schedule' ); ?>>
-                    <?php esc_html_e( 'Scheduled (date range)', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
             </select>
         </p>
         <p class="field-lmsc-rsum-roles description description-wide lmsc-rsum-roles-wrapper" 
@@ -158,34 +155,6 @@ class LMSC_RSUM_Menu_Visibility {
                    placeholder="<?php esc_attr_e( 'e.g. edit_posts, manage_woocommerce', 'lmscrafter-user-menu-redirects' ); ?>" />
             <span class="description" style="color: #999; font-size: 11px;">
                 <?php esc_html_e( 'Enter a WordPress capability. Only logged-in users with this capability will see this item.', 'lmscrafter-user-menu-redirects' ); ?>
-            </span>
-        </p>
-        <?php
-        // Schedule fields
-        $schedule_start = $this->get_visibility_meta( $item_id, 'schedule_start' );
-        $schedule_end = $this->get_visibility_meta( $item_id, 'schedule_end' );
-        ?>
-        <p class="field-lmsc-rsum-schedule description description-wide lmsc-rsum-schedule-wrapper" 
-           style="<?php echo 'schedule' === $visibility_mode ? '' : 'display:none;'; ?>"
-           data-item-id="<?php echo esc_attr( $item_id ); ?>">
-            <label><?php esc_html_e( 'Visible From:', 'lmscrafter-user-menu-redirects' ); ?></label>
-            <input type="datetime-local" 
-                   name="menu-item-lmsc-rsum-schedule-start[<?php echo esc_attr( $item_id ); ?>]" 
-                   value="<?php echo esc_attr( $schedule_start ); ?>"
-                   class="widefat" />
-            <label style="margin-top: 6px; display: block;"><?php esc_html_e( 'Visible Until:', 'lmscrafter-user-menu-redirects' ); ?></label>
-            <input type="datetime-local" 
-                   name="menu-item-lmsc-rsum-schedule-end[<?php echo esc_attr( $item_id ); ?>]" 
-                   value="<?php echo esc_attr( $schedule_end ); ?>"
-                   class="widefat" />
-            <span class="description" style="color: #999; font-size: 11px; margin-top: 4px; display: block;">
-                <?php
-                    printf(
-                        /* translators: %s: WordPress timezone string */
-                        esc_html__( 'Uses your WordPress timezone (%s). Leave a field empty for open-ended.', 'lmscrafter-user-menu-redirects' ),
-                        esc_html( wp_timezone_string() )
-                    );
-                ?>
             </span>
         </p>
         <?php
@@ -243,7 +212,7 @@ class LMSC_RSUM_Menu_Visibility {
         // Save visibility mode
         if ( isset( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ) { // phpcs:ignore
             $mode = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ); // phpcs:ignore
-            $allowed_modes = [ 'all', 'logged_in', 'logged_out', 'roles', 'capability', 'membership', 'device_mobile', 'device_desktop', 'schedule' ];
+            $allowed_modes = [ 'all', 'logged_in', 'logged_out', 'roles', 'capability', 'membership', 'device_mobile', 'device_desktop' ];
             if ( in_array( $mode, $allowed_modes, true ) ) {
                 update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_mode', $mode );
             }
@@ -268,19 +237,6 @@ class LMSC_RSUM_Menu_Visibility {
         }
 
         // Save schedule dates
-        if ( isset( $_POST['menu-item-lmsc-rsum-schedule-start'][ $menu_item_db_id ] ) ) { // phpcs:ignore
-            $start = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-schedule-start'][ $menu_item_db_id ] ) ); // phpcs:ignore
-            update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_schedule_start', $start );
-        } else {
-            delete_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_schedule_start' );
-        }
-        if ( isset( $_POST['menu-item-lmsc-rsum-schedule-end'][ $menu_item_db_id ] ) ) { // phpcs:ignore
-            $end = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-schedule-end'][ $menu_item_db_id ] ) ); // phpcs:ignore
-            update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_schedule_end', $end );
-        } else {
-            delete_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_schedule_end' );
-        }
-
         // Save memberships
         if ( isset( $_POST['menu-item-lmsc-rsum-memberships'][ $menu_item_db_id ] ) && is_array( $_POST['menu-item-lmsc-rsum-memberships'][ $menu_item_db_id ] ) ) { // phpcs:ignore
             $memberships = array_map( 'sanitize_text_field', wp_unslash( $_POST['menu-item-lmsc-rsum-memberships'][ $menu_item_db_id ] ) ); // phpcs:ignore
@@ -384,30 +340,6 @@ class LMSC_RSUM_Menu_Visibility {
                     }
                     break;
 
-                case 'schedule':
-                    $schedule_start = $this->get_visibility_meta( $item->ID, 'schedule_start' );
-                    $schedule_end   = $this->get_visibility_meta( $item->ID, 'schedule_end' );
-
-                    if ( empty( $schedule_start ) && empty( $schedule_end ) ) {
-                        continue 2; // No schedule set, show item
-                    }
-
-                    $now = current_time( 'timestamp' ); // phpcs:ignore WordPress.DateTime.CurrentTimeTimestamp.Requested
-
-                    if ( ! empty( $schedule_start ) ) {
-                        $start_time = strtotime( $schedule_start, $now );
-                        if ( false !== $start_time && $now < $start_time ) {
-                            $should_hide = true;
-                        }
-                    }
-
-                    if ( ! $should_hide && ! empty( $schedule_end ) ) {
-                        $end_time = strtotime( $schedule_end, $now );
-                        if ( false !== $end_time && $now > $end_time ) {
-                            $should_hide = true;
-                        }
-                    }
-                    break;
             }
 
             /**

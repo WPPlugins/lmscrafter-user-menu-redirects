@@ -58,6 +58,9 @@ class LMSC_RSUM_Core {
      * @since 3.0.0
      */
     public function __construct() {
+        // The schema upgrader must exist before get_options() evaluates a
+        // plugin-version change. Ordinary updates do not rerun activation.
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-redirect-log.php';
         $this->options = $this->get_options();
         $this->load_dependencies();
         $this->set_locale();
@@ -91,15 +94,23 @@ class LMSC_RSUM_Core {
             $saved_options['version'] = LMSC_RSUM_VERSION;
             update_option( 'lmsc_rsum_options', $saved_options );
 
-            // Ensure redirect log table exists (for upgrades from < 4.0.0)
-            if ( class_exists( 'LMSC_RSUM_Redirect_Log' ) ) {
-                LMSC_RSUM_Redirect_Log::create_table();
-            }
+        }
 
-            // Ensure daily prune cron is scheduled
-            if ( ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
-                wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
-            }
+        // Upgrade only when the schema version changes. A current-version
+        // table that is later removed is repaired by the first attempted log
+        // write, avoiding a SHOW TABLES query on every public request.
+        $log_schema = (string) get_option( LMSC_RSUM_Redirect_Log::SCHEMA_OPTION, '' );
+        if ( version_compare( $log_schema, LMSC_RSUM_Redirect_Log::SCHEMA_VERSION, '<' ) ) {
+            LMSC_RSUM_Redirect_Log::maybe_upgrade_schema();
+        }
+
+        $logging_enabled = ! array_key_exists( 'redirect_logging_enabled', $saved_options )
+            || ! empty( $saved_options['redirect_logging_enabled'] );
+
+        if ( $logging_enabled && ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
+            wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
+        } elseif ( ! $logging_enabled ) {
+            wp_clear_scheduled_hook( 'lmsc_rsum_daily_log_prune' );
         }
 
         // Merge with defaults
@@ -137,16 +148,18 @@ class LMSC_RSUM_Core {
         // Security utilities - Added in 3.4.0
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-security.php';
 
-        // Setup Wizard - Added in 4.1.0
-        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-setup-wizard.php';
-        ( new LMSC_RSUM_Setup_Wizard() )->init();
-
         // Unified Rules system - Added in 4.2.0 (Phase 4)
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rules-repository.php';
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rule-resolver.php';
+        $this->rule_resolver = new LMSC_RSUM_Rule_Resolver();
+
+        // Setup Wizard - Added in 4.1.0. It receives the same read-only
+        // resolver used at runtime so integration detection cannot drift.
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-setup-wizard.php';
+        ( new LMSC_RSUM_Setup_Wizard( $this->rule_resolver ) )->init();
+
         require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-rules-table.php';
         require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-rules-controller.php';
-        $this->rule_resolver     = new LMSC_RSUM_Rule_Resolver();
         $this->rule_resolver->init();
         $this->rules_controller  = new LMSC_RSUM_Rules_Controller( $this->rule_resolver );
         $this->rules_controller->init();
@@ -171,7 +184,7 @@ class LMSC_RSUM_Core {
      */
     private function set_locale(): void {
         $i18n = new LMSC_RSUM_i18n();
-        $this->loader->add_action( 'plugins_loaded', $i18n, 'load_plugin_textdomain' );
+        $this->loader->add_action( 'init', $i18n, 'load_plugin_textdomain' );
     }
 
     /**
@@ -258,8 +271,8 @@ class LMSC_RSUM_Core {
         // Frontend styles
         $this->loader->add_action( 'wp_enqueue_scripts', $public, 'enqueue_styles' );
 
-        // Caching compatibility for logged-in users
-        $this->loader->add_action( 'template_redirect', $public, 'setup_caching_compatibility' );
+        // Caching compatibility must run while WordPress is sending headers.
+        $this->loader->add_action( 'send_headers', $public, 'add_cache_headers' );
 
         // Hide admin bar for specific roles (Added in 3.5.0)
         $this->loader->add_action( 'init', $public, 'maybe_hide_admin_bar' );
@@ -275,6 +288,12 @@ class LMSC_RSUM_Core {
         $this->loader->add_filter( 'walker_nav_menu_start_el', $public, 'render_avatar_in_menu', 10, 4 );
         $this->loader->add_filter( 'walker_nav_menu_start_el', $public, 'render_username_in_menu', 10, 4 );
 
+        // Block-theme Navigation Link support and editor inserter variations.
+        $this->loader->add_filter( 'render_block', $public, 'render_navigation_link_block', 10, 2 );
+        $this->loader->add_action( 'enqueue_block_editor_assets', $public, 'enqueue_navigation_block_editor_assets' );
+        $this->loader->add_filter( 'lmsc_rsum_wizard_navigation_targets', $public, 'add_navigation_block_targets' );
+        $this->loader->add_filter( 'lmsc_rsum_wizard_create_navigation_item', $public, 'create_navigation_block_item', 10, 3 );
+
         // Shortcodes (prefixed with lmsc_rsum_ per WordPress.org guidelines)
         add_shortcode( 'lmsc_rsum_login', [ $public, 'shortcode_login' ] );
         add_shortcode( 'lmsc_rsum_logout', [ $public, 'shortcode_logout' ] );
@@ -285,19 +304,37 @@ class LMSC_RSUM_Core {
         // Registration redirect
         $this->loader->add_filter( 'registration_redirect', $public, 'filter_registration_redirect', 99 );
 
+        // Persist only the final redirect after both legacy compatibility and
+        // the canonical v5 resolver have finished.
+        $this->loader->add_action( 'lmsc_rsum_redirect_resolved', $public, 'log_resolved_rule', 10, 2 );
+
         // Login redirect
         $this->loader->add_filter( 'login_redirect', $public, 'filter_login_redirect', 99, 3 );
+        $this->loader->add_filter( 'login_redirect', $public, 'finalize_login_redirect', PHP_INT_MAX, 3 );
 
         // Logout redirect (role-based, membership-based)
         $this->loader->add_filter( 'logout_redirect', $public, 'filter_logout_redirect', 99, 3 );
+        $this->loader->add_filter( 'logout_redirect', $public, 'finalize_logout_redirect', PHP_INT_MAX, 3 );
 
         // WooCommerce login redirect compatibility (Added in 3.7.2)
         // WooCommerce uses its own 'woocommerce_login_redirect' filter instead of 'login_redirect'
         $this->loader->add_filter( 'woocommerce_login_redirect', $public, 'filter_wc_login_redirect', 99, 2 );
+        $this->loader->add_filter( 'woocommerce_login_redirect', $public, 'finalize_integration_login_redirect', PHP_INT_MAX, 2 );
 
         // MemberPress login redirect compatibility (Added in 3.7.2)
         // MemberPress uses 'mepr_process_login_redirect_url' instead of 'login_redirect'
         $this->loader->add_filter( 'mepr_process_login_redirect_url', $public, 'filter_mepr_login_redirect', 99, 2 );
+        $this->loader->add_filter( 'mepr_process_login_redirect_url', $public, 'finalize_integration_login_redirect', PHP_INT_MAX, 2 );
+
+        // LifterLMS passes a numeric user ID to its native login filter.
+        $this->loader->add_filter( 'lifterlms_login_redirect', $public, 'filter_lifterlms_login_redirect', 99, 2 );
+        $this->loader->add_filter( 'lifterlms_login_redirect', $public, 'finalize_lifterlms_login_redirect', PHP_INT_MAX, 2 );
+
+        // MemberPress can bypass the normal logout_redirect filter from a
+        // late wp_logout callback, so preserve the user and bridge its URL.
+        $this->loader->add_action( 'wp_logout', $public, 'capture_logout_user', 0, 2 );
+        $this->loader->add_filter( 'mepr_process_logout_redirect_url', $public, 'filter_mepr_logout_redirect', 99, 1 );
+        $this->loader->add_filter( 'mepr_process_logout_redirect_url', $public, 'finalize_integration_logout_redirect', PHP_INT_MAX, 1 );
     }
 
     /**

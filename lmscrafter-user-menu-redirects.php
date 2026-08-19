@@ -9,16 +9,16 @@
  *
  * @wordpress-plugin
  * Plugin Name:       Login Logout Menu & Redirect
- * Plugin URI:        https://lmscrafter.com/all-in-one-user-menu/
- * Description:       Add login, logout, avatar & username to menus with smart role-based redirections. Includes membership redirects, menu visibility control, and login analytics.
- * Version:           5.0.0
+ * Plugin URI:        https://wordpress.org/plugins/lmscrafter-user-menu-redirects/
+ * Description:       Add login/logout menu items and redirect users by role, course, membership, or purchase. Includes avatars, visibility rules, and guided setup.
+ * Version:           5.5.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LMS Crafter LTD
  * Author URI:        https://lmscrafter.com/about-us/
  * Support URI:       https://lmscrafter.com/support-center/
  * License:           GPL-2.0+
- * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.txt
  * Text Domain:       lmscrafter-user-menu-redirects
  * Domain Path:       /languages
  */
@@ -31,7 +31,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Current plugin version.
  */
-define( 'LMSC_RSUM_VERSION', '5.0.0' );
+define( 'LMSC_RSUM_VERSION', '5.5.0' );
 
 /**
  * Plugin directory path.
@@ -182,5 +182,6 @@ function lmsc_rsum_deactivate(): void {
 register_activation_hook( __FILE__, 'lmsc_rsum_activate' );
 register_deactivation_hook( __FILE__, 'lmsc_rsum_deactivate' );
 
-// Initialize plugin on plugins_loaded hook
-add_action( 'plugins_loaded', 'lmsc_rsum_init' );
+// Initialise at the start of `init`, when WordPress translations are safe to use.
+// Priority 0 still leaves time to register the plugin's own priority-10 init hooks.
+add_action( 'init', 'lmsc_rsum_init', 0 );

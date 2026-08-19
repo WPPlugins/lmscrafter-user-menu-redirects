@@ -13,6 +13,9 @@
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
+
+// This view is required from a class method; its variables are method-local.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 ?>
         <div class="rsum-section-grid">
 
@@ -82,7 +85,7 @@ if ( ! defined( 'ABSPATH' ) ) {
                     </div>
 
                     <!-- Action Buttons -->
-                    <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
                         <button type="button" id="rsum-log-export-btn" class="button" style="display: inline-flex; align-items: center; gap: 4px;">
                             <span class="dashicons dashicons-download" style="font-size: 16px; width: 16px; height: 16px;"></span>
                             <?php esc_html_e( 'Export CSV', 'lmscrafter-user-menu-redirects' ); ?>

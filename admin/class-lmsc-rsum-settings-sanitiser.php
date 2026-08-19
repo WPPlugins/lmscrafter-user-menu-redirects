@@ -15,6 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-security.php';
+
 /**
  * Class LMSC_RSUM_Settings_Sanitiser
  *
@@ -26,6 +28,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 class LMSC_RSUM_Settings_Sanitiser {
 
     /**
+     * Marker added by the v5 Settings form.
+     *
+     * A marker is needed because unchecked HTML checkboxes are not submitted.
+     * Programmatic callers (the wizard and importer) do not send this marker,
+     * so omitted keys from those callers continue to mean "leave unchanged".
+     *
+     * @since 5.5.0
+     * @var string
+     */
+    const V5_FORM_MARKER = '_lmsc_rsum_v5_form';
+
+    /**
      * Sanitise the options array.
      *
      * @since 4.0.2
@@ -33,12 +47,66 @@ class LMSC_RSUM_Settings_Sanitiser {
      * @return array<string, mixed>       Cleaned options.
      */
     public static function sanitize( array $input ): array {
-        $sanitized = [];
+        $stored = get_option( 'lmsc_rsum_options', [] );
+        $stored = is_array( $stored ) ? $stored : [];
+
+        $is_v5_form = ! empty( $input[ self::V5_FORM_MARKER ] );
+        unset( $input[ self::V5_FORM_MARKER ] );
+
+        if ( $is_v5_form ) {
+            // Unchecked v5 checkboxes are intentionally false.
+            foreach ( [
+                'hide_on_mobile',
+                'avatar_enabled',
+                'avatar_shadow',
+                'avatar_glow',
+                'avatar_show_name',
+                'hide_admin_bar_enabled',
+                'restrict_admin_enabled',
+                'analytics_enabled',
+                'redirect_logging_enabled',
+                'redirect_log_ip_enabled',
+            ] as $field ) {
+                if ( ! array_key_exists( $field, $input ) ) {
+                    $input[ $field ] = false;
+                }
+            }
+
+            // An unselected multi-select represents an explicitly empty list.
+            foreach ( [ 'hide_admin_bar_roles', 'restrict_admin_roles' ] as $field ) {
+                if ( ! array_key_exists( $field, $input ) ) {
+                    $input[ $field ] = [];
+                }
+            }
+        }
+
+        /*
+         * The v5 form deliberately exposes only a subset of the historical
+         * options. Seed omitted values from storage so saving Appearance or
+         * Access settings cannot erase redirect rules, integrations, custom
+         * menu items, privacy preferences, or future extension-owned values.
+         * Unknown submitted keys are still ignored because only stored keys
+         * are seeded and only known fields below are accepted from input.
+         */
+        foreach ( $stored as $field => $value ) {
+            if ( ! array_key_exists( $field, $input ) ) {
+                $input[ $field ] = $value;
+            }
+        }
+
+        $sanitized = $stored;
+        unset( $sanitized[ self::V5_FORM_MARKER ] );
 
         // Text URLs
         $url_fields = [ 'login_url', 'register_url', 'profile_url', 'login_redirect', 'logout_redirect', 'register_redirect' ];
         foreach ( $url_fields as $field ) {
-            $sanitized[ $field ] = isset( $input[ $field ] ) ? esc_url_raw( $input[ $field ] ) : '';
+            if ( ! isset( $input[ $field ] ) ) {
+                $sanitized[ $field ] = '';
+                continue;
+            }
+            $sanitized[ $field ] = in_array( $field, [ 'login_redirect', 'logout_redirect', 'register_redirect' ], true )
+                ? LMSC_RSUM_Security::sanitize_redirect_template( (string) $input[ $field ] )
+                : esc_url_raw( $input[ $field ] );
         }
 
         // Booleans
@@ -48,7 +116,7 @@ class LMSC_RSUM_Settings_Sanitiser {
         }
 
         // Login redirect type
-        $allowed_redirect_types = [ 'custom', 'home', 'referrer' ];
+        $allowed_redirect_types = [ 'default', 'custom', 'home', 'referrer' ];
         $sanitized['login_redirect_type'] = isset( $input['login_redirect_type'] ) && in_array( $input['login_redirect_type'], $allowed_redirect_types, true )
             ? $input['login_redirect_type']
             : 'custom';
@@ -60,7 +128,9 @@ class LMSC_RSUM_Settings_Sanitiser {
             : 'custom';
 
         // First login redirect URL
-        $sanitized['first_login_redirect'] = isset( $input['first_login_redirect'] ) ? esc_url_raw( $input['first_login_redirect'] ) : '';
+        $sanitized['first_login_redirect'] = isset( $input['first_login_redirect'] )
+            ? LMSC_RSUM_Security::sanitize_redirect_template( (string) $input['first_login_redirect'] )
+            : '';
 
         // Role redirects
         $sanitized['role_redirects'] = [];
@@ -69,7 +139,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                 if ( ! empty( $rule['role'] ) && ! empty( $rule['url'] ) ) {
                     $sanitized['role_redirects'][] = [
                         'role'    => sanitize_text_field( $rule['role'] ),
-                        'url'     => esc_url_raw( $rule['url'] ),
+                        'url'     => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                         'enabled' => ! empty( $rule['enabled'] ),
                     ];
                 }
@@ -83,7 +153,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                 if ( ! empty( $rule['user_id'] ) && ! empty( $rule['url'] ) ) {
                     $sanitized['user_redirects'][] = [
                         'user_id' => (int) $rule['user_id'],
-                        'url'     => esc_url_raw( $rule['url'] ),
+                        'url'     => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                         'enabled' => ! empty( $rule['enabled'] ),
                     ];
                 }
@@ -97,7 +167,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                 if ( ! empty( $rule['product_id'] ) && ! empty( $rule['url'] ) ) {
                     $sanitized['wc_product_redirects'][] = [
                         'product_id' => (int) $rule['product_id'],
-                        'url'        => esc_url_raw( $rule['url'] ),
+                        'url'        => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                         'enabled'    => ! empty( $rule['enabled'] ),
                     ];
                 }
@@ -114,7 +184,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                     if ( ! empty( $rule['course_id'] ) && ! empty( $rule['url'] ) ) {
                         $sanitized[$key][] = [
                             'course_id' => (int) $rule['course_id'],
-                            'url'       => esc_url_raw( $rule['url'] ),
+                            'url'       => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                             'enabled'   => ! empty( $rule['enabled'] ),
                         ];
                     }
@@ -129,7 +199,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                 if ( ! empty( $rule['group_id'] ) && ! empty( $rule['url'] ) ) {
                     $sanitized['learndash_group_redirects'][] = [
                         'group_id' => (int) $rule['group_id'],
-                        'url'      => esc_url_raw( $rule['url'] ),
+                        'url'      => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                         'enabled'  => ! empty( $rule['enabled'] ),
                     ];
                 }
@@ -144,13 +214,13 @@ class LMSC_RSUM_Settings_Sanitiser {
                     foreach ( $rules as $level_id => $rule ) {
                         if ( is_array( $rule ) && ! empty( $rule['url'] ) ) {
                             $sanitized['membership_redirects'][$plugin][$level_id] = [
-                                'url'     => esc_url_raw( $rule['url'] ),
+                                'url'     => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                                 'enabled' => ! empty( $rule['enabled'] ),
                             ];
                         } elseif ( is_string( $rule ) && ! empty( $rule ) ) {
                             // Legacy string format
                             $sanitized['membership_redirects'][$plugin][$level_id] = [
-                                'url'     => esc_url_raw( $rule ),
+                                'url'     => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule ),
                                 'enabled' => true,
                             ];
                         }
@@ -166,7 +236,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                 if ( ! empty( $rule['role'] ) && ! empty( $rule['url'] ) ) {
                     $sanitized['role_logout_redirects'][] = [
                         'role'    => sanitize_text_field( $rule['role'] ),
-                        'url'     => esc_url_raw( $rule['url'] ),
+                        'url'     => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                         'enabled' => ! empty( $rule['enabled'] ),
                     ];
                 }
@@ -181,11 +251,11 @@ class LMSC_RSUM_Settings_Sanitiser {
                     foreach ( $rules as $level_id => $rule ) {
                         if ( is_array( $rule ) && ! empty( $rule['url'] ) ) {
                             $sanitized['membership_logout_redirects'][$plugin][$level_id] = [
-                                'url'     => esc_url_raw( $rule['url'] ),
+                                'url'     => LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule['url'] ),
                                 'enabled' => ! empty( $rule['enabled'] ),
                             ];
                         } elseif ( is_string( $rule ) && ! empty( $rule ) ) {
-                            $sanitized['membership_logout_redirects'][$plugin][$level_id] = esc_url_raw( $rule );
+                            $sanitized['membership_logout_redirects'][$plugin][$level_id] = LMSC_RSUM_Security::sanitize_redirect_template( (string) $rule );
                         }
                     }
                 }
@@ -330,6 +400,21 @@ class LMSC_RSUM_Settings_Sanitiser {
                     $sanitized['restrict_admin_roles'][] = $role;
                 }
             }
+        }
+
+        // Privacy controls. Missing keys intentionally retain legacy behaviour;
+        // explicit false values provide a setting-compatible opt-out.
+        if ( array_key_exists( 'analytics_enabled', $input ) ) {
+            $sanitized['analytics_enabled'] = ! empty( $input['analytics_enabled'] );
+        }
+        if ( array_key_exists( 'redirect_logging_enabled', $input ) ) {
+            $sanitized['redirect_logging_enabled'] = ! empty( $input['redirect_logging_enabled'] );
+        }
+        if ( array_key_exists( 'redirect_log_ip_enabled', $input ) ) {
+            $sanitized['redirect_log_ip_enabled'] = ! empty( $input['redirect_log_ip_enabled'] );
+        }
+        if ( array_key_exists( 'redirect_log_retention_days', $input ) ) {
+            $sanitized['redirect_log_retention_days'] = min( 365, max( 1, absint( $input['redirect_log_retention_days'] ) ) );
         }
 
         // Preserve version

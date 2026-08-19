@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// This view is required from a class method; its variables are method-local.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+
 $rules_url        = admin_url( 'options-general.php?page=rsum-settings&tab=rules' );
 $rules_add_url    = admin_url( 'options-general.php?page=rsum-settings&tab=rules&action=add' );
 $settings_url     = admin_url( 'options-general.php?page=rsum-settings&tab=settings' );
@@ -16,6 +19,7 @@ $integrations_url = admin_url( 'options-general.php?page=rsum-settings&tab=integ
 $tools_url        = admin_url( 'options-general.php?page=rsum-settings&tab=tools' );
 $wizard_url       = admin_url( 'admin.php?page=lmsc-rsum-setup' );
 $menus_url        = admin_url( 'nav-menus.php' );
+$site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
 ?>
 
 <div class="lmsc-v5-docs">
@@ -23,7 +27,9 @@ $menus_url        = admin_url( 'nav-menus.php' );
     <aside class="lmsc-v5-docs-toc">
         <p class="lmsc-v5-docs-toc-title"><?php esc_html_e( 'How to', 'lmscrafter-user-menu-redirects' ); ?></p>
         <ul>
+            <li><a href="#docs-setup"><?php esc_html_e( 'Complete guided setup', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-add-rule"><?php esc_html_e( 'Add a redirect rule', 'lmscrafter-user-menu-redirects' ); ?></a></li>
+            <li><a href="#docs-manage-rules"><?php esc_html_e( 'Manage existing rules', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-fallbacks"><?php esc_html_e( 'Set fallback redirects', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-menu"><?php esc_html_e( 'Add login/logout to menu', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-examples"><?php esc_html_e( 'Common examples', 'lmscrafter-user-menu-redirects' ); ?></a></li>
@@ -43,33 +49,70 @@ $menus_url        = admin_url( 'nav-menus.php' );
             <p><?php esc_html_e( 'Short, practical guides for the things you came here to do.', 'lmscrafter-user-menu-redirects' ); ?></p>
         </header>
 
+        <!-- ── Guided setup ── -->
+        <section id="docs-setup" class="lmsc-v5-docs-section">
+            <h3><?php esc_html_e( 'Complete the guided setup', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <ol>
+                <li><?php
+                    /* translators: %1$s: Setup wizard admin link. */
+                    printf( esc_html__( 'Open the %1$s.', 'lmscrafter-user-menu-redirects' ),
+                        '<a href="' . esc_url( $wizard_url ) . '">' . esc_html__( 'setup wizard', 'lmscrafter-user-menu-redirects' ) . '</a>' );
+                ?></li>
+                <li><?php esc_html_e( 'Choose the core goals you need: a smart Login / Logout menu item, an after-login destination, an after-logout destination, or admin-bar visibility.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'When the wizard opens, it checks the live site and shows the rule-condition integrations and supported login-form bridges that are ready. This is a read-only summary: it does not activate or configure third-party plugins, and it does not create integration rules.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Configure the selected goals, then choose Save and verify. Review the verification results before finishing.', 'lmscrafter-user-menu-redirects' ); ?></li>
+            </ol>
+            <p class="lmsc-v5-docs-callout">
+                <?php esc_html_e( 'Advanced redirect rules are optional after setup. The smart menu item and fallback destinations work without them; add condition-based rules later only when different users need different destinations.', 'lmscrafter-user-menu-redirects' ); ?>
+            </p>
+        </section>
+
         <!-- ── Add a rule ── -->
         <section id="docs-add-rule" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Add a redirect rule', 'lmscrafter-user-menu-redirects' ); ?></h3>
             <ol>
                 <li><?php
-                    printf( esc_html__( 'Open %s and click %s.', 'lmscrafter-user-menu-redirects' ),
+                    /* translators: 1: Rules admin link, 2: Add new rule button label. */
+                    printf( esc_html__( 'Open %1$s and click %2$s.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $rules_url ) . '">' . esc_html__( 'Rules', 'lmscrafter-user-menu-redirects' ) . '</a>',
                         '<strong>' . esc_html__( 'Add new rule', 'lmscrafter-user-menu-redirects' ) . '</strong>' );
                 ?></li>
-                <li><strong><?php esc_html_e( 'When user matches', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'pick a condition (e.g. User Role) and a value (e.g. Subscriber).', 'lmscrafter-user-menu-redirects' ); ?></li>
-                <li><strong><?php esc_html_e( 'After login, send to', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'paste the URL you want them on after they sign in. Leave empty to skip login.', 'lmscrafter-user-menu-redirects' ); ?></li>
-                <li><strong><?php esc_html_e( 'After logout, send to', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'where they go after signing out. Leave empty to skip logout.', 'lmscrafter-user-menu-redirects' ); ?></li>
-                <li><strong><?php esc_html_e( 'Order', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'lower number runs first. Default 10 is fine for most rules.', 'lmscrafter-user-menu-redirects' ); ?></li>
-                <li><?php esc_html_e( 'Save. That\'s it — the rule fires on the next login.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><strong><?php esc_html_e( 'When user matches', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'pick a condition, such as User Role. The next field changes to name exactly what you need to choose, such as WordPress role, WooCommerce product, LearnDash course, or MemberPress membership.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><strong><?php esc_html_e( 'After login / After logout', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'add a published page or a complete same-site HTTP(S) URL for either direction or both. An empty destination makes this rule skip that direction. External hosts must be explicitly allowed by WordPress.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><strong><?php esc_html_e( 'Order', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'lower numbers run first. Put specific rules before broad rules, and place Always (fallback) last.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><strong><?php esc_html_e( 'Status', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'an enabled rule needs at least one destination. Uncheck Enabled to save a destination-free draft while you finish it later.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Save the rule. First Login Only applies to login and never redirects logout.', 'lmscrafter-user-menu-redirects' ); ?></li>
             </ol>
+            <p><?php esc_html_e( 'Read the plain-language “The rule runs when…” explanation under the condition. For user, product, course, group, and download searches, choose a result from the suggestions. Typed text alone is not saved as the selected match.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <p class="lmsc-v5-docs-callout">
-                <?php esc_html_e( 'Rules are checked in Order. The first rule that matches wins — others are skipped.', 'lmscrafter-user-menu-redirects' ); ?>
+                <?php esc_html_e( 'Only enabled rules with active requirements run. For login or logout, a rule without a destination for that direction is skipped. The first matching rule with a valid destination wins.', 'lmscrafter-user-menu-redirects' ); ?>
             </p>
+            <p><a class="button button-primary" href="<?php echo esc_url( $rules_add_url ); ?>"><?php esc_html_e( 'Add new rule', 'lmscrafter-user-menu-redirects' ); ?></a></p>
+        </section>
+
+        <!-- ── Manage rules ── -->
+        <section id="docs-manage-rules" class="lmsc-v5-docs-section">
+            <h3><?php esc_html_e( 'Manage existing rules', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <p><?php esc_html_e( 'Use the Rules toolbar to search condition names, values, and destinations, or narrow the list to one condition. Row actions let you edit, enable, disable, or delete a rule; bulk actions apply to selected rows.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <table class="lmsc-v5-docs-table">
+                <tbody>
+                    <tr><td><strong><?php esc_html_e( 'Ready', 'lmscrafter-user-menu-redirects' ); ?></strong></td><td><?php esc_html_e( 'Enabled, complete, and available to match.', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                    <tr><td><strong><?php esc_html_e( 'Disabled', 'lmscrafter-user-menu-redirects' ); ?></strong></td><td><?php esc_html_e( 'Complete but paused until you enable it.', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                    <tr><td><strong><?php esc_html_e( 'Draft — needs details', 'lmscrafter-user-menu-redirects' ); ?></strong></td><td><?php esc_html_e( 'Disabled and missing a destination, required match selection, or active integration.', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                    <tr><td><strong><?php esc_html_e( 'Needs attention', 'lmscrafter-user-menu-redirects' ); ?></strong></td><td><?php esc_html_e( 'Marked enabled but cannot run until the visible issue is fixed.', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                </tbody>
+            </table>
+            <p><?php esc_html_e( 'Drag the Order handle when every rule is visible, unfiltered, on page one, sorted by Order ascending, and the list contains no more than 20 rules. Otherwise edit the Order number inside a rule. On narrow screens, expand a row to see every destination and status detail.', 'lmscrafter-user-menu-redirects' ); ?></p>
         </section>
 
         <!-- ── Fallbacks ── -->
         <section id="docs-fallbacks" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Set fallback redirects', 'lmscrafter-user-menu-redirects' ); ?></h3>
-            <p><?php esc_html_e( 'Fallbacks decide where users go when no rule matches them. Set them once and forget.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Fallbacks decide where users go when no enabled rule both matches and supplies a valid destination for that direction.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <ol>
                 <li><?php
-                    printf( esc_html__( 'Open %s.', 'lmscrafter-user-menu-redirects' ),
+                    /* translators: %1$s: linked plugin screen. */
+                    printf( esc_html__( 'Open %1$s.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings → Fallback redirects', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
                 <li><strong><?php esc_html_e( 'After login', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'choose Home page, A specific page (paste URL below), or Page they came from.', 'lmscrafter-user-menu-redirects' ); ?></li>
@@ -82,14 +125,26 @@ $menus_url        = admin_url( 'nav-menus.php' );
         <!-- ── Menu ── -->
         <section id="docs-menu" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Add login/logout/register to your menu', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <p><strong><?php esc_html_e( 'Classic themes', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
             <ol>
                 <li><?php
-                    printf( esc_html__( 'Go to %s.', 'lmscrafter-user-menu-redirects' ),
+                    /* translators: %s: Appearance Menus link. */
+                    printf( esc_html__( 'Go to %1$s.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $menus_url ) . '">' . esc_html__( 'Appearance → Menus', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
                 <li><?php esc_html_e( 'On the left, find the box called "User Menu Links".', 'lmscrafter-user-menu-redirects' ); ?></li>
-                <li><?php esc_html_e( 'Tick what you need — Log In, Log Out, Register, Profile, Avatar, Username — then click Add to Menu.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'For one item that switches automatically, choose Log In | Log Out. You can also add separate Log In, Log Out, Register, Profile, User Avatar, or Username items.', 'lmscrafter-user-menu-redirects' ); ?></li>
                 <li><?php esc_html_e( 'Save the menu.', 'lmscrafter-user-menu-redirects' ); ?></li>
+            </ol>
+            <p><strong><?php esc_html_e( 'Block themes', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
+            <ol>
+                <li><?php
+                    /* translators: %1$s: linked plugin screen. */
+                    printf( esc_html__( 'Open %1$s.', 'lmscrafter-user-menu-redirects' ),
+                        '<a href="' . esc_url( $site_editor_url ) . '">' . esc_html__( 'Appearance → Editor → Navigation', 'lmscrafter-user-menu-redirects' ) . '</a>' );
+                ?></li>
+                <li><?php esc_html_e( 'Insert a Navigation Link, then choose Smart Login / Logout, Login, Logout, Register, Profile, User Avatar, or Username.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Save the Navigation. The setup wizard can also add and verify Smart Login / Logout in a saved Navigation.', 'lmscrafter-user-menu-redirects' ); ?></li>
             </ol>
             <p><?php esc_html_e( 'Items auto-hide when they don\'t apply (e.g. "Log In" disappears for users who are already logged in).', 'lmscrafter-user-menu-redirects' ); ?></p>
         </section>
@@ -119,7 +174,8 @@ $menus_url        = admin_url( 'nav-menus.php' );
             <p><strong><?php esc_html_e( 'Send everyone home after logout', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
             <ul>
                 <li><?php
-                    printf( esc_html__( 'No rule needed. In %s → After logout, choose Home page.', 'lmscrafter-user-menu-redirects' ),
+                    /* translators: %s: Settings admin link. */
+                    printf( esc_html__( 'No rule needed. In %1$s → After logout, choose Home page.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
             </ul>
@@ -128,16 +184,21 @@ $menus_url        = admin_url( 'nav-menus.php' );
         <!-- ── Integrations ── -->
         <section id="docs-integrations" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Use with other plugins (integrations)', 'lmscrafter-user-menu-redirects' ); ?></h3>
-            <p><?php esc_html_e( 'Install any supported plugin and its condition appears automatically in the Add Rule dropdown. No setup needed.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Ready rule-condition integrations appear in the condition selector. Readiness is checked from the plugins and required components currently loaded on the site. Conditions whose requirements are unavailable are marked not detected and cannot be enabled.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'The setup wizard shows the ready integrations it finds during onboarding, but the summary is informational. Configure third-party plugins separately, then create any optional integration-specific redirect rules in Rules.', 'lmscrafter-user-menu-redirects' ); ?></p>
 
             <p><strong><?php esc_html_e( 'LMS', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'LearnDash (courses + groups), LifterLMS, TutorLMS, LearnPress.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'LearnDash Course Access follows LearnDash access rules, including open courses and access inherited through a group. It is broader than direct enrolment.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <p><strong><?php esc_html_e( 'Membership', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'MemberPress, Paid Memberships Pro, Restrict Content Pro, WooCommerce Memberships, Ultimate Member, WishList Member, MemberMouse, ProfilePress.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <p><strong><?php esc_html_e( 'E-commerce', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'WooCommerce (product purchases + subscriptions), Easy Digital Downloads.', 'lmscrafter-user-menu-redirects' ); ?></p>
-            <p><strong><?php esc_html_e( 'Login form bridges', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'Gravity Forms, WPForms, Elementor Pro Login. When users log in through these forms, your redirect rules still apply.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'When WooCommerce Subscriptions is active, Product Purchased also recognizes an active subscription for the selected product.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Ordered rules run on standard WordPress login and logout redirects. The plugin also supports the native WooCommerce, MemberPress, and LifterLMS login redirect filters, plus MemberPress native logout.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><strong><?php esc_html_e( 'Login form bridges', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'Gravity Forms, WPForms, and Elementor Pro Login do not add conditions. They pass supported form logins through your existing redirect rules. Gravity Forms and WPForms also require their User Registration add-ons.', 'lmscrafter-user-menu-redirects' ); ?></p>
 
             <p class="lmsc-v5-docs-callout">
                 <?php
-                printf( esc_html__( 'See what\'s active right now on your site in the %s.', 'lmscrafter-user-menu-redirects' ),
+                /* translators: %s: Integrations tab link. */
+                printf( esc_html__( 'See what is ready right now on your site in the %1$s.', 'lmscrafter-user-menu-redirects' ),
                     '<a href="' . esc_url( $integrations_url ) . '">' . esc_html__( 'Integrations tab', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?>
             </p>
@@ -146,16 +207,19 @@ $menus_url        = admin_url( 'nav-menus.php' );
         <!-- ── Placeholders ── -->
         <section id="docs-placeholders" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'URL placeholders', 'lmscrafter-user-menu-redirects' ); ?></h3>
-            <p><?php esc_html_e( 'Drop these into any URL to personalise it per user:', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Use user placeholders inside an HTTP(S) URL. URL-base placeholders expand to a complete site URL and should appear at the start of the template.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <table class="lmsc-v5-docs-table">
                 <tbody>
                     <tr><td><code>{{username}}</code></td><td><?php esc_html_e( 'their WordPress username', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
                     <tr><td><code>{{user_slug}}</code></td><td><?php esc_html_e( 'their URL-safe slug (good for author pages)', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
                     <tr><td><code>{{user_id}}</code></td><td><?php esc_html_e( 'their numeric user ID', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
                     <tr><td><code>{{display_name}}</code></td><td><?php esc_html_e( 'their display name', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                    <tr><td><code>{{home_url}}</code></td><td><?php esc_html_e( 'the complete public home URL', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                    <tr><td><code>{{site_url}}</code></td><td><?php esc_html_e( 'the complete WordPress installation URL', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
+                    <tr><td><code>{{website_url}}</code></td><td><?php esc_html_e( 'a compatibility alias for the complete public home URL', 'lmscrafter-user-menu-redirects' ); ?></td></tr>
                 </tbody>
             </table>
-            <p><?php esc_html_e( 'Example:', 'lmscrafter-user-menu-redirects' ); ?> <code><?php echo esc_html( home_url( '/members/{{user_slug}}/' ) ); ?></code></p>
+            <p><?php esc_html_e( 'Example:', 'lmscrafter-user-menu-redirects' ); ?> <code>{{home_url}}/members/{{user_slug}}/</code></p>
         </section>
 
         <!-- ── Test ── -->
@@ -163,11 +227,12 @@ $menus_url        = admin_url( 'nav-menus.php' );
             <h3><?php esc_html_e( 'Test a redirect before going live', 'lmscrafter-user-menu-redirects' ); ?></h3>
             <ol>
                 <li><?php
-                    printf( esc_html__( 'Open %s.', 'lmscrafter-user-menu-redirects' ),
+                    /* translators: %1$s: linked plugin screen. */
+                    printf( esc_html__( 'Open %1$s.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $tools_url ) . '">' . esc_html__( 'Tools → Redirect tester', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
                 <li><?php esc_html_e( 'Type a username or email. Pick Login or Logout. Click Run test.', 'lmscrafter-user-menu-redirects' ); ?></li>
-                <li><?php esc_html_e( 'You\'ll see exactly which rule would fire (or none if it falls through to the fallback). Nobody is actually redirected.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'The result shows the winning rule or fallback and the full evaluation chain. This is a dry run: nobody is redirected and First Login state is not consumed.', 'lmscrafter-user-menu-redirects' ); ?></li>
             </ol>
         </section>
 
@@ -175,7 +240,8 @@ $menus_url        = admin_url( 'nav-menus.php' );
         <section id="docs-admin-access" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Hide admin bar (or block wp-admin) for non-admin users', 'lmscrafter-user-menu-redirects' ); ?></h3>
             <p><?php
-                printf( esc_html__( 'In %s, tick the roles you want to apply each to.', 'lmscrafter-user-menu-redirects' ),
+                /* translators: %s: Settings Admin access link. */
+                printf( esc_html__( 'In %1$s, tick the roles you want to apply each to.', 'lmscrafter-user-menu-redirects' ),
                     '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings → Admin access', 'lmscrafter-user-menu-redirects' ) . '</a>' );
             ?></p>
             <ul>
@@ -188,7 +254,8 @@ $menus_url        = admin_url( 'nav-menus.php' );
         <section id="docs-backup" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Restore your v4 settings', 'lmscrafter-user-menu-redirects' ); ?></h3>
             <p><?php
-                printf( esc_html__( 'Open %s → click Restore v4 backup. Your old settings come back and the rules created by the migration are removed. Rules you created yourself are kept.', 'lmscrafter-user-menu-redirects' ),
+                /* translators: %s: Tools tab link. */
+                printf( esc_html__( 'Open %1$s → click Restore v4 backup. Your old settings come back and the rules created by the migration are removed. Rules you created yourself are kept.', 'lmscrafter-user-menu-redirects' ),
                     '<a href="' . esc_url( $tools_url ) . '">' . esc_html__( 'Tools', 'lmscrafter-user-menu-redirects' ) . '</a>' );
             ?></p>
         </section>

@@ -22,6 +22,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class LMSC_RSUM_Admin {
 
+    /** Portable full-state export format identifier. */
+    const EXPORT_FORMAT = 'lmscrafter-user-menu-redirects';
+
+    /** Current portable export schema. */
+    const EXPORT_SCHEMA_VERSION = 1;
+
     /**
      * Plugin options.
      *
@@ -39,6 +45,230 @@ class LMSC_RSUM_Admin {
      */
     public function __construct( array $options ) {
         $this->options = $options;
+    }
+
+    /**
+     * Build a portable export containing both settings and unified rules.
+     *
+     * @since 5.5.0
+     * @return array<string,mixed>
+     */
+    public static function build_export_payload(): array {
+        if ( ! class_exists( 'LMSC_RSUM_Rules_Repository' ) ) {
+            require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rules-repository.php';
+        }
+
+        $settings = get_option( 'lmsc_rsum_options', [] );
+        if ( ! is_array( $settings ) ) {
+            $settings = [];
+        }
+
+        return [
+            'format'         => self::EXPORT_FORMAT,
+            'schema_version' => self::EXPORT_SCHEMA_VERSION,
+            'plugin_version' => LMSC_RSUM_VERSION,
+            'exported_at'    => gmdate( 'c' ),
+            'settings'       => $settings,
+            'rules'          => LMSC_RSUM_Rules_Repository::export_all(),
+        ];
+    }
+
+    /**
+     * Normalise full-state and historical settings-only import payloads.
+     *
+     * @since 5.5.0
+     * @param array<string,mixed> $payload Decoded JSON payload.
+     * @return array<string,mixed>|WP_Error
+     */
+    public static function normalise_import_payload( array $payload ) {
+        $has_envelope = array_key_exists( 'format', $payload )
+            || array_key_exists( 'settings', $payload )
+            || array_key_exists( 'rules', $payload )
+            || array_key_exists( 'lmsc_rsum_options', $payload )
+            || array_key_exists( 'lmsc_rsum_rules', $payload );
+
+        if ( ! $has_envelope ) {
+            return [
+                'kind'           => 'legacy',
+                'schema_version' => 0,
+                'settings'       => $payload,
+                'rules'          => null,
+            ];
+        }
+
+        $format = isset( $payload['format'] ) ? sanitize_key( (string) $payload['format'] ) : '';
+        if ( $format !== '' && $format !== self::EXPORT_FORMAT ) {
+            return new WP_Error( 'lmsc_rsum_import_format', __( 'This JSON file is not a Login Logout Menu & Redirect export.', 'lmscrafter-user-menu-redirects' ) );
+        }
+
+        $schema = isset( $payload['schema_version'] ) ? absint( $payload['schema_version'] ) : self::EXPORT_SCHEMA_VERSION;
+        if ( $schema < 1 || $schema > self::EXPORT_SCHEMA_VERSION ) {
+            return new WP_Error( 'lmsc_rsum_import_schema', __( 'This export uses an unsupported schema version.', 'lmscrafter-user-menu-redirects' ) );
+        }
+
+        $settings = $payload['settings'] ?? ( $payload['lmsc_rsum_options'] ?? null );
+        $has_rules = array_key_exists( 'rules', $payload ) || array_key_exists( 'lmsc_rsum_rules', $payload );
+        $rules     = $payload['rules'] ?? ( $payload['lmsc_rsum_rules'] ?? null );
+
+        if ( ! is_array( $settings ) ) {
+            return new WP_Error( 'lmsc_rsum_import_settings', __( 'The export does not contain a valid settings object.', 'lmscrafter-user-menu-redirects' ) );
+        }
+        if ( $has_rules && ! is_array( $rules ) ) {
+            return new WP_Error( 'lmsc_rsum_import_rules', __( 'The export does not contain a valid rules list.', 'lmscrafter-user-menu-redirects' ) );
+        }
+        if ( $has_rules ) {
+            foreach ( $rules as $rule ) {
+                if ( ! is_array( $rule ) ) {
+                    return new WP_Error( 'lmsc_rsum_import_rule', __( 'One or more imported rules are malformed.', 'lmscrafter-user-menu-redirects' ) );
+                }
+            }
+        }
+        if ( $format === self::EXPORT_FORMAT && ! $has_rules ) {
+            return new WP_Error( 'lmsc_rsum_import_rules_missing', __( 'The complete export is missing its rules list.', 'lmscrafter-user-menu-redirects' ) );
+        }
+
+        return [
+            'kind'           => $has_rules ? 'full' : 'legacy',
+            'schema_version' => $schema,
+            'settings'       => $settings,
+            'rules'          => $has_rules ? $rules : null,
+        ];
+    }
+
+    /**
+     * Sanitize core and explicitly registered extension settings for import.
+     *
+     * Extensions may opt their own exported fields into an import by returning
+     * a key/value map from `lmsc_rsum_import_extension_settings`. Each returned
+     * value must already be sanitized by the extension. Only keys that exist in
+     * the raw import are accepted; unknown, unregistered fields are discarded.
+     *
+     * @since 5.5.0
+     * @param array<string,mixed> $raw_settings Raw settings from the import.
+     * @param array<string,mixed> $context      Import kind and schema metadata.
+     * @return array<string,mixed>|WP_Error
+     */
+    public static function sanitize_import_settings( array $raw_settings, array $context = [] ) {
+        $settings_obj = new LMSC_RSUM_Settings( [] );
+        $sanitized    = $settings_obj->sanitize_options( $raw_settings );
+
+        // Preserve the review preference, which is internal state rather than
+        // a visible Settings field and is therefore not part of the form sanitizer.
+        if ( array_key_exists( 'dismiss_review_notice', $raw_settings ) ) {
+            $sanitized['dismiss_review_notice'] = ! empty( $raw_settings['dismiss_review_notice'] );
+        }
+
+        /**
+         * Filter sanitized extension-owned settings accepted from an import.
+         *
+         * Callbacks receive an empty map and must explicitly return only their
+         * own, fully sanitized values. Returning a WP_Error aborts the import.
+         * Core does not copy unregistered fields from the import payload.
+         *
+         * @since 5.5.0
+         * @param array<string,mixed> $extension_settings Accepted sanitized values.
+         * @param array<string,mixed> $raw_settings       Raw imported settings.
+         * @param array<string,mixed> $context            Import kind/schema metadata.
+         */
+        $extension_settings = apply_filters(
+            'lmsc_rsum_import_extension_settings',
+            [],
+            $raw_settings,
+            $context
+        );
+
+        if ( is_wp_error( $extension_settings ) ) {
+            return $extension_settings;
+        }
+        if ( ! is_array( $extension_settings ) ) {
+            return new WP_Error(
+                'lmsc_rsum_import_extension_invalid',
+                __( 'An extension returned invalid settings during import.', 'lmscrafter-user-menu-redirects' )
+            );
+        }
+
+        foreach ( $extension_settings as $key => $value ) {
+            if ( ! is_string( $key ) || '' === $key || sanitize_key( $key ) !== $key || ! array_key_exists( $key, $raw_settings ) ) {
+                return new WP_Error(
+                    'lmsc_rsum_import_extension_key_invalid',
+                    __( 'An extension attempted to import an invalid or unexported setting.', 'lmscrafter-user-menu-redirects' )
+                );
+            }
+            $sanitized[ $key ] = $value;
+        }
+
+        return $sanitized;
+    }
+
+    /**
+     * Capture every option that can change during an import.
+     *
+     * Existence is stored separately because a missing option and an option
+     * whose legitimate value is false are distinct rollback states.
+     *
+     * @return array<string,array{exists:bool,value:mixed}>
+     */
+    private static function snapshot_import_state(): array {
+        $snapshot = [];
+        foreach ( [
+            'lmsc_rsum_options',
+            LMSC_RSUM_Rules_Repository::OPTION_KEY,
+            LMSC_RSUM_Migration::BACKUP_OPTION,
+            LMSC_RSUM_Migration::FLAG_OPTION,
+            LMSC_RSUM_Migration::NOTICE_OPTION,
+        ] as $option_name ) {
+            $missing  = new stdClass();
+            $value    = get_option( $option_name, $missing );
+            $snapshot[ $option_name ] = [
+                'exists' => $value !== $missing,
+                'value'  => $value,
+            ];
+        }
+        return $snapshot;
+    }
+
+    /** Verify an option update by reading its exact value back. */
+    private static function update_option_checked( string $option_name, $value, ?bool $autoload = null ): bool {
+        if ( null === $autoload ) {
+            update_option( $option_name, $value );
+        } else {
+            update_option( $option_name, $value, $autoload );
+        }
+
+        $missing = new stdClass();
+        return get_option( $option_name, $missing ) === $value;
+    }
+
+    /** Restore a pre-import option snapshot and invalidate the rules cache. */
+    private static function restore_import_state( array $snapshot ): bool {
+        $restored = true;
+
+        foreach ( $snapshot as $option_name => $state ) {
+            if ( ! empty( $state['exists'] ) ) {
+                if ( ! self::update_option_checked( (string) $option_name, $state['value'] ) ) {
+                    $restored = false;
+                }
+                continue;
+            }
+
+            delete_option( (string) $option_name );
+            $missing = new stdClass();
+            if ( get_option( (string) $option_name, $missing ) !== $missing ) {
+                $restored = false;
+            }
+        }
+
+        LMSC_RSUM_Rules_Repository::flush_cache();
+        return $restored;
+    }
+
+    /** Roll back an import and send a consistent AJAX error response. */
+    private static function fail_import( WP_Error $error, array $snapshot ): void {
+        $message = $error->get_error_message();
+        if ( ! self::restore_import_state( $snapshot ) ) {
+            $message .= ' ' . __( 'The previous settings could not be fully restored; please reload and verify this site.', 'lmscrafter-user-menu-redirects' );
+        }
+        wp_send_json_error( $message );
     }
 
     /**
@@ -107,10 +337,12 @@ class LMSC_RSUM_Admin {
      */
     public function enqueue_scripts( string $hook_suffix ): void {
         // Only load notice dismiss script when notices are active
-        $has_notices = false;
+        $has_notices     = false;
+        $is_plugin_screen = false !== strpos( $hook_suffix, 'rsum-settings' )
+            || 'admin_page_lmsc-rsum-setup' === $hook_suffix;
 
         // Check if welcome notice should show
-        if ( empty( $this->options['dismiss_admin_notices'] ) ) {
+        if ( ! $is_plugin_screen && empty( $this->options['dismiss_admin_notices'] ) ) {
             $screen = get_current_screen();
             if ( ! $screen || strpos( $screen->id, 'rsum-settings' ) === false ) {
                 $has_notices = true;
@@ -118,7 +350,7 @@ class LMSC_RSUM_Admin {
         }
 
         // Check if review notice should show
-        if ( ! $has_notices && empty( $this->options['dismiss_review_notice'] ) ) {
+        if ( ! $is_plugin_screen && ! $has_notices && empty( $this->options['dismiss_review_notice'] ) ) {
             $installed_time = get_option( 'lmsc_rsum_installed_time' );
             if ( $installed_time && ( ( time() - $installed_time ) / DAY_IN_SECONDS ) >= 30 ) {
                 $has_notices = true;
@@ -165,6 +397,12 @@ class LMSC_RSUM_Admin {
             return;
         }
 
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
+        $active_tab = sanitize_key( wp_unslash( (string) ( $_GET['tab'] ?? 'rules' ) ) );
+        if ( 'tools' !== $active_tab ) {
+            return;
+        }
+
         // v5 Tools JS — handles the Tools tab buttons (test redirect, export, import, reset).
         // Replaces the old admin.js + settings.js bundles (~46 KB) which targeted v4-only selectors.
         wp_enqueue_script(
@@ -188,9 +426,9 @@ class LMSC_RSUM_Admin {
                 'evaluationChain' => __( 'Evaluation chain', 'lmscrafter-user-menu-redirects' ),
                 'copied'          => __( 'Copied', 'lmscrafter-user-menu-redirects' ),
                 'invalidJson'     => __( 'Invalid JSON format.', 'lmscrafter-user-menu-redirects' ),
-                'confirmImport'   => __( 'Replace all current settings with the pasted JSON?', 'lmscrafter-user-menu-redirects' ),
+                'confirmImport'   => __( 'Import this configuration? Full exports replace settings and unified rules; older settings-only files rebuild only migrated rules.', 'lmscrafter-user-menu-redirects' ),
                 'importing'       => __( 'Importing…', 'lmscrafter-user-menu-redirects' ),
-                'importSuccess'   => __( 'Settings imported.', 'lmscrafter-user-menu-redirects' ),
+                'importSuccess'   => __( 'Configuration imported.', 'lmscrafter-user-menu-redirects' ),
                 'importFailed'    => __( 'Import failed.', 'lmscrafter-user-menu-redirects' ),
                 'confirmReset'    => __( 'Type RESET to confirm. This restores all settings to defaults.', 'lmscrafter-user-menu-redirects' ),
                 'resetting'       => __( 'Resetting…', 'lmscrafter-user-menu-redirects' ),
@@ -227,7 +465,7 @@ class LMSC_RSUM_Admin {
 
         $docs_link = sprintf(
             '<a href="%s" target="_blank">%s</a>',
-            'https://lmscrafter.com/all-in-one-user-menu/',
+            'https://lmscrafter.com/support-center/',
             esc_html__( 'Support', 'lmscrafter-user-menu-redirects' )
         );
 
@@ -255,7 +493,7 @@ class LMSC_RSUM_Admin {
         }
 
         $settings_url = admin_url( 'options-general.php?page=rsum-settings' );
-        $contact_url  = 'https://lmscrafter.com/all-in-one-user-menu/';
+        $contact_url  = 'https://lmscrafter.com/support-center/';
 
         printf(
             '<div class="notice notice-info is-dismissible rsum-admin-notice" data-notice="welcome">
@@ -443,21 +681,88 @@ class LMSC_RSUM_Admin {
             wp_send_json_error( __( 'Unauthorized', 'lmscrafter-user-menu-redirects' ), 403 );
         }
 
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON decoded and sanitized via sanitize_options callback
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON is decoded, normalised, then field-sanitised below.
         $settings_json = isset( $_POST['settings'] ) ? wp_unslash( $_POST['settings'] ) : '';
-        $settings = json_decode( $settings_json, true );
+        $payload       = json_decode( $settings_json, true );
 
-        if ( ! is_array( $settings ) ) {
+        if ( ! is_array( $payload ) || JSON_ERROR_NONE !== json_last_error() ) {
             wp_send_json_error( __( 'Invalid settings format.', 'lmscrafter-user-menu-redirects' ) );
         }
 
-        // Sanitize using existing callback
-        $settings_obj = new LMSC_RSUM_Settings( [] );
-        $sanitized = $settings_obj->sanitize_options( $settings );
+        $normalised = self::normalise_import_payload( $payload );
+        if ( is_wp_error( $normalised ) ) {
+            wp_send_json_error( $normalised->get_error_message() );
+        }
 
-        update_option( 'lmsc_rsum_options', $sanitized );
+        $sanitized = self::sanitize_import_settings(
+            $normalised['settings'],
+            [
+                'kind'           => $normalised['kind'],
+                'schema_version' => $normalised['schema_version'],
+            ]
+        );
+        if ( is_wp_error( $sanitized ) ) {
+            wp_send_json_error( $sanitized->get_error_message() );
+        }
 
-        wp_send_json_success( __( 'Settings imported successfully!', 'lmscrafter-user-menu-redirects' ) );
+        if ( ! class_exists( 'LMSC_RSUM_Rules_Repository' ) ) {
+            require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rules-repository.php';
+        }
+        if ( ! class_exists( 'LMSC_RSUM_Migration' ) ) {
+            require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-migration.php';
+        }
+
+        $migration = new LMSC_RSUM_Migration();
+        $snapshot  = self::snapshot_import_state();
+
+        if ( 'full' === $normalised['kind'] ) {
+            if ( ! self::update_option_checked( 'lmsc_rsum_options', $sanitized ) ) {
+                self::fail_import(
+                    new WP_Error(
+                        'lmsc_rsum_settings_write_failed',
+                        __( 'The imported settings could not be saved. No import changes were kept.', 'lmscrafter-user-menu-redirects' )
+                    ),
+                    $snapshot
+                );
+            }
+
+            $rules_count = LMSC_RSUM_Rules_Repository::replace_all_checked( $normalised['rules'] );
+            if ( is_wp_error( $rules_count ) ) {
+                self::fail_import( $rules_count, $snapshot );
+            }
+
+            $migration_result = $migration->mark_full_import_complete( $sanitized );
+            if ( is_wp_error( $migration_result ) ) {
+                self::fail_import( $migration_result, $snapshot );
+            }
+
+            wp_send_json_success( [
+                'message' => sprintf(
+                    /* translators: %d is the number of imported redirect rules. */
+                    _n( 'Settings and %d rule imported.', 'Settings and %d rules imported.', $rules_count, 'lmscrafter-user-menu-redirects' ),
+                    $rules_count
+                ),
+                'kind'        => 'full',
+                'rules_count' => $rules_count,
+            ] );
+        }
+
+        // Historical exports contained only lmsc_rsum_options. Rebuild only
+        // migration-owned rules and retain rules the administrator made later.
+        $result = $migration->rerun_after_import( $sanitized );
+        if ( is_wp_error( $result ) ) {
+            self::fail_import( $result, $snapshot );
+        }
+
+        wp_send_json_success( [
+            'message' => sprintf(
+                /* translators: %d is the number of unified rules created from legacy settings. */
+                _n( 'Legacy settings imported and %d unified rule created.', 'Legacy settings imported and %d unified rules created.', $result['created'], 'lmscrafter-user-menu-redirects' ),
+                $result['created']
+            ),
+            'kind'        => 'legacy',
+            'rules_count' => $result['created'],
+        ] );
     }
 
     /**
@@ -663,7 +968,7 @@ class LMSC_RSUM_Admin {
     }
 
     /**
-     * AJAX search courses (LearnDash & LifterLMS).
+     * AJAX search courses and LearnDash groups.
      *
      * @since 3.4.0
      * @return void
@@ -682,7 +987,8 @@ class LMSC_RSUM_Admin {
         }
 
         $term = isset( $_POST['term'] ) ? sanitize_text_field( wp_unslash( $_POST['term'] ) ) : '';
-        $type = isset( $_POST['type'] ) ? sanitize_text_field( wp_unslash( $_POST['type'] ) ) : 'sfwd-courses'; // sfwd-courses or course
+        $type = isset( $_POST['type'] ) ? sanitize_key( wp_unslash( $_POST['type'] ) ) : 'sfwd-courses';
+        $type = $this->normalize_course_search_post_type( $type );
 
         if ( empty( $term ) ) {
             wp_send_json_success( [] );
@@ -709,6 +1015,11 @@ class LMSC_RSUM_Admin {
         }
 
         wp_send_json_success( $courses );
+    }
+
+    /** Limit course/group autocomplete to the three supported post types. */
+    private function normalize_course_search_post_type( string $type ): string {
+        return in_array( $type, [ 'sfwd-courses', 'groups', 'course' ], true ) ? $type : 'sfwd-courses';
     }
 
     /**
@@ -815,245 +1126,110 @@ class LMSC_RSUM_Admin {
         if ( ! $user ) {
             $user = get_user_by( 'email', $username );
         }
-        if ( ! $user ) {
-            wp_send_json_error( [ 'message' => sprintf( __( 'User "%s" not found.', 'lmscrafter-user-menu-redirects' ), $username ) ] );
+        if ( ! ( $user instanceof WP_User ) ) {
+            $message = sprintf(
+                /* translators: %s: Username or email address entered in the redirect tester. */
+                __( 'User "%s" not found.', 'lmscrafter-user-menu-redirects' ),
+                $username
+            );
+            wp_send_json_error( [ 'message' => $message ] );
         }
 
+        $mode    = isset( $_POST['mode'] ) && 'logout' === sanitize_key( wp_unslash( $_POST['mode'] ) ) ? 'logout' : 'login';
         $options = get_option( 'lmsc_rsum_options', [] );
-        $mode    = sanitize_text_field( wp_unslash( $_POST['mode'] ?? 'login' ) );
-        $steps   = [];
-        $matched = null;
-
-        if ( $mode === 'logout' ) {
-            // Logout evaluation chain
-
-            // 1. Membership-based logout
-            $step = [
-                'priority' => 1,
-                'label'    => __( 'Membership Logout', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => __( 'No membership logout rules or plugins not active.', 'lmscrafter-user-menu-redirects' ),
-            ];
-            if ( ! empty( $options['membership_logout_redirects'] ) ) {
-                $step['detail'] = __( 'No matching membership found.', 'lmscrafter-user-menu-redirects' );
-                if ( ! empty( $options['membership_logout_redirects']['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
-                    $mepr_user = new \MeprUser( $user->ID );
-                    foreach ( $options['membership_logout_redirects']['memberpress'] as $pid => $rule ) {
-                        $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
-                        $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
-                        if ( $enabled && ! empty( $url ) && $mepr_user->is_active_on_membership( (int) $pid ) ) {
-                            $step['status'] = 'match';
-                            $step['detail'] = $url . ' (MemberPress #' . $pid . ')';
-                            if ( ! $matched ) $matched = $step;
-                            break;
-                        }
-                    }
-                }
-            }
-            $steps[] = $step;
-
-            // 2. Role-based logout
-            $step = [
-                'priority' => 2,
-                'label'    => __( 'Role Logout', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => sprintf( __( 'User roles: %s', 'lmscrafter-user-menu-redirects' ), implode( ', ', $user->roles ) ),
-            ];
-            if ( ! empty( $options['role_logout_redirects'] ) ) {
-                foreach ( $options['role_logout_redirects'] as $rule ) {
-                    if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
-                        $step['status'] = 'match';
-                        $step['detail'] = $rule['url'] . ' (Role: ' . $rule['role'] . ')';
-                        if ( ! $matched ) $matched = $step;
-                        break;
-                    }
-                }
-            }
-            $steps[] = $step;
-
-            // 3. Global logout default
-            $step = [
-                'priority' => 3,
-                'label'    => __( 'Global Logout Default', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => '',
-            ];
-            $logout_type = $options['logout_redirect_type'] ?? 'custom';
-            if ( $logout_type === 'home' ) {
-                $step['status'] = 'match';
-                $step['detail'] = home_url() . ' (Home Page)';
-            } elseif ( $logout_type === 'login' ) {
-                $step['status'] = 'match';
-                $step['detail'] = wp_login_url() . ' (Login Page)';
-            } elseif ( ! empty( $options['logout_redirect'] ) ) {
-                $step['status'] = 'match';
-                $step['detail'] = $options['logout_redirect'] . ' (Custom URL)';
-            } else {
-                $step['detail'] = __( 'WordPress default (login page).', 'lmscrafter-user-menu-redirects' );
-            }
-            if ( ! $matched ) $matched = $step;
-            $steps[] = $step;
-
-        } else {
-            // Login evaluation chain (original 7 steps)
-
-            // 1. Individual User Rules
-            $step = [
-                'priority' => 1,
-                'label'    => __( 'Individual User Rule', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => __( 'No individual user rule configured.', 'lmscrafter-user-menu-redirects' ),
-            ];
-            if ( ! empty( $options['user_redirects'] ) ) {
-                foreach ( $options['user_redirects'] as $rule ) {
-                    if ( ! empty( $rule['enabled'] ) && (int) $rule['user_id'] === $user->ID && ! empty( $rule['url'] ) ) {
-                        $step['status'] = 'match';
-                        $step['detail'] = $rule['url'];
-                        $matched        = $step;
-                        break;
-                    }
-                }
-                if ( $step['status'] !== 'match' ) {
-                    $step['detail'] = __( 'No matching rule for this user.', 'lmscrafter-user-menu-redirects' );
-                }
-            }
-            $steps[] = $step;
-
-            // 2. First Login Redirect
-            $step = [
-                'priority' => 2,
-                'label'    => __( 'First Login Redirect', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => __( 'Not configured.', 'lmscrafter-user-menu-redirects' ),
-            ];
-            if ( ! empty( $options['first_login_redirect'] ) ) {
-                $first_login = get_user_meta( $user->ID, 'lmsc_rsum_first_login', true );
-                if ( empty( $first_login ) ) {
-                    $step['status'] = 'match';
-                    $step['detail'] = $options['first_login_redirect'] . ' ' . __( '(user has never logged in)', 'lmscrafter-user-menu-redirects' );
-                    if ( ! $matched ) {
-                        $matched = $step;
-                    }
-                } else {
-                    $step['detail'] = __( 'Already used (first login recorded).', 'lmscrafter-user-menu-redirects' );
-                }
-            }
-            $steps[] = $step;
-
-            // 3. WooCommerce Product Rules
-            $step = [
-                'priority' => 3,
-                'label'    => __( 'WooCommerce Product', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => __( 'No WooCommerce rules or WooCommerce not active.', 'lmscrafter-user-menu-redirects' ),
-            ];
-            if ( class_exists( 'WooCommerce' ) && ! empty( $options['wc_product_redirects'] ) ) {
-                $step['detail'] = __( 'No matching product purchase found.', 'lmscrafter-user-menu-redirects' );
-                foreach ( $options['wc_product_redirects'] as $rule ) {
-                    if ( empty( $rule['enabled'] ) || empty( $rule['url'] ) ) continue;
-                    $bought = wc_customer_bought_product( $user->user_email, $user->ID, $rule['product_id'] );
-                    if ( $bought ) {
-                        $step['status'] = 'match';
-                        $step['detail'] = $rule['url'] . ' (Product #' . $rule['product_id'] . ')';
-                        if ( ! $matched ) $matched = $step;
-                        break;
-                    }
-                }
-            }
-            $steps[] = $step;
-
-            // 4. LMS Course Rules
-            $step = [
-                'priority' => 4,
-                'label'    => __( 'LMS Course', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => __( 'No matching LMS enrollment found.', 'lmscrafter-user-menu-redirects' ),
-            ];
-            if ( ! empty( $options['learndash_redirects'] ) && class_exists( 'SFWD_LMS' ) ) {
-                foreach ( $options['learndash_redirects'] as $rule ) {
-                    if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && sfwd_lms_has_access( $rule['course_id'], $user->ID ) ) {
-                        $step['status'] = 'match';
-                        $step['detail'] = $rule['url'] . ' (LearnDash #' . $rule['course_id'] . ')';
-                        if ( ! $matched ) $matched = $step;
-                        break;
-                    }
-                }
-            }
-            $steps[] = $step;
-
-            // 5. Membership Rules
-            $step = [
-                'priority' => 5,
-                'label'    => __( 'Membership', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => __( 'No membership rules or plugins not active.', 'lmscrafter-user-menu-redirects' ),
-            ];
-            if ( ! empty( $options['membership_redirects'] ) ) {
-                $step['detail'] = __( 'No matching membership found.', 'lmscrafter-user-menu-redirects' );
-                if ( ! empty( $options['membership_redirects']['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
-                    $mepr_user = new \MeprUser( $user->ID );
-                    foreach ( $options['membership_redirects']['memberpress'] as $pid => $rule ) {
-                        $url     = is_array( $rule ) ? ( $rule['url'] ?? '' ) : $rule;
-                        $enabled = is_array( $rule ) ? ! empty( $rule['enabled'] ) : ! empty( $rule );
-                        if ( $enabled && ! empty( $url ) && $mepr_user->is_active_on_membership( (int) $pid ) ) {
-                            $step['status'] = 'match';
-                            $step['detail'] = $url . ' (MemberPress #' . $pid . ')';
-                            if ( ! $matched ) $matched = $step;
-                            break;
-                        }
-                    }
-                }
-            }
-            $steps[] = $step;
-
-            // 6. Role-Based Rules
-            $step = [
-                'priority' => 6,
-                'label'    => __( 'Role', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => sprintf( __( 'User roles: %s', 'lmscrafter-user-menu-redirects' ), implode( ', ', $user->roles ) ),
-            ];
-            if ( ! empty( $options['role_redirects'] ) ) {
-                foreach ( $options['role_redirects'] as $rule ) {
-                    if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
-                        $step['status'] = 'match';
-                        $step['detail'] = $rule['url'] . ' (Role: ' . $rule['role'] . ')';
-                        if ( ! $matched ) $matched = $step;
-                        break;
-                    }
-                }
-            }
-            $steps[] = $step;
-
-            // 7. Global Default
-            $step = [
-                'priority' => 7,
-                'label'    => __( 'Global Default', 'lmscrafter-user-menu-redirects' ),
-                'status'   => 'skip',
-                'detail'   => '',
-            ];
-            $redirect_type = $options['login_redirect_type'] ?? 'custom';
-            if ( $redirect_type === 'home' ) {
-                $step['status'] = 'match';
-                $step['detail'] = home_url() . ' (Home Page)';
-            } elseif ( ! empty( $options['login_redirect'] ) ) {
-                $step['status'] = 'match';
-                $step['detail'] = $options['login_redirect'] . ' (Custom URL)';
-            } else {
-                $step['detail'] = __( 'WordPress default (wp-admin).', 'lmscrafter-user-menu-redirects' );
-            }
-            if ( ! $matched ) $matched = $step;
-            $steps[] = $step;
+        if ( ! is_array( $options ) ) {
+            $options = [];
         }
+
+        if ( ! class_exists( 'LMSC_RSUM_Rule_Resolver' ) ) {
+            require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rule-resolver.php';
+        }
+        $resolver = new LMSC_RSUM_Rule_Resolver();
+
+        // A diagnostic has no real WordPress request/referrer, so provide the
+        // configured global destination as the explicit resolver fallback.
+        if ( 'logout' === $mode ) {
+            $fallback_type = $options['logout_redirect_type'] ?? 'custom';
+            if ( 'home' === $fallback_type ) {
+                $fallback_url   = home_url();
+                $fallback_label = __( 'Global fallback: home page', 'lmscrafter-user-menu-redirects' );
+            } elseif ( 'login' === $fallback_type ) {
+                $fallback_url   = wp_login_url();
+                $fallback_label = __( 'Global fallback: login page', 'lmscrafter-user-menu-redirects' );
+            } elseif ( 'custom' === $fallback_type && ! empty( $options['logout_redirect'] ) ) {
+                $expanded       = $resolver->expand_redirect_template( (string) $options['logout_redirect'], $user );
+                $fallback_url   = wp_validate_redirect( esc_url_raw( $expanded ), wp_login_url() );
+                $fallback_label = __( 'Global fallback: custom logout URL', 'lmscrafter-user-menu-redirects' );
+            } else {
+                $fallback_url   = wp_login_url();
+                $fallback_label = __( 'WordPress default logout destination', 'lmscrafter-user-menu-redirects' );
+            }
+        } else {
+            $fallback_type = $options['login_redirect_type'] ?? 'custom';
+            if ( 'home' === $fallback_type ) {
+                $fallback_url   = home_url();
+                $fallback_label = __( 'Global fallback: home page', 'lmscrafter-user-menu-redirects' );
+            } elseif ( 'referrer' === $fallback_type ) {
+                $fallback_url   = home_url();
+                $fallback_label = __( 'Referrer is request-specific; dry-run uses its home fallback', 'lmscrafter-user-menu-redirects' );
+            } elseif ( 'custom' === $fallback_type && ! empty( $options['login_redirect'] ) ) {
+                $expanded       = $resolver->expand_redirect_template( (string) $options['login_redirect'], $user );
+                $fallback_url   = wp_validate_redirect( esc_url_raw( $expanded ), home_url() );
+                $fallback_label = __( 'Global fallback: custom login URL', 'lmscrafter-user-menu-redirects' );
+            } else {
+                $fallback_url   = admin_url();
+                $fallback_label = __( 'WordPress default login destination', 'lmscrafter-user-menu-redirects' );
+            }
+        }
+
+        $decision = $resolver->resolve_decision(
+            $mode,
+            $fallback_url,
+            $user,
+            [ 'source' => 'admin_test' ]
+        );
+
+        $steps = $decision['steps'];
+        if ( empty( $decision['matched'] ) || empty( $decision['destination_valid'] ) ) {
+            $steps[] = [
+                'priority'       => 999999999,
+                'rule_id'        => 0,
+                'condition_type' => 'fallback',
+                'label'          => $fallback_label,
+                'status'         => 'match',
+                'reason'         => 'fallback',
+                'detail'         => $fallback_url,
+            ];
+            $matched = [
+                'priority' => 999999999,
+                'label'    => $fallback_label,
+                'status'   => 'match',
+                'detail'   => $fallback_url,
+                'rule_id'  => 0,
+            ];
+        } else {
+            $matched = [
+                'priority' => (int) ( $decision['rule']['order'] ?? 0 ),
+                'label'    => $decision['condition_label'],
+                'status'   => 'match',
+                'detail'   => $decision['url'],
+                'rule_id'  => $decision['rule_id'],
+            ];
+        }
+
+        $decision['steps']          = $steps;
+        $decision['fallback_label'] = $fallback_label;
 
         wp_send_json_success( [
-            'user'    => [
+            'user'     => [
                 'display_name' => $user->display_name,
                 'email'        => $user->user_email,
                 'roles'        => $user->roles,
             ],
-            'steps'   => $steps,
-            'matched' => $matched,
+            'steps'    => $steps,
+            'matched'  => $matched,
+            'decision' => $decision,
+            'dry_run'  => true,
         ] );
     }
 }

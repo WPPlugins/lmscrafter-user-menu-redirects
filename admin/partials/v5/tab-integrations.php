@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// This view is required from a class method; its variables are method-local.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+
 $resolver = $this->rules_controller ? $this->rules_controller->get_resolver_for_tab() : null;
 if ( ! $resolver instanceof LMSC_RSUM_Rule_Resolver ) {
     echo '<div class="lmsc-v5-card"><div class="lmsc-v5-card-body">' . esc_html__( 'Resolver unavailable.', 'lmscrafter-user-menu-redirects' ) . '</div></div>';
@@ -22,6 +25,13 @@ if ( ! $resolver instanceof LMSC_RSUM_Rule_Resolver ) {
 // Group condition types by their integration. Skip "core"/"advanced" — those
 // are not third-party plugin integrations.
 $types = $resolver->get_types();
+$feature_status = [];
+foreach ( $resolver->get_integration_features() as $integration_feature ) {
+    $feature_slug = (string) ( $integration_feature['feature_slug'] ?? '' );
+    if ( '' !== $feature_slug ) {
+        $feature_status[ $feature_slug ] = $integration_feature;
+    }
+}
 $by_group = [];
 foreach ( $types as $slug => $t ) {
     $g = $t['group'] ?? 'other';
@@ -38,7 +48,7 @@ foreach ( LMSC_RSUM_Rules_Repository::all() as $r ) {
 }
 
 /**
- * Group meta — label, accent dot color, fallback icon.
+ * Group meta — label and accent dot color.
  * Dot colours mirror common brand association for the category.
  */
 $group_meta = [
@@ -49,90 +59,91 @@ $group_meta = [
     'other'       => [ 'label' => __( 'Other',              'lmscrafter-user-menu-redirects' ), 'dot' => '#94a3b8' ],
 ];
 
-/**
- * Find a real brand-logo file for an integration if the user has dropped one in.
- *
- * Looks under `admin/images/integrations/{slug}.{svg|png}` — first .svg, then .png.
- * Returns the public URL or null. This lets site owners ship the real logos
- * (legitimately sourced from each plugin's brand assets) and have the UI use them
- * automatically; the letter-badge fallback fires when no file is present.
- *
- * @param string $slug condition-type slug (e.g. wc_product, learndash_course).
- * @return string|null
- */
-$find_brand_asset = static function ( string $slug ): ?string {
-    $slug_safe = preg_replace( '/[^a-z0-9_\-]/i', '', $slug );
-    if ( $slug_safe === '' ) {
-        return null;
-    }
-    $base_dir = LMSC_RSUM_PLUGIN_DIR . 'admin/images/integrations/';
-    $base_url = LMSC_RSUM_PLUGIN_URL . 'admin/images/integrations/';
-    foreach ( [ 'svg', 'png' ] as $ext ) {
-        if ( file_exists( $base_dir . $slug_safe . '.' . $ext ) ) {
-            return $base_url . $slug_safe . '.' . $ext;
-        }
-    }
-    return null;
-};
-
-/**
- * Render a brand badge — uses a real logo image if one exists, otherwise
- * falls back to a premium gradient letter chip.
- */
-$render_brand_badge = static function ( $brand, $active, $asset_url = null ) {
-    $color    = isset( $brand['color'] )    ? $brand['color']    : '#9ca3af';
-    $initials = isset( $brand['initials'] ) ? $brand['initials'] : '?';
-    if ( $asset_url ) {
-        // SVG → assume monochrome white glyph (our shipped icons) → brand-color chip background.
-        // PNG/JPG → assume real coloured logo → flat white chip so the logo reads.
-        $ext   = strtolower( pathinfo( wp_parse_url( $asset_url, PHP_URL_PATH ) ?: $asset_url, PATHINFO_EXTENSION ) );
-        $is_svg = ( $ext === 'svg' );
-        if ( $is_svg ) {
-            $bg = $active ? $color : '#e5e7eb';
-            return sprintf(
-                '<div class="lmsc-v5-integration-icon" style="background:%1$s;"><img src="%2$s" alt="" style="width:60%%;height:60%%;%3$s" /></div>',
-                esc_attr( $bg ),
-                esc_url( $asset_url ),
-                $active ? '' : 'opacity:.6;'
-            );
-        }
-        // Raster logo — show on white plate.
-        return sprintf(
-            '<div class="lmsc-v5-integration-icon" style="background:#fff;border:1px solid %1$s;padding:6px;"><img src="%2$s" alt="" style="%3$s" /></div>',
-            esc_attr( $active ? '#e2e8f0' : '#e5e7eb' ),
-            esc_url( $asset_url ),
-            $active ? '' : 'filter:grayscale(.5);opacity:.7;'
-        );
-    }
-    // Letter-badge fallback — gradient surface, white initials.
-    $bg = $active ? $color   : '#e5e7eb';
-    $fg = $active ? '#ffffff' : '#9ca3af';
-    return sprintf(
-        '<div class="lmsc-v5-integration-icon" style="background:%1$s;color:%2$s;">%3$s</div>',
-        esc_attr( $bg ),
-        esc_attr( $fg ),
-        esc_html( $initials )
-    );
-};
-
 // Compute group-level active counts up front (used in the group header pill).
 $group_active = [];
 $group_total  = [];
 foreach ( $by_group as $g => $list ) {
     $active_n = 0;
-    foreach ( $list as $t ) {
-        if ( isset( $t['available'] ) && call_user_func( $t['available'] ) ) {
+    foreach ( array_keys( $list ) as $slug ) {
+        if ( ! empty( $feature_status[ $slug ]['ready'] ) ) {
             $active_n++;
         }
     }
     $group_active[ $g ] = $active_n;
     $group_total[ $g ]  = count( $list );
 }
+
+/**
+ * Describe why an integration feature is not ready without assuming that its
+ * base plugin is absent. Form bridges can also require a registration add-on.
+ *
+ * @return array{meta:string,status:string,title:string}
+ */
+$get_inactive_state = static function ( string $slug, array $type ): array {
+    if ( class_exists( 'LMSC_RSUM_Form_Bridges' ) ) {
+        if ( 'bridge_gravity_forms' === $slug && LMSC_RSUM_Form_Bridges::has_gravity_forms() ) {
+            return [
+                'meta'   => __( 'Activate the Gravity Forms User Registration add-on to enable this bridge.', 'lmscrafter-user-menu-redirects' ),
+                'status' => __( 'Needs add-on', 'lmscrafter-user-menu-redirects' ),
+                'title'  => __( 'Gravity Forms is detected, but its User Registration add-on is not active.', 'lmscrafter-user-menu-redirects' ),
+            ];
+        }
+        if ( 'bridge_wpforms' === $slug && LMSC_RSUM_Form_Bridges::has_wpforms() ) {
+            return [
+                'meta'   => __( 'Activate the WPForms User Registration add-on to enable this bridge.', 'lmscrafter-user-menu-redirects' ),
+                'status' => __( 'Needs add-on', 'lmscrafter-user-menu-redirects' ),
+                'title'  => __( 'WPForms is detected, but its User Registration add-on is not active.', 'lmscrafter-user-menu-redirects' ),
+            ];
+        }
+    }
+
+    if ( 'bridge_elementor_login' === $slug ) {
+        return [
+            'meta'   => __( 'Install or activate Elementor Pro to enable its Login widget bridge.', 'lmscrafter-user-menu-redirects' ),
+            'status' => __( 'Not detected', 'lmscrafter-user-menu-redirects' ),
+            'title'  => __( 'Elementor Pro was not detected.', 'lmscrafter-user-menu-redirects' ),
+        ];
+    }
+
+    if ( ! empty( $type['is_bridge'] ) ) {
+        return [
+            'meta'   => __( 'Activate the required login-form plugin and registration component.', 'lmscrafter-user-menu-redirects' ),
+            'status' => __( 'Not detected', 'lmscrafter-user-menu-redirects' ),
+            'title'  => __( 'The components required for this login bridge were not detected.', 'lmscrafter-user-menu-redirects' ),
+        ];
+    }
+
+    return [
+        'meta'   => __( 'Install or activate the required plugin to use this rule condition.', 'lmscrafter-user-menu-redirects' ),
+        'status' => __( 'Not detected', 'lmscrafter-user-menu-redirects' ),
+        'title'  => __( 'The plugin required for this rule condition was not detected.', 'lmscrafter-user-menu-redirects' ),
+    ];
+};
+
+/**
+ * Return a locally bundled, explicitly mapped brand logo URL.
+ *
+ * Missing, invalid, and deliberately name-only brands render without a mark;
+ * this view never falls back to generated initials or generic pictograms.
+ */
+$get_brand_logo_url = static function ( array $type ): string {
+    $filename = (string) ( $type['brand']['logo'] ?? '' );
+    if ( '' === $filename || basename( $filename ) !== $filename || ! preg_match( '/\.(?:gif|jpe?g|png|svg)$/i', $filename ) ) {
+        return '';
+    }
+
+    $relative_path = 'admin/images/integrations/' . $filename;
+    if ( ! is_readable( LMSC_RSUM_PLUGIN_DIR . $relative_path ) ) {
+        return '';
+    }
+
+    return LMSC_RSUM_PLUGIN_URL . $relative_path;
+};
 ?>
 
 <p class="lmsc-v5-integrations-intro">
     <span class="dashicons dashicons-info"></span>
-    <span><?php esc_html_e( 'Integrations are detected automatically. Install any of the supported plugins and its condition types become available in the Rules tab — no extra setup needed.', 'lmscrafter-user-menu-redirects' ); ?></span>
+    <span><?php esc_html_e( 'Rule-condition integrations add choices to the Rules tab. Login form bridges automatically apply your existing rules to supported form logins. Some bridges require the form plugin’s User Registration add-on.', 'lmscrafter-user-menu-redirects' ); ?></span>
 </p>
 
 <?php foreach ( $by_group as $g => $list ) :
@@ -144,7 +155,7 @@ foreach ( $by_group as $g => $list ) {
     $active_items   = [];
     $inactive_items = [];
     foreach ( $list as $slug => $t ) {
-        $is_active = isset( $t['available'] ) ? (bool) call_user_func( $t['available'] ) : true;
+        $is_active = ! empty( $feature_status[ $slug ]['ready'] );
         if ( $is_active ) {
             $active_items[ $slug ]   = $t;
         } else {
@@ -158,8 +169,14 @@ foreach ( $by_group as $g => $list ) {
             <h4 class="lmsc-v5-integrations-group-title"><?php echo esc_html( $meta['label'] ); ?></h4>
             <span class="lmsc-v5-integrations-group-count <?php echo $active > 0 ? 'has-active' : ''; ?>">
                 <?php
-                /* translators: 1: active count, 2: total in group */
-                printf( esc_html__( '%1$d of %2$d active', 'lmscrafter-user-menu-redirects' ), $active, $total );
+                echo esc_html(
+                    sprintf(
+                        /* translators: 1: ready integration features, 2: total integration features in this group. */
+                        __( '%1$d of %2$d ready', 'lmscrafter-user-menu-redirects' ),
+                        $active,
+                        $total
+                    )
+                );
                 ?>
             </span>
         </header>
@@ -167,32 +184,36 @@ foreach ( $by_group as $g => $list ) {
         <?php if ( ! empty( $active_items ) ) : ?>
             <div class="lmsc-v5-integrations">
                 <?php foreach ( $active_items as $slug => $t ) :
-                    $count = (int) ( $rule_counts[ $slug ] ?? 0 );
-                    $brand = $t['brand'] ?? null;
-                    $asset = $find_brand_asset( $slug );
+                    $count     = (int) ( $rule_counts[ $slug ] ?? 0 );
+                    $is_bridge = ! empty( $t['is_bridge'] );
+                    $logo_url  = $get_brand_logo_url( $t );
                     ?>
-                    <div class="lmsc-v5-integration is-active">
-                        <?php
-                        if ( $brand || $asset ) {
-                            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper handles escaping per attribute
-                            echo $render_brand_badge( $brand, true, $asset );
-                        } else {
-                            echo '<div class="lmsc-v5-integration-icon"><span class="dashicons dashicons-admin-plugins"></span></div>';
-                        }
-                        ?>
+                    <div class="lmsc-v5-integration is-active <?php echo '' !== $logo_url ? 'has-logo' : 'is-name-only'; ?>">
+                        <?php if ( '' !== $logo_url ) : ?>
+                            <span class="lmsc-v5-integration-logo" aria-hidden="true">
+                                <img src="<?php echo esc_url( $logo_url ); ?>" alt="">
+                            </span>
+                        <?php endif; ?>
                         <div class="lmsc-v5-integration-body">
                             <div class="lmsc-v5-integration-name"><?php echo esc_html( $t['label'] ); ?></div>
                             <div class="lmsc-v5-integration-meta <?php echo $count > 0 ? 'has-rules' : ''; ?>">
-                                <?php if ( $count > 0 ) {
-                                    /* translators: %d is the number of rules. */
-                                    printf( esc_html( _n( '%d rule using this', '%d rules using this', $count, 'lmscrafter-user-menu-redirects' ) ), $count );
+                                <?php if ( $is_bridge ) {
+                                    esc_html_e( 'Applies your existing rules to supported form logins.', 'lmscrafter-user-menu-redirects' );
+                                } elseif ( $count > 0 ) {
+                                    echo esc_html(
+                                        sprintf(
+                                            /* translators: %d: number of rules. */
+                                            _n( '%d rule using this', '%d rules using this', $count, 'lmscrafter-user-menu-redirects' ),
+                                            $count
+                                        )
+                                    );
                                 } else {
-                                    esc_html_e( 'No rules using this yet', 'lmscrafter-user-menu-redirects' );
+                                    esc_html_e( 'Ready to use in a new rule.', 'lmscrafter-user-menu-redirects' );
                                 } ?>
                             </div>
                         </div>
-                        <span class="lmsc-v5-integration-status is-on" title="<?php esc_attr_e( 'Plugin detected and ready', 'lmscrafter-user-menu-redirects' ); ?>">
-                            <?php esc_html_e( 'Active', 'lmscrafter-user-menu-redirects' ); ?>
+                        <span class="lmsc-v5-integration-status is-on" title="<?php echo esc_attr( $is_bridge ? __( 'Login bridge ready', 'lmscrafter-user-menu-redirects' ) : __( 'Rule condition ready', 'lmscrafter-user-menu-redirects' ) ); ?>">
+                            <?php esc_html_e( 'Ready', 'lmscrafter-user-menu-redirects' ); ?>
                         </span>
                     </div>
                 <?php endforeach; ?>
@@ -201,30 +222,27 @@ foreach ( $by_group as $g => $list ) {
 
         <?php if ( ! empty( $inactive_items ) ) : ?>
             <?php if ( ! empty( $active_items ) ) : ?>
-                <p class="lmsc-v5-integrations-divider"><?php esc_html_e( 'Available to install', 'lmscrafter-user-menu-redirects' ); ?></p>
+                <p class="lmsc-v5-integrations-divider"><?php esc_html_e( 'Not ready yet', 'lmscrafter-user-menu-redirects' ); ?></p>
             <?php endif; ?>
             <div class="lmsc-v5-integrations">
                 <?php foreach ( $inactive_items as $slug => $t ) :
-                    $brand = $t['brand'] ?? null;
-                    $asset = $find_brand_asset( $slug );
+                    $inactive_state = $get_inactive_state( (string) $slug, $t );
+                    $logo_url       = $get_brand_logo_url( $t );
                     ?>
-                    <div class="lmsc-v5-integration is-inactive" title="<?php echo esc_attr__( 'Install the plugin to use this condition', 'lmscrafter-user-menu-redirects' ); ?>">
-                        <?php
-                        if ( $brand || $asset ) {
-                            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- helper handles escaping per attribute
-                            echo $render_brand_badge( $brand, false, $asset );
-                        } else {
-                            echo '<div class="lmsc-v5-integration-icon"><span class="dashicons dashicons-admin-plugins"></span></div>';
-                        }
-                        ?>
+                    <div class="lmsc-v5-integration is-inactive <?php echo '' !== $logo_url ? 'has-logo' : 'is-name-only'; ?>" title="<?php echo esc_attr( $inactive_state['title'] ); ?>">
+                        <?php if ( '' !== $logo_url ) : ?>
+                            <span class="lmsc-v5-integration-logo" aria-hidden="true">
+                                <img src="<?php echo esc_url( $logo_url ); ?>" alt="">
+                            </span>
+                        <?php endif; ?>
                         <div class="lmsc-v5-integration-body">
                             <div class="lmsc-v5-integration-name"><?php echo esc_html( $t['label'] ); ?></div>
                             <div class="lmsc-v5-integration-meta">
-                                <?php esc_html_e( 'Install the plugin to enable', 'lmscrafter-user-menu-redirects' ); ?>
+                                <?php echo esc_html( $inactive_state['meta'] ); ?>
                             </div>
                         </div>
                         <span class="lmsc-v5-integration-status is-off">
-                            <?php esc_html_e( 'Not installed', 'lmscrafter-user-menu-redirects' ); ?>
+                            <?php echo esc_html( $inactive_state['status'] ); ?>
                         </span>
                     </div>
                 <?php endforeach; ?>

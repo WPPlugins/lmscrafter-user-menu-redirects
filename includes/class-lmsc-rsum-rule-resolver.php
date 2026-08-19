@@ -1,8 +1,8 @@
 <?php
 /**
  * Rule Resolver — registers v5 unified-rule condition types and hooks
- * the WordPress login/logout redirect filters at priority 100 (AFTER the
- * existing v4 chain at priority 99). If no v5 rules match, the
+ * the WordPress login/logout redirect filters immediately before the final
+ * logger (after the existing v4 chain and late third-party overrides). If no v5 rules match, the
  * v4-resolved URL passes through unchanged.
  *
  * Behaviour contract for Phase 4:
@@ -25,77 +25,244 @@ require_once __DIR__ . '/class-lmsc-rsum-rules-repository.php';
 
 class LMSC_RSUM_Rule_Resolver {
 
+    /** Run after known late integration redirects while leaving one final logging slot. */
+    const RUNTIME_PRIORITY = PHP_INT_MAX - 1;
+
     /** @var array<string, array<string,mixed>>|null memoised registry */
     private ?array $types = null;
+
+    /** @var array<int,bool> first-login state captured before the legacy priority-99 filter */
+    private array $first_login_state = [];
+
+    /** @var WP_User|null User captured before WordPress clears logout state. */
+    private $logout_user = null;
+
+    /** @var array<string,array{decision:array<string,mixed>,user:WP_User}> */
+    private array $pending_decisions = [];
 
     /**
      * Register filter hooks. Called from Core during plugin init.
      */
     public function init(): void {
-        // Run AFTER the v4 priority-99 chain so v5 always gets the last word.
-        add_filter( 'login_redirect',           [ $this, 'filter_login_redirect' ], 100, 3 );
-        add_filter( 'logout_redirect',          [ $this, 'filter_logout_redirect' ], 100, 3 );
-        // Bridges — same priority — for WC and MemberPress login flows.
-        add_filter( 'woocommerce_login_redirect',         [ $this, 'filter_wc_login_redirect' ], 100, 2 );
-        add_filter( 'mepr_process_login_redirect_url',    [ $this, 'filter_wc_login_redirect' ], 100, 2 );
+        // Capture first-login state before the legacy v4 filter can mark it.
+        // This keeps an edited v5 first-login rule authoritative at runtime.
+        add_filter( 'login_redirect', [ $this, 'capture_first_login_state' ], 98, 3 );
+        add_filter( 'woocommerce_login_redirect', [ $this, 'capture_first_login_state' ], 98, 2 );
+        add_filter( 'mepr_process_login_redirect_url', [ $this, 'capture_first_login_state' ], 98, 2 );
+        add_filter( 'lifterlms_login_redirect', [ $this, 'capture_lifterlms_first_login_state' ], 98, 2 );
+        // Run after known integrations (MemberPress uses priority 999999) so
+        // v5 rules remain authoritative and first-login effects are not
+        // committed for a destination a later plugin immediately replaces.
+        add_filter( 'login_redirect', [ $this, 'filter_login_redirect' ], self::RUNTIME_PRIORITY, 3 );
+        add_filter( 'logout_redirect', [ $this, 'filter_logout_redirect' ], self::RUNTIME_PRIORITY, 3 );
+        add_filter( 'woocommerce_login_redirect', [ $this, 'filter_wc_login_redirect' ], self::RUNTIME_PRIORITY, 2 );
+        add_filter( 'mepr_process_login_redirect_url', [ $this, 'filter_wc_login_redirect' ], self::RUNTIME_PRIORITY, 2 );
+        add_filter( 'lifterlms_login_redirect', [ $this, 'filter_lifterlms_login_redirect' ], self::RUNTIME_PRIORITY, 2 );
+
+        // Commit effects only after every lower-priority callback has accepted
+        // the resolved destination. The public logger is registered later at
+        // this same priority, so it observes the committed decision.
+        add_filter( 'login_redirect', [ $this, 'finalize_login_redirect' ], PHP_INT_MAX, 3 );
+        add_filter( 'logout_redirect', [ $this, 'finalize_logout_redirect' ], PHP_INT_MAX, 3 );
+        add_filter( 'woocommerce_login_redirect', [ $this, 'finalize_integration_login_redirect' ], PHP_INT_MAX, 2 );
+        add_filter( 'mepr_process_login_redirect_url', [ $this, 'finalize_integration_login_redirect' ], PHP_INT_MAX, 2 );
+        add_filter( 'lifterlms_login_redirect', [ $this, 'finalize_lifterlms_login_redirect' ], PHP_INT_MAX, 2 );
+
+        // MemberPress may replace WordPress's normal logout redirect from a
+        // late wp_logout callback and exposes only the URL to its filter.
+        add_action( 'wp_logout', [ $this, 'capture_logout_user' ], 0, 2 );
+        add_filter( 'mepr_process_logout_redirect_url', [ $this, 'filter_mepr_logout_redirect' ], self::RUNTIME_PRIORITY, 1 );
+        add_filter( 'mepr_process_logout_redirect_url', [ $this, 'finalize_mepr_logout_redirect' ], PHP_INT_MAX, 1 );
     }
 
     /* ── Public hooks ─────────────────────────────────────────────────── */
 
+    /**
+     * Snapshot first-login state without changing the redirect value.
+     *
+     * @param mixed $redirect_to Redirect being filtered.
+     * @param mixed $request     Requested redirect.
+     * @param mixed $user        Authenticated user.
+     */
+    public function capture_first_login_state( $redirect_to = '', $request = '', $user = null ): string {
+        // Two-argument integration filters pass the user in the second slot.
+        $candidate = $user instanceof WP_User ? $user : ( $request instanceof WP_User ? $request : null );
+        $this->capture_first_login_candidate( $candidate );
+        return (string) $redirect_to;
+    }
+
+    /**
+     * Snapshot first-login state for LifterLMS, whose login filter passes a
+     * numeric user ID instead of a WP_User object.
+     */
+    public function capture_lifterlms_first_login_state( $redirect_to = '', $user_id = 0 ): string {
+        $this->capture_first_login_candidate( $this->get_filter_user( $user_id ) );
+        return (string) $redirect_to;
+    }
+
     public function filter_login_redirect( $redirect_to = '', $request = '', $user = null ): string {
-        return $this->resolve( 'login', (string) $redirect_to, $user );
+        return $this->resolve_deferred( 'login', (string) $redirect_to, $user, 'wp-login' );
     }
 
     public function filter_logout_redirect( $redirect_to = '', $request = '', $user = null ): string {
-        return $this->resolve( 'logout', (string) $redirect_to, $user );
+        return $this->resolve_deferred( 'logout', (string) $redirect_to, $user, 'wp-logout' );
     }
 
     /**
      * WooCommerce + MemberPress bridges share a 2-arg signature ($redirect, $user).
      */
     public function filter_wc_login_redirect( $redirect = '', $user = null ): string {
-        return $this->resolve( 'login', (string) $redirect, $user );
+        $source = current_filter() === 'mepr_process_login_redirect_url' ? 'memberpress' : 'woocommerce';
+        return $this->resolve_deferred( 'login', (string) $redirect, $user, $source );
+    }
+
+    /** Apply canonical login rules to LifterLMS's numeric-user-ID filter. */
+    public function filter_lifterlms_login_redirect( $redirect = '', $user_id = 0 ): string {
+        return $this->resolve_deferred( 'login', (string) $redirect, $this->get_filter_user( $user_id ), 'lifterlms' );
+    }
+
+    /** Capture the user before a late MemberPress logout redirect is filtered. */
+    public function capture_logout_user( $user_id = 0, $user = null ): void {
+        if ( $user instanceof WP_User ) {
+            $this->logout_user = $user;
+            return;
+        }
+        $candidate = $user_id ? get_user_by( 'id', (int) $user_id ) : null;
+        $this->logout_user = $candidate instanceof WP_User ? $candidate : null;
+    }
+
+    /** Apply canonical logout rules to MemberPress's native logout redirect. */
+    public function filter_mepr_logout_redirect( $redirect = '' ): string {
+        return $this->resolve_deferred( 'logout', (string) $redirect, $this->logout_user, 'memberpress' );
+    }
+
+    /** Commit a standard WordPress login decision after the filter chain. */
+    public function finalize_login_redirect( $redirect_to = '', $request = '', $user = null ): string {
+        return $this->finalize_deferred( 'login', (string) $redirect_to, $user, 'wp-login' );
+    }
+
+    /** Commit a standard WordPress logout decision after the filter chain. */
+    public function finalize_logout_redirect( $redirect_to = '', $request = '', $user = null ): string {
+        return $this->finalize_deferred( 'logout', (string) $redirect_to, $user, 'wp-logout' );
+    }
+
+    /** Commit a WooCommerce or MemberPress login decision after its filter chain. */
+    public function finalize_integration_login_redirect( $redirect = '', $user = null ): string {
+        $source = current_filter() === 'mepr_process_login_redirect_url' ? 'memberpress' : 'woocommerce';
+        return $this->finalize_deferred( 'login', (string) $redirect, $user, $source );
+    }
+
+    /** Commit a LifterLMS login decision after its complete filter chain. */
+    public function finalize_lifterlms_login_redirect( $redirect = '', $user_id = 0 ): string {
+        return $this->finalize_deferred( 'login', (string) $redirect, $this->get_filter_user( $user_id ), 'lifterlms' );
+    }
+
+    /** Commit a MemberPress-native logout decision after its filter chain. */
+    public function finalize_mepr_logout_redirect( $redirect = '' ): string {
+        return $this->finalize_deferred( 'logout', (string) $redirect, $this->logout_user, 'memberpress' );
     }
 
     /* ── Resolution core ──────────────────────────────────────────────── */
 
     /**
-     * Walk enabled rules; return the first matching URL or $fallback.
+     * Evaluate enabled rules and return a pure, structured decision.
+     *
+     * This method never writes user meta, logs a redirect, or emits an action.
+     * Admin diagnostics and runtime filters therefore share exactly the same
+     * rule ordering, availability checks, evaluators, placeholder handling,
+     * and URL validation without diagnostics changing user state.
      *
      * @param 'login'|'logout' $direction
      * @param string           $fallback
      * @param mixed            $user
+     * @param array<string,mixed> $context Optional source/context metadata.
+     * @return array<string,mixed>
      */
-    private function resolve( string $direction, string $fallback, $user ): string {
-        if ( ! ( $user instanceof WP_User ) ) {
-            return $fallback;
+    public function resolve_decision( string $direction, string $fallback, $user, array $context = [] ): array {
+        $direction = $direction === 'logout' ? 'logout' : 'login';
+        $source    = sanitize_key( (string) ( $context['source'] ?? 'wp-login' ) );
+        if ( $source === '' ) {
+            $source = 'wp-login';
         }
+
+        $decision = [
+            'matched'            => false,
+            'direction'          => $direction,
+            'source'             => $source,
+            'url'                => $fallback,
+            'fallback_url'       => $fallback,
+            'destination_valid'  => true,
+            'used_fallback'      => true,
+            'rule_id'            => 0,
+            'rule'               => null,
+            'condition_type'     => '',
+            'condition_value'    => '',
+            'condition_label'    => '',
+            'effects'            => [],
+            'steps'              => [],
+            'reason'             => 'no_matching_rule',
+        ];
+
+        if ( ! ( $user instanceof WP_User ) ) {
+            $decision['reason'] = 'invalid_user';
+            return $decision;
+        }
+
         $url_key = $direction === 'logout' ? 'logout_url' : 'login_url';
         $rules   = LMSC_RSUM_Rules_Repository::get_enabled_ordered();
         if ( empty( $rules ) ) {
-            return $fallback;
+            $decision['reason'] = 'no_enabled_rules';
+            return $decision;
         }
 
         $types = $this->get_types();
 
         foreach ( $rules as $rule ) {
+            $type_slug = (string) ( $rule['condition_type'] ?? '' );
+            $type      = isset( $types[ $type_slug ] ) && is_array( $types[ $type_slug ] ) ? $types[ $type_slug ] : null;
+            $step      = [
+                'priority'       => (int) ( $rule['order'] ?? 0 ),
+                'rule_id'        => (int) ( $rule['id'] ?? 0 ),
+                'condition_type' => $type_slug,
+                'label'          => $type ? (string) ( $type['label'] ?? $type_slug ) : $type_slug,
+                'status'         => 'skip',
+                'reason'         => '',
+                'detail'         => '',
+            ];
+
+            if ( 'logout' === $direction && 'first_login' === $type_slug ) {
+                $step['reason'] = 'login_only_condition';
+                $step['detail'] = __( 'First Login conditions apply only after login.', 'lmscrafter-user-menu-redirects' );
+                $decision['steps'][] = $step;
+                continue;
+            }
+
             $url = (string) ( $rule[ $url_key ] ?? '' );
             if ( $url === '' ) {
-                // Rule has no URL for this direction — skip it.
+                $step['reason'] = 'missing_direction_url';
+                $step['detail'] = $direction === 'logout'
+                    ? __( 'No logout destination in this rule.', 'lmscrafter-user-menu-redirects' )
+                    : __( 'No login destination in this rule.', 'lmscrafter-user-menu-redirects' );
+                $decision['steps'][] = $step;
                 continue;
             }
-            $type_slug = (string) ( $rule['condition_type'] ?? '' );
-            if ( ! isset( $types[ $type_slug ] ) ) {
+
+            if ( ! $type || empty( $type['evaluator'] ) || ! is_callable( $type['evaluator'] ) ) {
+                $step['reason'] = 'unknown_condition';
+                $step['detail'] = __( 'Condition type is unavailable.', 'lmscrafter-user-menu-redirects' );
+                $decision['steps'][] = $step;
                 continue;
             }
-            $type = $types[ $type_slug ];
 
             // Skip if the integration this type belongs to isn't loaded.
-            if ( isset( $type['available'] ) && ! call_user_func( $type['available'] ) ) {
-                continue;
-            }
-
             try {
+                if ( isset( $type['available'] ) && is_callable( $type['available'] ) && ! call_user_func( $type['available'] ) ) {
+                    $step['reason'] = 'integration_unavailable';
+                    $step['detail'] = __( 'Required integration is not active.', 'lmscrafter-user-menu-redirects' );
+                    $decision['steps'][] = $step;
+                    continue;
+                }
+
                 $matched = (bool) call_user_func(
                     $type['evaluator'],
                     $rule['condition_value'] ?? '',
@@ -104,24 +271,188 @@ class LMSC_RSUM_Rule_Resolver {
                 );
             } catch ( \Throwable $e ) {
                 // Defensive: a buggy third-party plugin should never crash login.
-                $matched = false;
+                $step['reason'] = 'evaluation_error';
+                $step['detail'] = __( 'Condition could not be evaluated.', 'lmscrafter-user-menu-redirects' );
+                $decision['steps'][] = $step;
+                continue;
             }
             if ( ! $matched ) {
+                $step['reason'] = 'condition_not_met';
+                $step['detail'] = __( 'Condition did not match this user.', 'lmscrafter-user-menu-redirects' );
+                $decision['steps'][] = $step;
                 continue;
             }
 
-            $url = $this->process_placeholders( $url, $user );
-            return wp_validate_redirect( esc_url_raw( $url ), $fallback );
+            $processed_url = $this->expand_redirect_template( $url, $user );
+            $clean_url     = esc_url_raw( $processed_url );
+            $validated_url = wp_validate_redirect( $clean_url, $fallback );
+            $valid_url     = $clean_url !== '' && wp_validate_redirect( $clean_url, '' ) === $clean_url;
+            $effects       = [];
+
+            if ( isset( $type['effects'] ) ) {
+                try {
+                    $effects = is_callable( $type['effects'] )
+                        ? (array) call_user_func( $type['effects'], $rule['condition_value'] ?? '', $user, $rule )
+                        : (array) $type['effects'];
+                } catch ( \Throwable $e ) {
+                    $effects = [];
+                }
+            }
+
+            $step['status'] = $valid_url ? 'match' : 'invalid';
+            $step['reason'] = $valid_url ? 'matched' : 'invalid_destination';
+            $step['detail'] = $valid_url
+                ? $validated_url
+                : __( 'Condition matched, but its destination was invalid; the fallback will be used.', 'lmscrafter-user-menu-redirects' );
+            $decision['steps'][] = $step;
+
+            $decision['matched']           = true;
+            $decision['url']               = $validated_url;
+            $decision['destination_valid'] = $valid_url;
+            $decision['used_fallback']     = ! $valid_url;
+            $decision['rule_id']           = (int) ( $rule['id'] ?? 0 );
+            $decision['rule']              = $rule;
+            $decision['condition_type']    = $type_slug;
+            $decision['condition_value']   = (string) ( $rule['condition_value'] ?? '' );
+            $decision['condition_label']   = (string) ( $type['label'] ?? $type_slug );
+            $decision['effects']           = $effects;
+            $decision['reason']            = $valid_url ? 'matched' : 'invalid_destination';
+
+            return $decision;
         }
 
-        return $fallback;
+        return $decision;
+    }
+
+    /**
+     * Commit declarative effects after a valid runtime decision.
+     *
+     * @param array<string,mixed> $decision Decision from resolve_decision().
+     * @param mixed               $user     Authenticated user.
+     * @return array<int,string> Effect names committed.
+     */
+    public function commit_decision( array $decision, $user ): array {
+        if ( ! ( $user instanceof WP_User ) || empty( $decision['matched'] ) || empty( $decision['destination_valid'] ) ) {
+            return [];
+        }
+
+        $committed = [];
+        $effects   = isset( $decision['effects'] ) && is_array( $decision['effects'] ) ? $decision['effects'] : [];
+
+        if ( 'login' === ( $decision['direction'] ?? '' ) && ! empty( $effects['mark_first_login'] ) ) {
+            if ( empty( get_user_meta( $user->ID, 'lmsc_rsum_first_login', true ) ) ) {
+                update_user_meta( $user->ID, 'lmsc_rsum_first_login', time() );
+                $committed[] = 'mark_first_login';
+            }
+            // Prevent a second redirect-filter pass in this request matching again,
+            // including when the legacy priority-99 filter already wrote the meta.
+            $this->first_login_state[ $user->ID ] = false;
+        }
+
+        return $committed;
+    }
+
+    /**
+     * Runtime wrapper: decide, commit effects, and expose final metadata.
+     *
+     * @since 5.5.0
+     * @param 'login'|'logout' $direction
+     * @param string           $fallback
+     * @param mixed            $user
+     * @param string           $source
+     */
+    public function resolve_runtime( string $direction, string $fallback, $user, string $source = 'wp-login' ): string {
+        $decision = $this->resolve_decision( $direction, $fallback, $user, [ 'source' => $source ] );
+
+        if ( ! empty( $decision['matched'] ) && ! empty( $decision['destination_valid'] ) && $user instanceof WP_User ) {
+            $this->commit_and_emit_decision( $decision, $user );
+        }
+
+        return (string) $decision['url'];
+    }
+
+    /**
+     * Resolve a filter value now and defer effects until its finalizer sees the
+     * accepted URL. This prevents a later callback from consuming First Login
+     * or producing a misleading activity event for a destination it replaces.
+     *
+     * @since 5.5.0
+     */
+    public function resolve_deferred( string $direction, string $fallback, $user, string $source ): string {
+        $decision = $this->resolve_decision( $direction, $fallback, $user, [ 'source' => $source ] );
+
+        if ( $user instanceof WP_User ) {
+            $key = $this->get_pending_decision_key( $direction, $user, $source );
+            if ( ! empty( $decision['matched'] ) && ! empty( $decision['destination_valid'] ) ) {
+                $this->pending_decisions[ $key ] = [
+                    'decision' => $decision,
+                    'user'     => $user,
+                ];
+            } else {
+                unset( $this->pending_decisions[ $key ] );
+            }
+        }
+
+        return (string) $decision['url'];
+    }
+
+    /**
+     * Commit a pending decision only when its URL survived the filter chain.
+     *
+     * @since 5.5.0
+     */
+    public function finalize_deferred( string $direction, string $accepted_url, $user, string $source ): string {
+        if ( ! ( $user instanceof WP_User ) ) {
+            return $accepted_url;
+        }
+
+        $key = $this->get_pending_decision_key( $direction, $user, $source );
+        if ( ! isset( $this->pending_decisions[ $key ] ) ) {
+            return $accepted_url;
+        }
+
+        $pending = $this->pending_decisions[ $key ];
+        unset( $this->pending_decisions[ $key ] );
+
+        if ( (string) ( $pending['decision']['url'] ?? '' ) === $accepted_url ) {
+            $this->commit_and_emit_decision( $pending['decision'], $pending['user'] );
+        }
+
+        return $accepted_url;
+    }
+
+    /** @param array<string,mixed> $decision */
+    private function commit_and_emit_decision( array $decision, WP_User $user ): void {
+        $decision['committed_effects'] = $this->commit_decision( $decision, $user );
+
+        /**
+         * Fires after a v5 rule has produced a valid, accepted runtime redirect.
+         *
+         * Consumers such as the activity logger can use the structured rule,
+         * condition, source, direction, and final URL without re-evaluating it.
+         * This action does not run for admin dry-runs.
+         *
+         * @since 5.5.0
+         * @param array<string,mixed> $decision Final decision metadata.
+         * @param WP_User             $user     Redirected user.
+         */
+        do_action( 'lmsc_rsum_redirect_resolved', $decision, $user );
+    }
+
+    private function get_pending_decision_key( string $direction, WP_User $user, string $source ): string {
+        return sanitize_key( $direction ) . ':' . $user->ID . ':' . sanitize_key( $source );
     }
 
     /**
      * Built-in placeholder expansion. Mirrors the v4 set so URLs are
      * interchangeable between v4 settings and v5 rules.
+     *
+     * Public so diagnostics and integrations can construct the same fallback
+     * URL as runtime without duplicating the placeholder/filter contract.
+     *
+     * @since 5.5.0
      */
-    private function process_placeholders( string $url, WP_User $user ): string {
+    public function expand_redirect_template( string $url, WP_User $user ): string {
         if ( strpos( $url, '{{' ) === false ) {
             return $url;
         }
@@ -136,11 +467,7 @@ class LMSC_RSUM_Rule_Resolver {
         ];
         /** Same filter name v4 uses, so existing customisations keep working. */
         $replacements = apply_filters( 'lmsc_rsum_redirect_placeholders', $replacements, $user );
-        return str_replace(
-            array_keys( $replacements ),
-            array_map( 'rawurlencode', array_values( $replacements ) ),
-            $url
-        );
+        return LMSC_RSUM_Security::expand_redirect_template( $url, $replacements );
     }
 
     /* ── Condition type registry ──────────────────────────────────────── */
@@ -152,7 +479,7 @@ class LMSC_RSUM_Rule_Resolver {
      */
     public function get_types(): array {
         if ( $this->types === null ) {
-            $types = $this->built_in_types();
+            $types = $this->add_builtin_ui_guidance( $this->built_in_types() );
             /**
              * Filter the condition-type registry.
              *
@@ -161,10 +488,20 @@ class LMSC_RSUM_Rule_Resolver {
              *  - evaluator  (callable(value, WP_User, rule): bool)
              * And SHOULD provide:
              *  - available  (callable(): bool)  — gates UI visibility too
+             *  - integration_key   (string)     — stable product key used when
+             *                                      grouping related integration features
+             *  - integration_label (string)     — human-readable product name
+             *  - effects    (array|callable)     — declarative effects committed
+             *                                      only after a valid runtime match
              *  - value_type (string)            — 'none' | 'text' | 'email' | 'select' |
              *                                      'autocomplete_user' | 'autocomplete_product' |
-             *                                      'autocomplete_course_ld' | 'autocomplete_course'
+             *                                      'autocomplete_course_ld' | 'autocomplete_group_ld' |
+             *                                      'autocomplete_course'
              *  - value_options (callable(): array<value,label>)  — for select
+             *  - condition_help (string)            — plain-language match meaning
+             *  - value_label (string)               — specific field label shown in Rules
+             *  - value_help (string)                — instructions for choosing the match
+             *  - value_placeholder (string)         — empty/search example for the field
              *
              * @since 4.2.0
              */
@@ -174,10 +511,289 @@ class LMSC_RSUM_Rule_Resolver {
     }
 
     /**
+     * Return a safe, read-only view of every third-party integration feature.
+     *
+     * This is the canonical source for onboarding and integration summaries.
+     * It deliberately reports detected runtime capabilities only; it does not
+     * claim that an integration is configured, connected, or verified.
+     *
+     * @since 5.5.0
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function get_integration_features(): array {
+        $features = [];
+        $catalog  = $this->integration_product_catalog();
+
+        foreach ( $this->get_types() as $slug => $type ) {
+            $group = (string) ( $type['group'] ?? 'other' );
+            if ( in_array( $group, [ 'core', 'advanced' ], true ) ) {
+                continue;
+            }
+
+            $ready = true;
+            if ( isset( $type['available'] ) ) {
+                if ( ! is_callable( $type['available'] ) ) {
+                    $ready = false;
+                } else {
+                    try {
+                        $ready = (bool) call_user_func( $type['available'] );
+                    } catch ( \Throwable $exception ) {
+                        // A third-party callback must never break an admin screen.
+                        $ready = false;
+                    }
+                }
+            }
+
+            $built_in      = $catalog[ $slug ] ?? [];
+            $feature_label = trim( (string) ( $type['label'] ?? $slug ) );
+            $product_label = trim( (string) ( $type['integration_label'] ?? ( $built_in['label'] ?? '' ) ) );
+            if ( '' === $product_label ) {
+                $separator     = strpos( $feature_label, ':' );
+                $product_label = false === $separator ? $feature_label : trim( substr( $feature_label, 0, $separator ) );
+            }
+
+            $product_key = sanitize_key( (string) ( $type['integration_key'] ?? ( $built_in['key'] ?? $product_label ) ) );
+            if ( '' === $product_key ) {
+                $product_key = sanitize_key( (string) $slug );
+            }
+
+            $features[] = [
+                'feature_slug'  => (string) $slug,
+                'feature_label' => $feature_label,
+                'product_key'   => $product_key,
+                'product_label' => $product_label,
+                'group'         => $group,
+                'kind'          => ! empty( $type['is_bridge'] ) ? 'login_bridge' : 'rule_condition',
+                'ready'         => $ready,
+                'brand'         => isset( $type['brand'] ) && is_array( $type['brand'] ) ? $type['brand'] : [],
+            ];
+        }
+
+        return $features;
+    }
+
+    /**
+     * Stable product identities for built-in integration features.
+     *
+     * Related features, such as LearnDash Course and Group conditions, share
+     * one product key so summaries count the product once while retaining both
+     * available capabilities.
+     *
+     * @since 5.5.0
+     *
+     * @return array<string,array{key:string,label:string}>
+     */
+    private function integration_product_catalog(): array {
+        return [
+            'wc_product'             => [ 'key' => 'woocommerce', 'label' => __( 'WooCommerce', 'lmscrafter-user-menu-redirects' ) ],
+            'learndash_course'       => [ 'key' => 'learndash', 'label' => __( 'LearnDash', 'lmscrafter-user-menu-redirects' ) ],
+            'learndash_group'        => [ 'key' => 'learndash', 'label' => __( 'LearnDash', 'lmscrafter-user-menu-redirects' ) ],
+            'lifterlms_course'       => [ 'key' => 'lifterlms', 'label' => __( 'LifterLMS', 'lmscrafter-user-menu-redirects' ) ],
+            'tutorlms_course'        => [ 'key' => 'tutor-lms', 'label' => __( 'Tutor LMS', 'lmscrafter-user-menu-redirects' ) ],
+            'memberpress'            => [ 'key' => 'memberpress', 'label' => __( 'MemberPress', 'lmscrafter-user-menu-redirects' ) ],
+            'pmpro_level'            => [ 'key' => 'paid-memberships-pro', 'label' => __( 'Paid Memberships Pro', 'lmscrafter-user-menu-redirects' ) ],
+            'wc_membership_plan'     => [ 'key' => 'woocommerce-memberships', 'label' => __( 'WooCommerce Memberships', 'lmscrafter-user-menu-redirects' ) ],
+            'rcp_level'              => [ 'key' => 'restrict-content-pro', 'label' => __( 'Restrict Content Pro', 'lmscrafter-user-menu-redirects' ) ],
+            'edd_product'            => [ 'key' => 'easy-digital-downloads', 'label' => __( 'Easy Digital Downloads', 'lmscrafter-user-menu-redirects' ) ],
+            'learnpress_course'      => [ 'key' => 'learnpress', 'label' => __( 'LearnPress', 'lmscrafter-user-menu-redirects' ) ],
+            'um_role'                => [ 'key' => 'ultimate-member', 'label' => __( 'Ultimate Member', 'lmscrafter-user-menu-redirects' ) ],
+            'wishlist_level'         => [ 'key' => 'wishlist-member', 'label' => __( 'WishList Member', 'lmscrafter-user-menu-redirects' ) ],
+            'membermouse_membership' => [ 'key' => 'membermouse', 'label' => __( 'MemberMouse', 'lmscrafter-user-menu-redirects' ) ],
+            'profilepress_plan'      => [ 'key' => 'profilepress', 'label' => __( 'ProfilePress', 'lmscrafter-user-menu-redirects' ) ],
+            'bridge_gravity_forms'   => [ 'key' => 'gravity-forms', 'label' => __( 'Gravity Forms', 'lmscrafter-user-menu-redirects' ) ],
+            'bridge_wpforms'         => [ 'key' => 'wpforms', 'label' => __( 'WPForms', 'lmscrafter-user-menu-redirects' ) ],
+            'bridge_elementor_login' => [ 'key' => 'elementor-pro', 'label' => __( 'Elementor Pro', 'lmscrafter-user-menu-redirects' ) ],
+        ];
+    }
+
+    /**
      * Bust the memoised registry — useful in tests.
      */
     public function flush_types_cache(): void {
         $this->types = null;
+    }
+
+    /** Record a user's first-login state at most once during this request. */
+    private function capture_first_login_candidate( $candidate ): void {
+        if ( $candidate instanceof WP_User && $candidate->ID > 0 && ! array_key_exists( $candidate->ID, $this->first_login_state ) ) {
+            $this->first_login_state[ $candidate->ID ] = empty( get_user_meta( $candidate->ID, 'lmsc_rsum_first_login', true ) );
+        }
+    }
+
+    /**
+     * Normalize an integration's user argument without assuming it is a
+     * WP_User. LifterLMS passes the authenticated user's numeric ID.
+     */
+    private function get_filter_user( $candidate ): ?WP_User {
+        if ( $candidate instanceof WP_User ) {
+            return $candidate;
+        }
+        if ( ! is_numeric( $candidate ) || (int) $candidate <= 0 ) {
+            return null;
+        }
+        $user = get_user_by( 'id', (int) $candidate );
+        return $user instanceof WP_User ? $user : null;
+    }
+
+    /**
+     * Read first-login state, preferring the pre-v4 request snapshot.
+     */
+    private function is_first_login_candidate( WP_User $user ): bool {
+        if ( array_key_exists( $user->ID, $this->first_login_state ) ) {
+            return $this->first_login_state[ $user->ID ];
+        }
+        return empty( get_user_meta( $user->ID, 'lmsc_rsum_first_login', true ) );
+    }
+
+    /**
+     * Add plain-language editor guidance to every built-in condition.
+     *
+     * Runtime evaluators continue to own matching behavior. This metadata is
+     * the single source of truth for explaining that behavior in the Rules UI.
+     *
+     * @since 5.5.0
+     *
+     * @param array<string,array<string,mixed>> $types Condition registry.
+     * @return array<string,array<string,mixed>>
+     */
+    private function add_builtin_ui_guidance( array $types ): array {
+        $guidance = [
+            'always' => [
+                'condition_help'  => __( 'Runs for every signed-in user who was not handled by an earlier matching rule. Keep this fallback last.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Match details', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'No selection needed. This condition matches every signed-in user.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'No selection needed', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'user_role' => [
+                'condition_help'  => __( 'The rule runs when the user has the selected WordPress role.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'WordPress role', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the role this rule is for, such as Subscriber, Customer, or Administrator.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a WordPress role…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'user_id' => [
+                'condition_help'  => __( 'The rule runs for one exact WordPress user.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'User', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search by name or username, then select the user from the suggestions.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search users by name or username…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'user_email' => [
+                'condition_help'  => __( 'The rule runs when the signed-in user account has this exact email address.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Email address', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Enter the exact email address stored on the WordPress user account.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'member@example.com', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'capability' => [
+                'condition_help'  => __( 'The rule runs when WordPress reports that the user has a specific capability.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'WordPress capability', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Enter an exact capability key. Use this advanced condition only when you know the capability name.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Example: manage_options', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'first_login' => [
+                'condition_help'  => __( 'Runs once, after the first successful login recorded by this plugin. It never runs on logout.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Match details', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'No selection needed. The plugin tracks whether this is the user’s first login.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'No selection needed', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'wc_product' => [
+                'condition_help'  => __( 'The rule runs when WooCommerce confirms that the user purchased the selected product. An active subscription to the same product also counts when WooCommerce Subscriptions is active.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'WooCommerce product', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the product the user must have purchased.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search WooCommerce products…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'learndash_course' => [
+                'condition_help'  => __( 'The rule runs when LearnDash grants the user access to the selected course. Open courses and group-based access can also count.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'LearnDash course', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the course the user must be able to access.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search LearnDash courses…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'learndash_group' => [
+                'condition_help'  => __( 'The rule runs when LearnDash reports that the user belongs to the selected group.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'LearnDash group', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the group the user must belong to.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search LearnDash groups…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'lifterlms_course' => [
+                'condition_help'  => __( 'The rule runs when LifterLMS reports that the user is enrolled in the selected course.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'LifterLMS course', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the course the user must be enrolled in.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search LifterLMS courses…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'tutorlms_course' => [
+                'condition_help'  => __( 'The rule runs when Tutor LMS reports that the user is enrolled in the selected course.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Tutor LMS course', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the course the user must be enrolled in.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search Tutor LMS courses…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'memberpress' => [
+                'condition_help'  => __( 'The rule runs when the user has an active membership for the selected MemberPress product.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'MemberPress membership', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the membership that must be active for the user.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a MemberPress membership…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'pmpro_level' => [
+                'condition_help'  => __( 'The rule runs when the user has the selected Paid Memberships Pro level.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Membership level', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the Paid Memberships Pro level the user must have.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a membership level…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'wc_membership_plan' => [
+                'condition_help'  => __( 'The rule runs when WooCommerce Memberships reports that the user belongs to the selected plan.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Membership plan', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the WooCommerce Memberships plan the user must belong to.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a membership plan…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'rcp_level' => [
+                'condition_help'  => __( 'The rule runs when the user has an active membership for the selected subscription level.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Subscription level', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the Restrict Content Pro subscription level the user must have.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a subscription level…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'edd_product' => [
+                'condition_help'  => __( 'The rule runs when Easy Digital Downloads confirms that the user purchased the selected download.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'EDD download', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the download the user must have purchased.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search EDD downloads…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'learnpress_course' => [
+                'condition_help'  => __( 'The rule runs when LearnPress reports that the user is enrolled in or has finished the selected course.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'LearnPress course', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Search for and select the course the user must be enrolled in or have finished.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Search LearnPress courses…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'um_role' => [
+                'condition_help'  => __( 'The rule runs when the user’s Ultimate Member role matches the selected role.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'Ultimate Member role', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the Ultimate Member role this rule is for.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose an Ultimate Member role…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'wishlist_level' => [
+                'condition_help'  => __( 'The rule runs when the user belongs to the selected WishList Member level.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'WishList Member level', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the WishList Member level the user must belong to.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a membership level…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'membermouse_membership' => [
+                'condition_help'  => __( 'The rule runs when MemberMouse reports that the user has the selected membership level.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'MemberMouse level', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the MemberMouse membership level the user must have.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a membership level…', 'lmscrafter-user-menu-redirects' ),
+            ],
+            'profilepress_plan' => [
+                'condition_help'  => __( 'The rule runs when the user has an active subscription to the selected ProfilePress plan.', 'lmscrafter-user-menu-redirects' ),
+                'value_label'     => __( 'ProfilePress plan', 'lmscrafter-user-menu-redirects' ),
+                'value_help'      => __( 'Choose the ProfilePress membership plan the user must have.', 'lmscrafter-user-menu-redirects' ),
+                'value_placeholder' => __( 'Choose a membership plan…', 'lmscrafter-user-menu-redirects' ),
+            ],
+        ];
+
+        foreach ( $guidance as $slug => $copy ) {
+            if ( isset( $types[ $slug ] ) ) {
+                $types[ $slug ] = array_merge( $types[ $slug ], $copy );
+            }
+        }
+
+        return $types;
     }
 
     /** @return array<string, array<string,mixed>> */
@@ -240,21 +856,17 @@ class LMSC_RSUM_Rule_Resolver {
                 'group'      => 'core',
                 'value_type' => 'none',
                 'available'  => '__return_true',
-                'evaluator'  => function ( $value, WP_User $user ) {
-                    $first = get_user_meta( $user->ID, 'lmsc_rsum_first_login', true );
-                    if ( empty( $first ) ) {
-                        // Mark first login so this only fires once per user (matches v4 behaviour).
-                        update_user_meta( $user->ID, 'lmsc_rsum_first_login', time() );
-                        return true;
-                    }
-                    return false;
-                },
+                // Evaluation is deliberately read-only. Runtime filters commit the
+                // effect after the destination has passed URL validation.
+                'evaluator'  => fn( $value, WP_User $user ) => $this->is_first_login_candidate( $user ),
+                'effects'    => [ 'mark_first_login' => true ],
             ],
 
             'wc_product' => [
                 'label'      => __( 'WooCommerce: Product Purchased', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'ecommerce',
-                'brand'      => [ 'color' => '#7B5BA8', 'initials' => 'WC' ],
+                // Woo requires a trademark licence for logo use.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'autocomplete_product',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
                 'available'  => fn() => class_exists( 'WooCommerce' ),
@@ -273,42 +885,53 @@ class LMSC_RSUM_Rule_Resolver {
             ],
 
             'learndash_course' => [
-                'label'      => __( 'LearnDash: Course Enrolled', 'lmscrafter-user-menu-redirects' ),
+                'label'      => __( 'LearnDash: Course Access', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'lms',
-                'brand'      => [ 'color' => '#ed6638', 'initials' => 'LD' ],
+                // LearnDash requires authorization for third-party logo use.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'autocomplete_course_ld',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
-                'available'  => fn() => class_exists( 'SFWD_LMS' ),
-                'evaluator'  => fn( $value, WP_User $user ) =>
-                    function_exists( 'sfwd_lms_has_access' ) && sfwd_lms_has_access( (int) $value, $user->ID ),
+                'available'  => fn() => class_exists( 'SFWD_LMS' ) && function_exists( 'sfwd_lms_has_access' ),
+                'evaluator'  => function ( $value, WP_User $user ) {
+                    $course_id = (int) $value;
+                    return $course_id > 0
+                        && 'sfwd-courses' === get_post_type( $course_id )
+                        && sfwd_lms_has_access( $course_id, $user->ID );
+                },
             ],
 
             'learndash_group' => [
                 'label'      => __( 'LearnDash: Group Member', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'lms',
-                'brand'      => [ 'color' => '#ed6638', 'initials' => 'LDG' ],
-                'value_type' => 'autocomplete_course_ld',
+                // LearnDash requires authorization for third-party logo use.
+                'brand'      => [ 'name_only' => true ],
+                'value_type' => 'autocomplete_group_ld',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
                 'available'  => fn() => class_exists( 'SFWD_LMS' ) && function_exists( 'learndash_is_user_in_group' ),
-                'evaluator'  => fn( $value, WP_User $user ) =>
-                    learndash_is_user_in_group( $user->ID, (int) $value ),
+                'evaluator'  => function ( $value, WP_User $user ) {
+                    $group_id = (int) $value;
+                    return $group_id > 0
+                        && 'groups' === get_post_type( $group_id )
+                        && learndash_is_user_in_group( $user->ID, $group_id );
+                },
             ],
 
             'lifterlms_course' => [
                 'label'      => __( 'LifterLMS: Course Enrolled', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'lms',
-                'brand'      => [ 'color' => '#2295ff', 'initials' => 'LL' ],
+                'brand'      => [ 'logo' => 'lifterlms.png' ],
                 'value_type' => 'autocomplete_course',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
-                'available'  => fn() => class_exists( 'LifterLMS' ),
+                'available'  => fn() => class_exists( 'LifterLMS' ) && function_exists( 'llms_is_user_enrolled' ),
                 'evaluator'  => fn( $value, WP_User $user ) =>
-                    function_exists( 'llms_is_user_enrolled' ) && llms_is_user_enrolled( $user->ID, (int) $value ),
+                    llms_is_user_enrolled( $user->ID, (int) $value ),
             ],
 
             'tutorlms_course' => [
                 'label'      => __( 'TutorLMS: Course Enrolled', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'lms',
-                'brand'      => [ 'color' => '#cd5a59', 'initials' => 'TL' ],
+                // Tutor LMS requires written authorization for logo use.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'autocomplete_course',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
                 'available'  => fn() => function_exists( 'tutor_utils' ),
@@ -319,7 +942,7 @@ class LMSC_RSUM_Rule_Resolver {
             'memberpress' => [
                 'label'      => __( 'MemberPress: Membership Active', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#2178c5', 'initials' => 'MP' ],
+                'brand'      => [ 'logo' => 'memberpress.svg' ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! class_exists( 'MeprProduct' ) ) {
@@ -341,7 +964,7 @@ class LMSC_RSUM_Rule_Resolver {
             'pmpro_level' => [
                 'label'      => __( 'Paid Memberships Pro: Level', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#2596be', 'initials' => 'PMP' ],
+                'brand'      => [ 'logo' => 'paid-memberships-pro.png' ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! function_exists( 'pmpro_getAllLevels' ) ) {
@@ -361,7 +984,8 @@ class LMSC_RSUM_Rule_Resolver {
             'wc_membership_plan' => [
                 'label'      => __( 'WooCommerce Memberships: Plan', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#7B5BA8', 'initials' => 'WCM' ],
+                // Woo requires a trademark licence for logo use.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! function_exists( 'wc_memberships_get_membership_plans' ) ) {
@@ -381,7 +1005,9 @@ class LMSC_RSUM_Rule_Resolver {
             'rcp_level' => [
                 'label'      => __( 'Restrict Content Pro: Subscription Level', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#2196f3', 'initials' => 'RCP' ],
+                // The current product identity has changed and its logo terms
+                // require permission, so keep this compatibility label text-only.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! function_exists( 'rcp_get_subscription_levels' ) ) {
@@ -436,7 +1062,7 @@ class LMSC_RSUM_Rule_Resolver {
             'edd_product' => [
                 'label'      => __( 'Easy Digital Downloads: Download Purchased', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'ecommerce',
-                'brand'      => [ 'color' => '#2476c2', 'initials' => 'EDD' ],
+                'brand'      => [ 'logo' => 'easy-digital-downloads.svg' ],
                 'value_type' => 'autocomplete_edd_download',
                 'value_label_resolver' => function ( $id ) {
                     $title = get_the_title( (int) $id );
@@ -460,7 +1086,7 @@ class LMSC_RSUM_Rule_Resolver {
             'learnpress_course' => [
                 'label'      => __( 'LearnPress: Course Enrolled', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'lms',
-                'brand'      => [ 'color' => '#f2a830', 'initials' => 'LP' ],
+                'brand'      => [ 'logo' => 'learnpress.png' ],
                 'value_type' => 'autocomplete_course',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
                 'available'  => fn() => function_exists( 'learn_press_get_course' )
@@ -494,7 +1120,8 @@ class LMSC_RSUM_Rule_Resolver {
             'um_role' => [
                 'label'      => __( 'Ultimate Member: Role', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#4a5670', 'initials' => 'UM' ],
+                // No public brand-asset permission was found; use the name only.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! function_exists( 'UM' ) && ! class_exists( 'um\core\Roles' ) ) {
@@ -557,7 +1184,7 @@ class LMSC_RSUM_Rule_Resolver {
             'wishlist_level' => [
                 'label'      => __( 'WishList Member: Level', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#e74c3c', 'initials' => 'WL' ],
+                'brand'      => [ 'logo' => 'wishlist-member.png' ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! function_exists( 'wlmapi_get_levels' ) ) {
@@ -609,7 +1236,8 @@ class LMSC_RSUM_Rule_Resolver {
             'membermouse_membership' => [
                 'label'      => __( 'MemberMouse: Membership Level', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#5b9bd5', 'initials' => 'MM' ],
+                // MemberMouse does not grant logo-use rights in its public terms.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! class_exists( 'MM_MembershipLevel' ) ) {
@@ -662,7 +1290,8 @@ class LMSC_RSUM_Rule_Resolver {
             'profilepress_plan' => [
                 'label'      => __( 'ProfilePress: Membership Plan', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'membership',
-                'brand'      => [ 'color' => '#2271b1', 'initials' => 'PP' ],
+                // No public brand-asset permission was found; use the name only.
+                'brand'      => [ 'name_only' => true ],
                 'value_type' => 'select',
                 'value_options' => function () {
                     if ( ! function_exists( 'ppress_get_plans' ) && ! class_exists( 'ProfilePress\\Core\\Membership\\Models\\PlanFactory' ) ) {
@@ -717,23 +1346,24 @@ class LMSC_RSUM_Rule_Resolver {
                 'label'      => __( 'Gravity Forms: Login form bridge', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'forms',
                 'is_bridge'  => true,
-                'brand'      => [ 'color' => '#f15a29', 'initials' => 'GF' ],
-                'available'  => fn() => class_exists( 'LMSC_RSUM_Form_Bridges' ) && LMSC_RSUM_Form_Bridges::has_gravity_forms(),
+                'brand'      => [ 'logo' => 'gravity-forms.svg' ],
+                'available'  => fn() => class_exists( 'LMSC_RSUM_Form_Bridges' ) && LMSC_RSUM_Form_Bridges::has_gravity_forms() && LMSC_RSUM_Form_Bridges::has_gravity_user_registration(),
             ],
 
             'bridge_wpforms' => [
                 'label'      => __( 'WPForms: Login form bridge', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'forms',
                 'is_bridge'  => true,
-                'brand'      => [ 'color' => '#e27730', 'initials' => 'WPF' ],
-                'available'  => fn() => class_exists( 'LMSC_RSUM_Form_Bridges' ) && LMSC_RSUM_Form_Bridges::has_wpforms(),
+                'brand'      => [ 'logo' => 'wpforms.svg' ],
+                'available'  => fn() => class_exists( 'LMSC_RSUM_Form_Bridges' ) && LMSC_RSUM_Form_Bridges::has_wpforms() && LMSC_RSUM_Form_Bridges::has_wpforms_user_registration(),
             ],
 
             'bridge_elementor_login' => [
                 'label'      => __( 'Elementor Pro: Login widget bridge', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'forms',
                 'is_bridge'  => true,
-                'brand'      => [ 'color' => '#92003b', 'initials' => 'EL' ],
+                // Elementor requires written permission for logo use.
+                'brand'      => [ 'name_only' => true ],
                 'available'  => fn() => class_exists( 'LMSC_RSUM_Form_Bridges' ) && LMSC_RSUM_Form_Bridges::has_elementor_pro(),
             ],
         ];

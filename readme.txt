@@ -1,373 +1,153 @@
 === Login Logout Menu & Redirect ===
 Contributors: mmubashirtaqi, lmscrafter
-Tags: login redirect, logout redirect, login menu, user avatar, user menu
+Tags: login menu, logout menu, login redirect, logout redirect, user menu
 Requires at least: 5.8
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 5.0.0
+Stable tag: 5.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-User menus, redirects, and avatars in one. Send users to the right page after login or logout, and polish nav menus with smart user items.
+Add login/logout menu items and redirect users by role, course, membership, or purchase. Includes avatars, visibility rules, and guided setup.
 
 == Description ==
 
-= 🎉 Version 5.0 — Completely rebuilt =
+= Add a smart login/logout menu and send each user to the right page =
 
-**Login Logout Menu & Redirect** has been rewritten from the ground up. The admin is brand new, the redirect engine is unified, and the menu avatar is now a proper styling tool — not an afterthought. If you used the older version, you'll feel the difference the moment you open the settings page.
+Add one smart Login/Logout item to a WordPress menu and choose where users land after signing in or out, without code.
 
-Everything below is included free. No "Pro" upsell. No paid add-ons. No license keys.
+Start with the guided setup for a menu item and fallback destinations. Add advanced rules only when different users need different destinations.
 
-= 🚀 What's new in 5.0 =
+= Start with the guided setup =
 
-**One unified Rules tab.** Every redirect rule lives in a single drag-drop list — condition, value, where to send the user after login, where to send them after logout, on/off. No more hunting through seven different sections to find the rule you set last week.
+The four-step setup wizard can:
 
-**A proper avatar style designer.** Five one-click presets (BuddyBoss-style, Minimal, Bold ring, Gradient, Hexagon) and a live preview that mirrors how your avatar will look in a real nav menu while you tweak. Online status dot, hover animations, inline username next to the picture — the polish you'd expect from a community site, without writing CSS.
+* Add or reuse a smart Login/Logout item in a classic menu or saved Site Editor Navigation.
+* Set fallback destinations after login and logout.
+* Hide the admin bar for selected non-administrator roles.
+* Save the selected settings and check that WordPress can read them back.
+* Report supported integrations currently detected on the site.
 
-**Integrations tab with auto-detection.** Install LearnDash, WooCommerce, MemberPress, or any of the 17 supported plugins and the related condition types appear in your rule dropdown automatically. No "Pro upgrade" prompts — if a plugin is active on your site, the integration is ready.
+The wizard does not activate or configure third-party plugins, create integration rules, or simulate a live login or logout. Advanced rules remain optional.
 
-**Setup wizard that gets you live in ~90 seconds.** Four short steps — Goals → Configure → Test → Done. Re-runnable any time from your Plugins screen.
+= Add redirect rules only when you need them =
 
-**Polished confirmation dialogs.** Deleting a rule no longer triggers the browser's ugly native confirm box. Instead you get a clean modal that matches the rest of the plugin, keyboard-friendly (Esc cancels, Enter confirms).
+Rules let different users land on different pages. Match a WordPress role, user, email, capability, or first login; an ecommerce purchase; an LMS course or group; or a supported membership level.
 
-**Built-in documentation.** A whole tab of plain-English task walk-throughs covering every common job — add a rule, set fallbacks, add menu items, test a redirect, restore your backup. No need to leave the admin.
+The **Matches** field tells the plugin exactly what the selected condition should check. It changes automatically to a role, user, product, course, group, membership, or other relevant choice.
 
-**Form login bridges.** Login forms built with Gravity Forms, WPForms, or Elementor Pro now hand off to the same rules engine, so redirects work consistently no matter how someone logs in.
+Rules run in the order shown. The first enabled rule that matches the user and has a destination for the current direction wins. A rule with no login destination is skipped during login, and a rule with no logout destination is skipped during logout.
 
-**Zero-breakage upgrade from v4.** Your existing settings are backed up automatically the first time 5.0 runs, and every old role-based, membership-based, and global redirect is converted into the new Rules list. If anything looks wrong, one click in Tools rolls you straight back.
+Place **Always (fallback)** last when you want a final rule-based destination after more specific conditions have been checked.
 
-= 💪 What this plugin does =
+Incomplete rules can be saved as disabled drafts.
 
-* **Sends people to the right page after they log in.** A customer to their account page. A student to their dashboard. An admin wherever they were going. Define unlimited rules — by role, user, email, capability, first-time login, or by which course/product/membership they have.
-* **Picks where users go after they log out.** Home page, login page, or any custom URL — and you can override it per-rule.
-* **Builds a smarter nav menu.** A Login link that disappears when users are logged in. A Logout link that only shows when they are. A Profile link that knows whether you use BuddyPress, BuddyBoss, bbPress, WooCommerce, or plain WordPress. A user avatar styled exactly how you want. The user's name beside it. All using WordPress's normal menu builder — no shortcodes, no block hunting.
-* **Keeps certain roles out of /wp-admin/.** Customers, students, and subscribers go to a friendly page instead of the WordPress dashboard.
-* **Hides the top admin bar** on the front-end for the roles you choose.
-* **Tests a redirect before going live.** The redirect test simulator on the Tools tab tells you exactly where a given user would land — no need to log in as them and try.
-* **Exports and imports your settings.** Move your whole rules and settings setup between sites with a single JSON file.
+= WordPress menus and Site Editor Navigation =
 
-= 🔌 Plug-and-play with what you already use =
+For classic themes, open **Appearance > Menus** and use **User Menu Links**. For block themes, open **Appearance > Editor > Navigation** and choose a plugin variation. Login, Logout, Smart Login/Logout, Register, Profile, User Avatar, and Username items are available in both workflows.
 
-The Rules tab auto-detects what's active on your site. Install any of these and their condition types appear in your dropdown — nothing else to configure.
+The smart item shows Login to logged-out visitors and Logout to signed-in users.
 
-**E-commerce**
+= LMS, ecommerce, membership, and form integrations =
 
-* WooCommerce — redirect by products purchased
-* Easy Digital Downloads — redirect by downloads purchased
+Available conditions are detected from active plugins and required components: LearnDash, LifterLMS, Tutor LMS, LearnPress, WooCommerce, Easy Digital Downloads, MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, and ProfilePress.
 
-**LMS**
+Ordered rules also support the native WooCommerce, MemberPress, and LifterLMS login redirect filters. MemberPress native logout is supported.
 
-* LearnDash — courses and groups
-* LifterLMS — courses
-* TutorLMS — courses
-* LearnPress — courses
+Gravity Forms User Registration, WPForms User Registration, and Elementor Pro Login can pass supported form logins through the existing rules. Gravity Forms and WPForms require their respective User Registration components. These bridges do not add new rule conditions.
 
-**Membership**
+= Avatar and menu visibility controls =
 
-* MemberPress — active membership
-* Paid Memberships Pro — membership level
-* WooCommerce Memberships — plan
-* Restrict Content Pro — subscription level
-* Ultimate Member — role
-* WishList Member — level
-* MemberMouse — membership level
-* ProfilePress — membership plan
+Add a user avatar or username to a menu and choose from five presets. Adjust size, shape, border, gradient, shadow, hover effect, username, greeting, and signed-in indicator. BuddyPress or BuddyBoss photos are used when available.
 
-**Login form bridges**
+Classic menu items can also be shown or hidden by login state, WordPress role, capability, membership, or device type.
 
-* Gravity Forms — User Registration add-on login form
-* WPForms — User Registration add-on login form
-* Elementor Pro — Login widget
+= Testing, import, and privacy =
 
-= 🧩 Menu items you can drop in =
+Use **Tools > Redirect tester** to preview which rule or fallback would win for a selected user. The tester does not perform a real login.
 
-In **Appearance → Menus**, add a Custom Link and paste any of these as the URL. The plugin swaps the link for the right content automatically:
+**Tools** contains redirect testing and JSON export/import.
 
-* `#rsumlogin#` — Login link (hidden when logged in)
-* `#rsumlogout#` — Logout link (hidden when logged out)
-* `#rsumloginlogout#` — Smart toggle that swaps between Login and Logout
-* `#rsumregister#` — Register link (hidden when logged in)
-* `#rsumprofile#` — Profile link (auto-detects BuddyPress, BuddyBoss, bbPress, WooCommerce, or WordPress profile)
-* `#rsumavatar#` — User avatar (uses BuddyPress / BuddyBoss avatars if present, otherwise Gravatar)
-* `#rsumusername#` — Display name
+Export settings and rules together as JSON. Fresh installations start with analytics and redirect logging disabled. If enabled, records stay in WordPress and are not sent to LMSCrafter. Masked IP collection needs a separate opt-in; retention is 1 to 365 days.
 
-Need to override the destination? Append it: `#rsumlogin#/dashboard` sends them to /dashboard after logging in, `#rsumlogin#%currentpage%` brings them back to the page they came from.
-
-= 🎨 Avatar styling that finally feels modern =
-
-The Avatar style card in the Settings tab is a point-and-click designer. Pick a preset to start, then fine-tune anything you want:
-
-* **Five presets** — BuddyBoss (recommended), Minimal, Bold ring, Gradient, Hexagon
-* **Size** — 24 to 96 pixels
-* **Shape** — circle, rounded, square, or hexagon
-* **Border** — none, solid color, or gradient ring with adjustable angle and colors
-* **Effects** — soft drop-shadow, outer glow
-* **Hover animation** — none, scale up, lift with shadow, glow pulse, or subtle rotate
-* **Online status dot** — show or hide, with a custom color
-* **Inline username** — show the user's name right next to the avatar, with optional greeting prefix ("Hi, Sarah")
-
-A live preview on the right side of the card shows exactly how it'll render in a real nav menu — no more save-refresh-check-repeat. And if BuddyPress or BuddyBoss is installed, their avatar system is used automatically, so user-uploaded profile photos display correctly.
-
-= ⚡ Light, fast, and well-behaved =
-
-* CSS and JS only load on the pages that need them.
-* Avatar styling is generated inline — no extra HTTP request.
-* No external CDN calls, no Google Fonts pulled at runtime, no remote telemetry, no daily "heartbeat" pings.
-* Works alongside every major caching plugin without special tuning.
+Sites using full-page caching should verify that logged-in and logged-out navigation is not cached as one shared page.
 
 == Installation ==
 
-1. From your WordPress dashboard, open **Plugins → Add New**, search for "Login Logout Menu & Redirect", click **Install Now**, then **Activate**.
-2. The setup wizard opens automatically the first time. Tell it what you want to do (redirects, menu items, or both) and it walks you through the rest.
-3. To get back to the settings later, go to **Settings → User Menu & Redirect**.
-
-To add menu items: open **Appearance → Menus**, expand **Custom Links** in the left column, and paste one of the `#rsum...#` keywords as the URL.
+1. Open **Plugins > Add New** in WordPress.
+2. Search for **Login Logout Menu & Redirect**, then install and activate it.
+3. Complete the guided setup or open **Settings > User Menu & Redirect**.
+4. Add the smart Login/Logout item to a classic menu or Site Editor Navigation.
+5. Test the logged-out and signed-in experiences.
 
 == Frequently Asked Questions ==
 
-= Do I need to be a developer to use this? =
+= Do I need to create redirect rules? =
 
-No. Everything is configured by clicking. The Rules tab uses plain-English dropdowns. The Avatar style designer is point-and-click with a live preview. Menu items are added the same way you add any other WordPress menu link.
+No. The smart menu item and fallback login/logout destinations work without advanced rules. Add rules only when different users need different destinations.
 
-= Is it actually free, or is there a "Pro" version waiting? =
+= What does "Matches" mean in a rule? =
 
-It's really free. There's no paid version, no license key, no upsell prompts inside the plugin. Every condition type, every integration, every feature listed above is included.
+Matches is the specific user property, product, course, group, or membership the rule checks. For example, a User Role condition might match Subscriber, while a LearnDash condition might match one selected course. It is not the redirect destination.
 
-= Will it work with my theme? =
+= Which redirect rule wins? =
 
-Yes. It uses WordPress's standard menu system, so any properly built theme works. Extra polish is applied automatically for Astra, Kadence, GeneratePress, Hello Elementor, BuddyBoss Theme, and Flavor.
+Enabled rules run in order. The first rule that matches the user and contains a valid destination for the current login or logout direction wins. Fallback settings apply when no rule wins.
 
-= Does it work with my LMS / membership / store plugin? =
+= What happens when I upgrade from version 4? =
 
-The Integrations tab tells you exactly what's detected on your site. Supported out of the box: WooCommerce, Easy Digital Downloads, LearnDash, LifterLMS, TutorLMS, LearnPress, MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, ProfilePress, Gravity Forms (User Registration add-on), WPForms (User Registration add-on), and Elementor Pro.
+Compatible version 4 conditional redirects are backed up and migrated into the Rules list. Global login and logout destinations remain fallbacks. Review and test the migrated rules after updating. **Tools > Restore v4 backup** is available when the migration-owned rules remain untouched.
 
-= Can it pull avatars from BuddyPress or BuddyBoss? =
+= Can I move the setup to another site? =
 
-Yes. If either is active, the plugin uses their avatar system automatically, so user-uploaded profile photos show correctly. If neither is active, it falls back to Gravatar.
+Yes. Export settings and rules from **Tools**, then import the JSON file on the other site. Older settings-only exports are also accepted.
 
-= How do redirect rules decide who wins? =
+= Does the plugin send activity data to LMSCrafter? =
 
-Rules run in the order you set on the Rules tab — the first one that matches the user is the one that fires. Drag-drop the rows to reorder them. If nothing matches, the fallback redirects on the Settings tab take over.
+No. Optional login analytics and redirect activity remain in the site's WordPress database. Fresh installations start with both disabled.
 
-= Will it slow my site down? =
+= Where can I get help? =
 
-No. Assets only load where they're needed and the avatar styling is generated inline. The plugin plays well with every major caching plugin.
-
-= What happens to my settings when I upgrade from v4? =
-
-Your old settings are backed up automatically the first time 5.0 runs, and your role-based, membership-based, and global redirects are migrated into the new Rules tab. If anything looks off, **Tools → Restore v4 backup** reverts you cleanly in one click.
-
-= Can I move my setup to another site? =
-
-Yes — **Tools → Export** gives you a JSON file with every rule and setting; **Tools → Import** on the other site loads it.
-
-= Where do I get help? =
-
-The **Documentation** tab inside the plugin has plain-English walk-throughs for every common task. For anything else, visit [lmscrafter.com/support-center](https://lmscrafter.com/support-center/).
+Use the in-plugin **Documentation** tab or visit the [LMSCrafter Support Center](https://lmscrafter.com/support-center/).
 
 == Screenshots ==
 
-1. Rules tab — unified drag-drop list with stats cards, quick setup checklist, and detected integrations sidebar
-2. Add new rule — clean form with condition dropdown, login and logout destination URLs, dynamic placeholders, and order control
-3. Settings tab — fallback redirects, menu integration, full avatar style designer with presets and live preview, and admin access controls
-4. Integrations tab — auto-detected plugins shown as active cards with rule counts, grouped by category (E-commerce, LMS, Membership, Login form bridges)
+1. Smart Login/Logout gives logged-out visitors a Login link and signed-in users a Logout link.
+2. Guided setup keeps menu and fallback redirect choices together and reports integrations detected on the site.
+3. The setup summary shows exactly which selected settings WordPress saved and read back, plus optional next steps.
+4. The Rules dashboard keeps complete examples, health status, search, and order in one responsive list.
+5. The rule editor explains the condition-specific Matches choice separately from login and logout destinations.
+6. Avatar styling includes presets and a live preview, with privacy and administrator access controls on the same Settings tab.
 
 == Changelog ==
 
+= 5.5.0 =
+
+* Added guided setup that saves and checks selected menu and redirect settings and reports detected integrations.
+* Added Login, Logout, Smart Login/Logout, Register, Profile, User Avatar, and Username variations for core Site Editor Navigation.
+* Unified redirect decisions, testing, and final-destination logging around one ordered Rules flow.
+* Replaced the ambiguous Value field with condition-specific Matches labels, explanations, examples, and intentional empty choices.
+* Improved rule validation, drafts, bulk actions, ordering, health guidance, and responsive administration.
+* Added native LifterLMS login redirect support and strengthened LearnDash course and group selection and validation.
+* Added transactional settings-and-rules JSON import/export and safer version 4 migration and restore handling.
+* Refreshed integration presentation with approved logos or clear name-only treatment.
+* Prevented known third-party promotional notices from appearing inside the plugin's branded header while preserving functional notices.
+* Made login analytics and redirect logging opt-in on fresh installations, with separate masked-IP collection and configurable retention.
+* Improved redirect log schema repair, multisite uninstall cleanup, avatar rendering, and cache behavior.
+
 = 5.0.0 =
 
-This is a ground-up rebuild of the plugin. The admin is brand new, the redirect engine is unified, and the avatar styling is full-blown rather than a footnote. Existing v4 settings are migrated automatically, and you can roll back any time from Tools.
+* Rebuilt administration around one ordered Rules list, avatar controls, integrations, setup, documentation, and tools.
+* Added supported Gravity Forms, WPForms, and Elementor Pro login-form bridges.
+* Added automatic, reversible migration for compatible version 4 conditional redirects while retaining global fallback destinations.
+* Removed remote diagnostics, external Google Fonts, and obsolete primary settings surfaces.
 
-**New — Unified Rules tab**
-
-* Every redirect rule lives in one place — condition, value, login URL, logout URL, order, status — instead of being split across role, membership, and advanced sections.
-* Drag-and-drop ordering. The first rule that matches a logged-in user wins.
-* Inline Enable / Disable toggle on each rule.
-* Bulk actions (enable, disable, delete) with a polished confirmation dialog.
-* 23 built-in condition types covering core (role, specific user, email, capability, first login), e-commerce (WooCommerce, EDD), LMS (LearnDash courses + groups, LifterLMS, TutorLMS, LearnPress), membership (MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, ProfilePress).
-
-**New — Avatar style designer**
-
-* Five quick presets — BuddyBoss (recommended), Minimal, Bold ring, Gradient, Hexagon.
-* Live preview that mirrors how the avatar will look in a real nav menu while you tweak.
-* Size, shape (circle, rounded, square, hexagon), border (none, solid, gradient with angle), shadow, outer glow.
-* Hover animations: scale, lift, glow pulse, subtle rotate.
-* Online status dot with a custom color that sits perfectly at the avatar's corner.
-* "Show user name next to avatar" toggle that uses your chosen username format and prefix.
-* BuddyPress and BuddyBoss avatar systems are used automatically when active.
-* Front-end CSS now neutralizes theme hover and active backgrounds, so the circular avatar isn't framed by a rectangular highlight on any theme.
-
-**New — Integrations tab**
-
-* Every supported third-party plugin is auto-detected and shown as either Active (full card with rule count) or Available to install (muted card with icon).
-* Original SVG category icons for every integration, plus a drop-in path for site owners to add real brand logos.
-
-**New — Setup wizard**
-
-* Four-step guided flow on first install — Goals → Configure → Test → Done.
-* Re-runnable any time from the plugin row on the Plugins screen.
-
-**New — Tools tab**
-
-* Redirect test simulator — see exactly where a given user will land before they ever log in.
-* JSON export and import of all rules and settings.
-* v4 backup restore button that reverts settings and removes migrated rules in one click.
-* Activity log moved into Tools → Advanced (cleaner default view).
-
-**New — Documentation tab**
-
-* Task-oriented walk-throughs written in plain English: add a rule, set fallbacks, add menu items, common recipes, use with other plugins, URL placeholders, test a redirect, hide the admin bar, restore v4 backup, get help.
-* Sticky table-of-contents sidebar so you can jump between sections.
-
-**New — Form login bridges**
-
-* Gravity Forms (User Registration add-on), WPForms (User Registration add-on), and Elementor Pro Login widget all hand off to the unified rules engine, so login forms outside wp-login.php redirect correctly too.
-
-**New — Reliable confirmation dialog**
-
-* Destructive actions (delete a rule, restore a v4 backup) now use a polished, branded confirmation modal instead of the native browser confirm box. Keyboard-friendly (Esc to cancel, Enter to confirm).
-
-**Migration — Zero breakage**
-
-* v4 options are backed up to `lmsc_rsum_options_v4_backup` the first time v5 loads.
-* Every existing role-based, membership-based, and global redirect rule is converted into the unified Rules list automatically.
-* Migration runs once, is idempotent, and is fully reversible from Tools.
-
-**Removed**
-
-* Health score card on the old Getting Started tab (replaced by the cleaner Rules dashboard).
-* Old multi-section "Redirect Engine" with seven separate accordions.
-* Dropdown menu builder (the avatar menu item now handles BuddyBoss-style display directly).
-* Font Awesome helper, scheduled menu visibility, capability/device menu visibility (rolled into the unified rules system).
-* Remote diagnostics module and daily heartbeat (no outbound calls from the plugin).
-* Email subscribe / newsletter card.
-* External Google Fonts on the settings page (system fonts now).
-
-**Compatibility**
-
-* PHP 7.4 through 8.3.
-* WordPress 5.8 through 6.9.
-* Specific styling polish for Astra, Kadence, GeneratePress, Hello Elementor, BuddyBoss Theme, and Flavor.
-
-= 4.1.0 =
-* New: Setup Wizard — a 4-step guided flow (Goals → Configure → Test → Done) that helps first-time users configure the plugin in 60–90 seconds. Runs once automatically after activation; re-runnable any time via the new "Setup Wizard" link on the Plugins screen.
-* Internal: 3,780-line settings file split into a router class plus 11 partials and a dedicated sanitiser class. No UI or behaviour change — pure maintainability refactor.
-
-= 4.0.1 =
-* Maintenance: release hygiene pass — no user-facing behaviour changes
-* Removed: bundled `node_modules/` and dev `icon-animation/` directories (release zip is now significantly smaller)
-* Removed: remote diagnostics / error-reporter module and its admin opt-in notice; no more outbound calls from the plugin
-* Removed: external Google Fonts CDN load on the settings page (admin UI now uses the existing system-font fallback)
-* Removed: dead `LMSC_RSUM_Security::validate_redirect_url()` helper (was never called; its PHP 8 union return type was breaking parse on PHP 7.4)
-* Fixed: PHP 7.4 compatibility — the plugin again parses cleanly on its declared minimum
-* Changed: `.pot` filename matches the text domain (`lmscrafter-user-menu-redirects.pot`)
-* Added: `.distignore` so dev files (node_modules, audit docs, .DS_Store, etc.) are excluded from the WP.org release zip
-
-= 4.0.0 =
-* New: Redirect Activity Log — every redirect event logged in a dedicated database table with AJAX-powered viewer, filters, stats, and CSV export
-* New: Restrict WP Admin Access — block specific roles from /wp-admin/ with configurable redirect URL. AJAX requests always allowed
-* New: Device-Based Menu Visibility — show/hide menu items on mobile or desktop only
-* New: Capability-Based Menu Visibility — show menu items by WordPress capability (e.g., edit_posts, manage_woocommerce)
-* New: Scheduled Menu Visibility — show menu items only during specific date/time ranges
-* New: Setup Health Score — gamified onboarding checklist on Getting Started tab with 8 weighted setup checks and action links
-* New: Help & Docs tab — in-plugin documentation with "Where to Find What" navigation map and 20+ task-oriented Q&A items
-* New: Daily auto-pruning of redirect log entries (30-day retention, filterable)
-* Improved: Old-settings migration now runs only on version upgrade, not every page load (performance fix)
-* Improved: Quick Links updated with Help & Docs link and corrected support URL
-* Improved: Nav menu JavaScript handles new visibility field toggling
-
-= 3.9.1 =
-* Improved: Added remote error verification endpoint for proactive diagnostics
-
-= 3.9.0 =
-* New: Unified "Redirect Engine" tab with accordion sections for Role, Membership, and Advanced redirects
-* New: Redirect Test tool in Tools tab. Simulates login and logout redirect chains for any user
-* New: Login/Logout toggle in Redirect Test for full coverage
-* New: Golden "PRO" sidebar badge for Redirect Engine
-* New: Priority explanation hero card with numbered badges
-* Improved: Unified indigo/slate color palette across Analytics and all tabs
-* Improved: Monochrome integration icons with colored Active badge
-* Improved: Plugin font changed to Outfit (Google Fonts)
-* Improved: Removed duplicate UI elements and cleaned up Getting Started tab
-* Improved: Better analytics empty state design
-
-= 3.8.1 =
-* New: Clear All Analytics Data button on Analytics tab
-
-= 3.8.0 =
-* New: Opt-in diagnostics module for stability monitoring
-
-= 3.7.3 =
-* Fixed: Fatal error on sites using social login plugins (PHP 8.0+)
-
-= 3.7.2 =
-* New: WooCommerce and MemberPress login form redirect compatibility
-* Fixed: First login redirect race condition
-* Certified: 96 tests passed, 10/10 security score
-
-= 3.7.1 =
-* Fixed: Critical error with MemberPress membership redirect
-* Fixed: Settings overwritten on update
-
-= 3.7.0 =
-* New: Supported Integrations showcase with auto-detection
-* Fixed: Membership redirects failing due to data structure mismatch
-* Improved: Form field styling, accessibility, and UI polish
-
-= 3.6.1 =
-* Fixed: Deprecated current_time('timestamp') calls
-* Improved: Analytics pagination and user query efficiency
-
-= 3.6.0 =
-* New: Role-based and membership-based logout redirects
-* New: TutorLMS and LearnDash Group redirects
-* New: WooCommerce Subscriptions-aware redirects
-* New: First Login Redirect feature
-* New: Dynamic URL placeholders
-* Fixed: MemberPress redirect issues, removed aggressive cache-busting
-
-= 3.5.0 =
-* New: Hide Admin Bar by Role feature
-
-= 3.4.3 =
-* Updated plugin slug to "lmscrafter-user-menu-redirects"
-
-= 3.4.0 =
-* New: Getting Started wizard, avatar presets, dropdown menu, import/export, AJAX saving
-* New: Minified assets and conditional CSS loading
-
-= 3.3.0 =
-* New: User Avatar and Username Display menu items
-* New: Role-Based Menu Visibility
-
-= 3.2.0 =
-* New: Membership Based Redirection (MemberPress, PMPro, WooCommerce Memberships)
-
-= 3.1.0 =
-* New: Role Based Redirection
-
-= 3.0.0 =
-* Complete code rewrite. Now maintained by LMS Crafter LTD.
+For releases before 5.0.0, see the bundled `changelog.txt`.
 
 == Upgrade Notice ==
 
+= 5.5.0 =
+Adds Site Editor Navigation items, clearer redirect rules, guided saved-setting checks, safer migration and import, integration detection, and privacy-first defaults. Review migrated rules and test login and logout after updating.
+
 = 5.0.0 =
-Major rebuild. New admin, unified rules engine, full avatar style designer, integrations tab. Your v4 settings are migrated automatically and you can roll back from Tools at any time.
-
-= 4.0.0 =
-Major release: Redirect Activity Log, admin access restriction, device/schedule/capability menu visibility, health score, in-plugin docs. All settings preserved. Database table created automatically.
-
-= 3.9.1 =
-Minor diagnostics improvement. All settings preserved.
-
-= 3.9.0 =
-Major UX overhaul: unified Redirect Engine tab, Redirect Test tool, Outfit font, cleaner UI. All settings preserved.
-
-= 3.7.2 =
-WooCommerce and MemberPress login redirect compatibility. First-login fix. Production certified.
-
-= 3.6.0 =
-Logout redirects, first-login redirect, dynamic placeholders. Fixes MemberPress redirect bugs.
-
-= 3.0.0 =
-Complete rewrite. Settings migrated automatically.
+Major administration rebuild with unified Rules, avatar controls, integrations, guided setup, and reversible migration of compatible version 4 redirects.

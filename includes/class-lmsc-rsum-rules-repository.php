@@ -24,6 +24,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+require_once __DIR__ . '/class-lmsc-rsum-security.php';
+
 class LMSC_RSUM_Rules_Repository {
 
     const OPTION_KEY = 'lmsc_rsum_rules';
@@ -87,12 +89,7 @@ class LMSC_RSUM_Rules_Repository {
         $id    = isset( $data['id'] ) ? (int) $data['id'] : 0;
 
         if ( $id <= 0 || ! isset( $rules[ $id ] ) ) {
-            // New rule — generate id from microtime (collision-resistant for human input rate).
-            $id = (int) ( microtime( true ) * 1000 );
-            // Avoid collision if user is mashing the save button.
-            while ( isset( $rules[ $id ] ) ) {
-                $id++;
-            }
+            $id = self::generate_id( $rules );
         }
 
         $sanitized = self::sanitize_rule( $data, $id );
@@ -102,6 +99,83 @@ class LMSC_RSUM_Rules_Repository {
         self::$cache = $rules;
 
         return $id;
+    }
+
+    /**
+     * Return all rules in a portable JSON-friendly list.
+     *
+     * The option is keyed by rule ID for fast lookups. Exporting it as a list
+     * avoids JSON object/array ambiguity while retaining each rule's `id`.
+     *
+     * @since 5.5.0
+     * @return array<int, array<string,mixed>>
+     */
+    public static function export_all(): array {
+        return array_values( self::all() );
+    }
+
+    /**
+     * Replace the complete rules collection with a sanitised import.
+     *
+     * IDs are retained when valid and unique. Missing, invalid, or duplicate
+     * IDs receive a fresh ID so malformed imports cannot overwrite another
+     * rule within the same payload.
+     *
+     * @since 5.5.0
+     * @param array<mixed> $imported_rules Rules decoded from an export file.
+     * @return int Number of rules stored.
+     */
+    public static function replace_all( array $imported_rules ): int {
+        $result = self::replace_all_checked( $imported_rules );
+        return is_wp_error( $result ) ? 0 : $result;
+    }
+
+    /**
+     * Replace the complete rules collection and verify the persisted value.
+     *
+     * `update_option()` returns false both when a write fails and when the
+     * requested value is unchanged. Read-back verification distinguishes
+     * those cases and, importantly, never lets the in-process cache claim a
+     * failed import was stored.
+     *
+     * @since 5.5.0
+     * @param array<mixed> $imported_rules Rules decoded from an export file.
+     * @return int|WP_Error Number of rules stored, or a persistence error.
+     */
+    public static function replace_all_checked( array $imported_rules ) {
+        $rules = [];
+
+        foreach ( $imported_rules as $key => $data ) {
+            if ( ! is_array( $data ) ) {
+                continue;
+            }
+
+            $id = isset( $data['id'] ) ? (int) $data['id'] : ( is_numeric( $key ) ? (int) $key : 0 );
+            if ( $id <= 0 || isset( $rules[ $id ] ) ) {
+                $id = self::generate_id( $rules );
+            }
+
+            $rules[ $id ] = self::sanitize_rule( $data, $id );
+        }
+
+        update_option( self::OPTION_KEY, $rules, false );
+
+        $missing   = new stdClass();
+        $persisted = get_option( self::OPTION_KEY, $missing );
+        if ( $persisted !== $rules ) {
+            // Keep runtime reads aligned with storage even when persistence
+            // failed. A non-array stored value is treated as an empty ruleset
+            // by all(), so leave the cache cold in that case.
+            self::$cache = is_array( $persisted ) ? $persisted : null;
+            return new WP_Error(
+                'lmsc_rsum_rules_write_failed',
+                __( 'The imported redirect rules could not be saved. No import changes were kept.', 'lmscrafter-user-menu-redirects' )
+            );
+        }
+
+        self::$cache = $persisted;
+
+        return count( $rules );
     }
 
     /**
@@ -169,8 +243,8 @@ class LMSC_RSUM_Rules_Repository {
             'condition_value' => is_scalar( $data['condition_value'] ?? '' )
                                   ? sanitize_text_field( (string) ( $data['condition_value'] ?? '' ) )
                                   : '',
-            'login_url'       => esc_url_raw( $data['login_url'] ?? '' ),
-            'logout_url'      => esc_url_raw( $data['logout_url'] ?? '' ),
+            'login_url'       => LMSC_RSUM_Security::sanitize_redirect_template( (string) ( $data['login_url'] ?? '' ) ),
+            'logout_url'      => LMSC_RSUM_Security::sanitize_redirect_template( (string) ( $data['logout_url'] ?? '' ) ),
             'order'           => isset( $data['order'] ) ? max( 0, (int) $data['order'] ) : 10,
             'enabled'         => ! empty( $data['enabled'] ),
             'source'          => $source,
@@ -183,5 +257,19 @@ class LMSC_RSUM_Rules_Repository {
      */
     public static function flush_cache(): void {
         self::$cache = null;
+    }
+
+    /**
+     * Generate an ID that is unique within a supplied collection.
+     *
+     * @param array<int, array<string,mixed>> $rules Existing rules.
+     */
+    private static function generate_id( array $rules ): int {
+        // Millisecond IDs preserve the established storage format and ordering.
+        $id = (int) ( microtime( true ) * 1000 );
+        while ( isset( $rules[ $id ] ) ) {
+            $id++;
+        }
+        return $id;
     }
 }

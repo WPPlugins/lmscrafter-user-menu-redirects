@@ -91,13 +91,152 @@ class LMSC_RSUM_Settings {
      * @return void
      */
     public function add_admin_menu(): void {
-        add_options_page(
+        $page_hook = add_options_page(
             __( 'Login Logout Menu & Redirect', 'lmscrafter-user-menu-redirects' ),
             __( 'User Menu & Redirect', 'lmscrafter-user-menu-redirects' ),
             'manage_options',
             'rsum-settings',
             [ $this, 'render_settings_page' ]
         );
+
+        // Run after other load-screen callbacks have registered their notices,
+        // but before WordPress renders admin_notices in admin-header.php.
+        if ( is_string( $page_hook ) && '' !== $page_hook ) {
+            add_action( 'load-' . $page_hook, [ $this, 'suppress_foreign_promotional_notices' ], PHP_INT_MAX );
+        }
+    }
+
+    /**
+     * Keep known third-party review and marketing prompts off this plugin's page.
+     *
+     * This deliberately removes exact promotional callbacks instead of hiding
+     * every admin notice. WordPress recovery/security messages, Settings API
+     * feedback, migration notices, and this plugin's inline errors remain
+     * available to administrators.
+     *
+     * @since 5.5.0
+     * @return void
+     */
+    public function suppress_foreign_promotional_notices(): void {
+        global $wp_filter;
+
+        /**
+         * Filter promotional admin-notice callbacks hidden on this plugin page.
+         *
+         * Each entry must contain the callback class, method, and exact hook
+         * priority. This contract lets a site suppress another proven marketing
+         * prompt without weakening functional or security notices globally.
+         *
+         * @since 5.5.0
+         * @param array<int,array{class:string,method:string,priority:int}> $callbacks Callback descriptors.
+         */
+        $promotional_callbacks = apply_filters(
+            'lmsc_rsum_suppressed_promotional_notices',
+            [
+                [
+                    'class'    => 'MeowKit_MWAI_Ratings',
+                    'method'   => 'admin_notices_rating',
+                    'priority' => 10,
+                ],
+                [
+                    'class'    => 'MeowKit_MWAI_News',
+                    'method'   => 'admin_notices_news',
+                    'priority' => 10,
+                ],
+                [
+                    'class'    => 'LLMS_Admin_Review',
+                    'method'   => 'maybe_show_notice',
+                    'priority' => 10,
+                ],
+                [
+                    'class'    => 'LearnDash\\Hub\\Controller\\RemoteBanners',
+                    'method'   => 'maybe_show_banners',
+                    'priority' => 9999,
+                ],
+            ]
+        );
+
+        if ( ! is_array( $promotional_callbacks ) ) {
+            return;
+        }
+
+        foreach ( [ 'admin_notices', 'all_admin_notices' ] as $hook_name ) {
+            if (
+                empty( $wp_filter[ $hook_name ] )
+                || ! is_object( $wp_filter[ $hook_name ] )
+                || ! isset( $wp_filter[ $hook_name ]->callbacks )
+                || ! is_array( $wp_filter[ $hook_name ]->callbacks )
+            ) {
+                continue;
+            }
+
+            // Work from a snapshot because remove_action() mutates WP_Hook.
+            $registered_callbacks = $wp_filter[ $hook_name ]->callbacks;
+            foreach ( $registered_callbacks as $priority => $callbacks ) {
+                if ( ! is_array( $callbacks ) ) {
+                    continue;
+                }
+
+                foreach ( $callbacks as $registered ) {
+                    if ( ! is_array( $registered ) || ! array_key_exists( 'function', $registered ) ) {
+                        continue;
+                    }
+
+                    if ( $this->is_suppressed_promotional_callback( $registered['function'], (int) $priority, $promotional_callbacks ) ) {
+                        remove_action( $hook_name, $registered['function'], (int) $priority );
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Determine whether a registered callback matches an exact promo descriptor.
+     *
+     * @param mixed                                                          $callback    Registered callback.
+     * @param int                                                            $priority    Registered priority.
+     * @param array<int,array{class:string,method:string,priority:int}|mixed> $descriptors Suppression descriptors.
+     * @return bool
+     */
+    private function is_suppressed_promotional_callback( $callback, int $priority, array $descriptors ): bool {
+        $callback_class  = '';
+        $callback_method = '';
+
+        if ( is_array( $callback ) && 2 === count( $callback ) ) {
+            $callback_class  = is_object( $callback[0] ) ? get_class( $callback[0] ) : (string) $callback[0];
+            $callback_method = (string) $callback[1];
+        } elseif ( is_string( $callback ) && false !== strpos( $callback, '::' ) ) {
+            [ $callback_class, $callback_method ] = explode( '::', $callback, 2 );
+        } else {
+            return false;
+        }
+
+        $callback_class = ltrim( $callback_class, '\\' );
+
+        foreach ( $descriptors as $descriptor ) {
+            if (
+                ! is_array( $descriptor )
+                || empty( $descriptor['class'] )
+                || empty( $descriptor['method'] )
+                || ! isset( $descriptor['priority'] )
+            ) {
+                continue;
+            }
+
+            $expected_class = ltrim( (string) $descriptor['class'], '\\' );
+            $class_matches  = $callback_class === $expected_class
+                || ( class_exists( $expected_class, false ) && is_a( $callback_class, $expected_class, true ) );
+
+            if (
+                $class_matches
+                && $callback_method === (string) $descriptor['method']
+                && $priority === (int) $descriptor['priority']
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -149,12 +288,10 @@ class LMSC_RSUM_Settings {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if ( isset( $_GET['action'] ) && 'clear_analytics' === $_GET['action'] ) {
             check_admin_referer( 'lmsc_rsum_clear_analytics' );
-            global $wpdb;
-            foreach ( [ 'lmsc_rsum_login_count', 'lmsc_rsum_last_login', 'lmsc_rsum_first_login', 'lmsc_rsum_migrated' ] as $key ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-                $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", $key ) );
+            if ( ! class_exists( 'LMSC_RSUM_Analytics' ) ) {
+                require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-analytics.php';
             }
-            wp_cache_flush();
+            LMSC_RSUM_Analytics::clear_tracking_data();
             wp_safe_redirect( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'analytics', 'cleared' => '1' ], admin_url( 'options-general.php' ) ) );
             exit;
         }
@@ -203,7 +340,7 @@ class LMSC_RSUM_Settings {
                             </span>
                         </h1>
                         <p>
-                            <?php esc_html_e( 'User menus, redirects, and avatars — all in one.', 'lmscrafter-user-menu-redirects' ); ?>
+                            <?php esc_html_e( 'Smart login/logout links and the right destination for every user.', 'lmscrafter-user-menu-redirects' ); ?>
                         </p>
                     </div>
                     <div class="lmsc-v5-header-actions">
@@ -230,6 +367,7 @@ class LMSC_RSUM_Settings {
                     <?php if ( $needs_options_form ) : ?>
                         <form method="post" action="options.php">
                             <?php settings_fields( 'lmsc_rsum_options_group' ); ?>
+                            <input type="hidden" name="lmsc_rsum_options[_lmsc_rsum_v5_form]" value="1" />
                     <?php endif; ?>
 
                     <?php

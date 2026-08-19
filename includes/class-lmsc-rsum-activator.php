@@ -36,7 +36,8 @@ class LMSC_RSUM_Activator {
         'login_redirect'         => '',
         'logout_redirect'        => '',
         'register_redirect'      => '',
-        'login_redirect_type'    => 'custom',
+        'login_redirect_type'    => 'home',
+        'logout_redirect_type'   => 'home',
         'first_login_redirect'   => '',
         'avatar_enabled'         => true,
         'dropdown_menu_enabled'  => false,
@@ -59,6 +60,10 @@ class LMSC_RSUM_Activator {
         'username_color'         => '',
         'hide_admin_bar_enabled' => false,
         'hide_admin_bar_roles'   => [],
+        'analytics_enabled'      => false,
+        'redirect_logging_enabled' => false,
+        'redirect_log_ip_enabled'  => false,
+        'redirect_log_retention_days' => 30,
         'custom_menu_items'      => [
             [
                 'type'   => 'dashboard',
@@ -121,13 +126,11 @@ class LMSC_RSUM_Activator {
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-redirect-log.php';
         LMSC_RSUM_Redirect_Log::create_table();
 
-        // Schedule daily pruning cron
-        if ( ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
+        // Schedule pruning only when redirect logging is enabled. New
+        // installations are privacy-first and opt in from Advanced settings.
+        if ( ! empty( self::$default_options['redirect_logging_enabled'] ) && ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
             wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
         }
-
-        // Clear any cached data
-        wp_cache_flush();
 
         // Set transient for welcome redirect
         set_transient( 'lmsc_rsum_activation_redirect', true, 30 );
@@ -148,9 +151,6 @@ class LMSC_RSUM_Activator {
         if ( $timestamp ) {
             wp_unschedule_event( $timestamp, 'lmsc_rsum_daily_log_prune' );
         }
-        
-        // Clear any cached data
-        wp_cache_flush();
     }
 
     /**

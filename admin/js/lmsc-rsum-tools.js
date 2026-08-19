@@ -65,9 +65,11 @@
         html += '<p style="margin:8px 0 4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#64748b;">' + T.i18n.evaluationChain + '</p>';
         html += '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">';
         (data.steps || []).forEach(function (s) {
-            var color = s.status === 'match' ? '#047857' : '#94a3b8';
-            var weight = s.status === 'match' ? '600' : '400';
-            var prefix = s.status === 'match' ? '✓ ' : '— ';
+            var isMatch = s.status === 'match';
+            var isInvalid = s.status === 'invalid';
+            var color = isMatch ? '#047857' : (isInvalid ? '#b45309' : '#64748b');
+            var weight = (isMatch || isInvalid) ? '600' : '400';
+            var prefix = isMatch ? '✓ ' : (isInvalid ? '! ' : '— ');
             html += '<li style="color:' + color + ';font-weight:' + weight + ';">' + prefix + escapeHtml(s.label) + ': ' + escapeHtml(s.detail || '') + '</li>';
         });
         html += '</ul></div>';
@@ -141,10 +143,18 @@
         }).done(function (resp) {
             $btn.prop('disabled', false).text(orig);
             if (resp && resp.success) {
-                alert(T.i18n.importSuccess);
+                var successData = resp.data;
+                var successMessage = successData && successData.message
+                    ? successData.message
+                    : (typeof successData === 'string' ? successData : T.i18n.importSuccess);
+                alert(successMessage);
                 location.reload();
             } else {
-                alert((resp && resp.data) || T.i18n.importFailed);
+                var errorData = resp && resp.data;
+                var errorMessage = errorData && errorData.message
+                    ? errorData.message
+                    : (typeof errorData === 'string' ? errorData : T.i18n.importFailed);
+                alert(errorMessage);
             }
         }).fail(function () {
             $btn.prop('disabled', false).text(orig);

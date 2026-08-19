@@ -5,6 +5,21 @@
     'use strict';
     var R = window.lmscRsumRules || {};
     if (!R.ajaxUrl) { return; }
+    var $rulesForm = $('#lmsc-rules-list-form');
+
+    function showRuleError(message) {
+        var $notice = $('.lmsc-rules-ajax-notice');
+        if (!$notice.length) {
+            $notice = $('<div class="notice notice-error inline lmsc-rules-ajax-notice" role="alert" tabindex="-1"><p></p></div>');
+            if ($rulesForm.length) {
+                $notice.insertBefore($rulesForm);
+            } else {
+                $notice.prependTo('.lmsc-v5-card-body').first();
+            }
+        }
+        $notice.find('p').text(message);
+        $notice.trigger('focus');
+    }
 
     /* ── Inline enable/disable ────────────────────────────────── */
     $(document).on('click', '.lmsc-rule-toggle', function (e) {
@@ -21,18 +36,23 @@
             enabled: next ? 1 : 0
         }).done(function (resp) {
             if (resp && resp.success) {
-                $a.data('current', next ? '1' : '0').text(next ? 'Disable' : 'Enable');
+                $a.data('current', next ? '1' : '0').text(next ? R.i18n.disable : R.i18n.enable);
                 var $pill = $a.closest('tr').find('.lmsc-rules-pill');
-                $pill.toggleClass('is-enabled', next).toggleClass('is-disabled', !next).text(next ? 'Enabled' : 'Disabled');
+                $pill.removeClass('is-incomplete is-draft').toggleClass('is-enabled', next).toggleClass('is-disabled', !next).text(next ? R.i18n.enabled : R.i18n.disabled);
             } else {
-                alert(R.i18n.saveError);
-                $a.text(current ? 'Disable' : 'Enable');
+                showRuleError((resp && resp.data && resp.data.message) || R.i18n.saveError);
+                $a.text(current ? R.i18n.disable : R.i18n.enable);
             }
-        }).fail(function () { alert(R.i18n.saveError); });
+        }).fail(function (xhr) {
+            var resp = xhr && xhr.responseJSON;
+            showRuleError((resp && resp.data && resp.data.message) || R.i18n.saveError);
+            $a.text(current ? R.i18n.disable : R.i18n.enable);
+        });
     });
 
     /* ── Drag-drop reorder ────────────────────────────────────── */
-    if ($.fn.sortable) {
+    var reorderEnabled = String($rulesForm.data('reorder-enabled')) === '1';
+    if ($.fn.sortable && reorderEnabled) {
         $('.wp-list-table tbody').sortable({
             items: '> tr',
             handle: 'td.column-order',
@@ -52,6 +72,19 @@
                     action: 'lmsc_rsum_rule_reorder',
                     nonce: R.nonce,
                     order: order
+                }).done(function (resp) {
+                    if (!resp || !resp.success) {
+                        alert((resp && resp.data && resp.data.message) || R.i18n.reorderError);
+                        window.location.reload();
+                        return;
+                    }
+                    $('.wp-list-table tbody tr').each(function (index) {
+                        $(this).find('.lmsc-rules-order-value').text((index + 1) * 10);
+                    });
+                }).fail(function (xhr) {
+                    var resp = xhr && xhr.responseJSON;
+                    alert((resp && resp.data && resp.data.message) || R.i18n.reorderError);
+                    window.location.reload();
                 });
             }
         });
@@ -59,52 +92,88 @@
 
     /* ── Dynamic condition value field on the edit screen ─────── */
     var $typeSelect = $('#condition_type');
+    var $valueRow = $('.lmsc-rules-value-row');
+    var $valueLabel = $('#lmsc-rules-value-label');
+    var $conditionHelp = $('#lmsc-rules-condition-help');
+    var $valueHelp = $('#lmsc-rules-value-help');
     if ($typeSelect.length) {
         $typeSelect.on('change', function () {
             var $opt = $typeSelect.find(':selected');
             var vt = $opt.data('value-type') || 'text';
-            renderValueField(vt);
+            updateValueGuidance($opt, vt);
+            renderValueField(vt, $opt);
+            toggleDirectionFields();
         });
         // Initial render in case the autocomplete fields need wiring up after page load.
+        var $initialOption = $typeSelect.find(':selected');
+        updateValueGuidance($initialOption, $initialOption.data('value-type') || 'text');
         attachAutocomplete($('.lmsc-rules-autocomplete'));
+        toggleDirectionFields();
     }
 
-    function renderValueField(valueType) {
+    function updateValueGuidance($option, valueType) {
+        var conditionHelp = $option.attr('data-condition-help') || '';
+        var valueLabel = $option.attr('data-value-label') || R.i18n.matchDetails;
+        var valueHelp = $option.attr('data-value-help') || R.i18n.matchHelp;
+
+        $conditionHelp.text(conditionHelp);
+        $valueLabel.text(valueLabel);
+        $valueHelp.text(valueHelp);
+        $valueRow.prop('hidden', valueType === 'none');
+    }
+
+    function toggleDirectionFields() {
+        var loginOnly = $typeSelect.val() === 'first_login';
+        var $logoutRow = $('.lmsc-rules-logout-row');
+        $logoutRow.prop('hidden', loginOnly);
+        $logoutRow.find('input[name="logout_url"]').prop('disabled', loginOnly);
+        $('.lmsc-rules-login-only-note').prop('hidden', !loginOnly);
+    }
+
+    function renderValueField(valueType, $option) {
         var $wrap = $('.lmsc-rules-value-field');
-        $wrap.empty();
+        var placeholder = ($option && $option.attr('data-value-placeholder')) || R.i18n.matchPlaceholder;
+        $wrap.attr('aria-busy', 'false').empty();
+        $('.lmsc-rules-field-error').remove();
 
         if (valueType === 'none') {
-            $wrap.append('<em class="lmsc-rules-muted">No value required for this condition.</em>');
+            $wrap.append($('<em class="lmsc-rules-muted" />').text(R.i18n.noValue));
             $wrap.append('<input type="hidden" name="condition_value" value="" />');
             return;
         }
         if (valueType === 'email') {
-            $wrap.append('<input type="email" name="condition_value" value="" class="regular-text" />');
+            $wrap.append(decorateValueControl($('<input type="email" id="condition_value" name="condition_value" value="" class="regular-text" required />'), placeholder));
             return;
         }
         if (valueType === 'select') {
             // Ask the server for the options (so any add-on can provide them).
-            $wrap.append('<select name="condition_value" disabled><option>Loading…</option></select>');
+            var $loading = decorateValueControl($('<select id="condition_value" name="condition_value" disabled required aria-busy="true" />'), '');
+            $loading.append($('<option value="" selected />').text(R.i18n.loadingChoices));
+            $wrap.attr('aria-busy', 'true').append($loading);
             $.post(R.ajaxUrl, {
                 action: 'lmsc_rsum_rule_value_options',
                 nonce: R.nonce,
                 condition_type: $typeSelect.val()
             }).done(function (resp) {
-                $wrap.empty();
+                $wrap.attr('aria-busy', 'false').empty();
                 if (!resp || !resp.success) {
-                    $wrap.append('<input type="text" name="condition_value" class="regular-text" />');
+                    showValueLoadError($wrap);
                     return;
                 }
-                var $sel = $('<select name="condition_value" />');
+                var $sel = decorateValueControl($('<select id="condition_value" name="condition_value" required />'), '');
                 var opts = resp.data.options || {};
                 if (!Object.keys(opts).length) {
-                    $sel.append('<option value="">(no options available)</option>');
+                    $sel.prop('disabled', true).append($('<option value="" selected />').text(R.i18n.noOptions));
                 } else {
+                    $sel.append($('<option value="" disabled selected />').text(placeholder));
                     Object.keys(opts).forEach(function (k) {
                         $('<option/>').val(k).text(opts[k]).appendTo($sel);
                     });
                 }
                 $wrap.append($sel);
+            }).fail(function () {
+                $wrap.attr('aria-busy', 'false').empty();
+                showValueLoadError($wrap);
             });
             return;
         }
@@ -113,18 +182,37 @@
                 'autocomplete_user'         : { placeholder: R.i18n.searchUser,     type: 'user' },
                 'autocomplete_product'      : { placeholder: R.i18n.searchProduct,  type: 'product' },
                 'autocomplete_course_ld'    : { placeholder: R.i18n.searchCourse,   type: 'course_ld' },
+                'autocomplete_group_ld'     : { placeholder: R.i18n.searchGroup,    type: 'group_ld' },
                 'autocomplete_course'       : { placeholder: R.i18n.searchCourse,   type: 'course' },
                 'autocomplete_edd_download' : { placeholder: R.i18n.searchDownload, type: 'edd_download' }
             };
             var meta = labelMap[valueType] || labelMap.autocomplete_user;
-            var $text = $('<input type="text" class="regular-text lmsc-rules-autocomplete" placeholder="' + meta.placeholder + '" data-source="' + valueType + '" />');
+            var $text = decorateValueControl($('<input type="text" id="condition_value" class="regular-text lmsc-rules-autocomplete" required />'), placeholder || meta.placeholder)
+                .attr('data-source', valueType);
             var $hidden = $('<input type="hidden" name="condition_value" value="" />');
             $wrap.append($text).append($hidden);
             attachAutocomplete($text);
             return;
         }
         // default text input
-        $wrap.append('<input type="text" name="condition_value" class="regular-text" />');
+        $wrap.append(decorateValueControl($('<input type="text" id="condition_value" name="condition_value" class="regular-text" required />'), placeholder));
+    }
+
+    function decorateValueControl($control, placeholder) {
+        $control.attr({
+            'aria-labelledby': 'lmsc-rules-value-label',
+            'aria-describedby': 'lmsc-rules-value-help'
+        });
+        if (placeholder) {
+            $control.attr('placeholder', placeholder);
+        }
+        return $control;
+    }
+
+    function showValueLoadError($wrap) {
+        $wrap.append(
+            $('<p class="lmsc-rules-field-error" role="alert" />').text(R.i18n.loadChoicesError)
+        );
     }
 
     function attachAutocomplete($inputs) {
@@ -133,6 +221,10 @@
             var $text = $(this);
             var source = $text.data('source');
             var $hidden = $text.next('input[name=condition_value]');
+            $text.on('input.lmscRuleValue', function () {
+                $hidden.val('');
+                $text[0].setCustomValidity('');
+            });
             $text.autocomplete({
                 minLength: 2,
                 source: function (request, response) {
@@ -141,6 +233,7 @@
                     if (source === 'autocomplete_user')      { action = 'lmsc_rsum_search_users'; }
                     else if (source === 'autocomplete_product') { action = 'lmsc_rsum_search_products'; }
                     else if (source === 'autocomplete_course_ld') { action = 'lmsc_rsum_search_courses'; extra.type = 'sfwd-courses'; }
+                    else if (source === 'autocomplete_group_ld') { action = 'lmsc_rsum_search_courses'; extra.type = 'groups'; }
                     else if (source === 'autocomplete_course') { action = 'lmsc_rsum_search_courses'; extra.type = 'course'; }
                     else if (source === 'autocomplete_edd_download') { action = 'lmsc_rsum_search_edd_downloads'; }
                     else { response([]); return; }
@@ -157,11 +250,30 @@
                 select: function (e, ui) {
                     $text.val(ui.item.label);
                     $hidden.val(ui.item.id);
+                    $text[0].setCustomValidity('');
                     return false;
                 }
             });
         });
     }
+
+    $(document).on('submit', '.lmsc-rules-form', function (e) {
+        var invalid = false;
+        $(this).find('.lmsc-rules-autocomplete').each(function () {
+            var $text = $(this);
+            var selectedValue = $text.next('input[name=condition_value]').val();
+            if ($text.val().trim() && !selectedValue) {
+                this.setCustomValidity(R.i18n.selectValue);
+                this.reportValidity();
+                invalid = true;
+                return false;
+            }
+            this.setCustomValidity('');
+        });
+        if (invalid) {
+            e.preventDefault();
+        }
+    });
 
     /* ── Reliable confirmation modal ─────────────────────────────
      *
@@ -255,6 +367,42 @@
     });
 
     window.lmscConfirm = lmscConfirm;
+
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || form.id !== 'lmsc-rules-list-form' || form.dataset.lmscBulkConfirmed === '1') {
+            if (form && form.dataset) {
+                form.dataset.lmscBulkConfirmed = '';
+            }
+            return;
+        }
+
+        var topAction = form.querySelector('select[name="action"]');
+        var bottomAction = form.querySelector('select[name="action2"]');
+        var action = topAction && topAction.value !== '-1' ? topAction.value : (bottomAction ? bottomAction.value : '-1');
+        if (action !== 'delete') {
+            return;
+        }
+
+        e.preventDefault();
+        lmscConfirm({
+            title: R.i18n.bulkDeleteTitle,
+            message: R.i18n.confirmBulk,
+            confirmLabel: R.i18n.deleteSelected,
+            cancelLabel: R.i18n.cancel,
+            danger: true
+        }).then(function (confirmed) {
+            if (!confirmed) {
+                return;
+            }
+            form.dataset.lmscBulkConfirmed = '1';
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        });
+    });
 
     // ── Auto-intercept: any link with [data-lmsc-confirm] or .lmsc-confirm-delete
     // (or the legacy WP row-action ".submitdelete" inside our rules table).

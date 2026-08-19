@@ -23,6 +23,51 @@ if ( ! defined( 'ABSPATH' ) ) {
 class LMSC_RSUM_Analytics {
 
     /**
+     * Determine whether login analytics collection is enabled.
+     *
+     * Existing installations did not have an explicit setting, so an absent
+     * key keeps the historical enabled behaviour. New installs can store an
+     * explicit false value, and integrators can override the result by filter.
+     *
+     * @since 5.5.0
+     * @return bool
+     */
+    public static function is_tracking_enabled(): bool {
+        $options = get_option( 'lmsc_rsum_options', [] );
+        $options = is_array( $options ) ? $options : [];
+        $enabled = array_key_exists( 'analytics_enabled', $options )
+            ? (bool) $options['analytics_enabled']
+            : true;
+
+        /**
+         * Filters whether login analytics are collected.
+         *
+         * @since 5.5.0
+         * @param bool                 $enabled Whether collection is enabled.
+         * @param array<string, mixed> $options Stored plugin options.
+         */
+        return (bool) apply_filters( 'lmsc_rsum_analytics_tracking_enabled', $enabled, $options );
+    }
+
+    /**
+     * Capability required to view and manage user analytics.
+     *
+     * @since 5.5.0
+     * @return string
+     */
+    public static function get_analytics_capability(): string {
+        /**
+         * Filters the capability required to view and manage login analytics.
+         *
+         * @since 5.5.0
+         * @param string $capability Required capability.
+         */
+        $capability = (string) apply_filters( 'lmsc_rsum_analytics_capability', 'manage_options' );
+
+        return $capability !== '' ? $capability : 'manage_options';
+    }
+
+    /**
      * Track user login.
      *
      * Called on wp_login hook to record login data.
@@ -33,6 +78,10 @@ class LMSC_RSUM_Analytics {
      * @return void
      */
     public function track_user_login( string $user_login, \WP_User $user ): void {
+        if ( ! self::is_tracking_enabled() ) {
+            return;
+        }
+
         $user_id = $user->ID;
         $now = time();
 
@@ -229,6 +278,10 @@ class LMSC_RSUM_Analytics {
      * @return void
      */
     public function render_dashboard_widget(): void {
+        if ( ! current_user_can( self::get_analytics_capability() ) ) {
+            return;
+        }
+
         $stats = $this->get_dashboard_stats();
         ?>
         <div class="lmsc-rsum-dashboard-widget">
@@ -275,6 +328,10 @@ class LMSC_RSUM_Analytics {
      * @return void
      */
     public function add_dashboard_widget(): void {
+        if ( ! self::is_tracking_enabled() || ! current_user_can( self::get_analytics_capability() ) ) {
+            return;
+        }
+
         wp_add_dashboard_widget(
             'lmsc_rsum_analytics_widget',
             __( '👤 User Login Analytics', 'lmscrafter-user-menu-redirects' ),
@@ -319,7 +376,7 @@ class LMSC_RSUM_Analytics {
     public function ajax_load_analytics(): void {
         check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
 
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( self::get_analytics_capability() ) ) {
             wp_send_json_error( 'Unauthorized', 403 );
         }
 
@@ -355,26 +412,60 @@ class LMSC_RSUM_Analytics {
     public function ajax_clear_logs(): void {
         check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
 
-        if ( ! current_user_can( 'manage_options' ) ) {
+        if ( ! current_user_can( self::get_analytics_capability() ) ) {
             wp_send_json_error( 'Unauthorized', 403 );
         }
 
+        self::clear_tracking_data();
+
+        wp_send_json_success( [ 'message' => __( 'All analytics data has been cleared.', 'lmscrafter-user-menu-redirects' ) ] );
+    }
+
+    /**
+     * Clear login analytics without touching first-login routing state.
+     *
+     * The migration marker is deliberately retained so clearing current data
+     * cannot cause legacy data to be imported again on a later login.
+     *
+     * @since 5.5.0
+     * @return int Number of user-meta rows deleted.
+     */
+    public static function clear_tracking_data(): int {
         global $wpdb;
 
         $meta_keys = [
             'lmsc_rsum_login_count',
             'lmsc_rsum_last_login',
-            'lmsc_rsum_first_login',
-            'lmsc_rsum_migrated',
+            'rsum_login_count',
+            'rsum_last_login',
         ];
+        // Capture affected users before deletion so only their meta caches are invalidated.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $user_ids = $wpdb->get_col(
+            $wpdb->prepare(
+                "SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE meta_key IN (%s, %s, %s, %s)",
+                $meta_keys[0],
+                $meta_keys[1],
+                $meta_keys[2],
+                $meta_keys[3]
+            )
+        );
 
-        foreach ( $meta_keys as $key ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-            $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key = %s", $key ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $deleted = $wpdb->query(
+            $wpdb->prepare(
+                "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN (%s, %s, %s, %s)",
+                $meta_keys[0],
+                $meta_keys[1],
+                $meta_keys[2],
+                $meta_keys[3]
+            )
+        );
+
+        foreach ( $user_ids as $user_id ) {
+            wp_cache_delete( (int) $user_id, 'user_meta' );
         }
 
-        wp_cache_flush();
-
-        wp_send_json_success( [ 'message' => __( 'All analytics data has been cleared.', 'lmscrafter-user-menu-redirects' ) ] );
+        return false === $deleted ? 0 : (int) $deleted;
     }
 }

@@ -17,6 +17,22 @@
     gap: 0;
 }
 
+/* Device visibility stays cache-safe by rendering both variants and allowing
+ * the browser viewport to choose which one is visible. */
+.lmsc-rsum-only-mobile {
+    display: none !important;
+}
+
+@media (max-width: 782px) {
+    .lmsc-rsum-only-mobile {
+        display: list-item !important;
+    }
+
+    .lmsc-rsum-only-desktop {
+        display: none !important;
+    }
+}
+
 /* Base avatar styles - specific styling comes from dynamic inline CSS */
 .rsum-avatar-item .rsum-avatar {
     object-fit: cover;
@@ -165,7 +181,7 @@
     }
 }
 
-/* Online indicator (optional enhancement) */
+/* Signed-in indicator (optional enhancement) */
 .rsum-avatar-item.rsum-online .rsum-avatar::after {
     content: '';
     position: absolute;

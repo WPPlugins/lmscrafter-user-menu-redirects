@@ -329,15 +329,15 @@ class LMSC_RSUM_Menu_Visibility {
                     break;
 
                 case 'device_mobile':
-                    if ( ! wp_is_mobile() ) {
-                        $should_hide = true;
-                    }
+                    // Device visibility is presentation, not authorization.
+                    // Keep both variants in cached HTML and let CSS choose at
+                    // the client instead of varying server output on a user
+                    // agent heuristic that page caches commonly ignore.
+                    $item->classes = array_merge( (array) $item->classes, [ 'lmsc-rsum-only-mobile' ] );
                     break;
 
                 case 'device_desktop':
-                    if ( wp_is_mobile() ) {
-                        $should_hide = true;
-                    }
+                    $item->classes = array_merge( (array) $item->classes, [ 'lmsc-rsum-only-desktop' ] );
                     break;
 
             }

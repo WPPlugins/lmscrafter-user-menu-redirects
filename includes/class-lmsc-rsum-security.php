@@ -22,6 +22,55 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class LMSC_RSUM_Security {
 
+    /** Built-in placeholders that expand to a complete URL rather than a path value. */
+    const URL_BASE_PLACEHOLDERS = [ '{{home_url}}', '{{site_url}}', '{{website_url}}' ];
+
+    /**
+     * Sanitize an HTTP(S) redirect template without destroying {{placeholders}}.
+     *
+     * @since 5.5.0
+     */
+    public static function sanitize_redirect_template( string $url ): string {
+        $url = trim( $url );
+        if ( '' === $url ) {
+            return '';
+        }
+
+        preg_match_all( '/\{\{[a-z][a-z0-9_]*\}\}/i', $url, $matches );
+        $protect = [];
+        $restore = [];
+        foreach ( array_values( array_unique( $matches[0] ?? [] ) ) as $index => $placeholder ) {
+            $is_base  = in_array( strtolower( $placeholder ), self::URL_BASE_PLACEHOLDERS, true )
+                && 0 === strpos( $url, $placeholder );
+            $sentinel = $is_base
+                ? 'https://lmsc-rsum-placeholder-' . $index . '.invalid'
+                : 'lmsc-rsum-placeholder-' . $index;
+            $protect[ $placeholder ] = $sentinel;
+            $restore[ $sentinel ]    = $placeholder;
+        }
+
+        $sanitized = esc_url_raw( strtr( $url, $protect ), [ 'http', 'https' ] );
+        return '' === $sanitized ? '' : strtr( $sanitized, $restore );
+    }
+
+    /**
+     * Expand redirect placeholders, keeping URL-base values intact and
+     * encoding user-controlled values for safe use in a path or query.
+     *
+     * @param array<string,mixed> $replacements Placeholder => value pairs.
+     * @since 5.5.0
+     */
+    public static function expand_redirect_template( string $url, array $replacements ): string {
+        foreach ( $replacements as $placeholder => $value ) {
+            $placeholder = (string) $placeholder;
+            $value       = (string) $value;
+            $is_base     = in_array( strtolower( $placeholder ), self::URL_BASE_PLACEHOLDERS, true )
+                && 0 === strpos( $url, $placeholder );
+            $url = str_replace( $placeholder, $is_base ? $value : rawurlencode( $value ), $url );
+        }
+        return $url;
+    }
+
     /**
      * Check if current request is rate limited.
      *

@@ -8,8 +8,12 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// This view is required from a class method; its variables are method-local.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+
 $has_backup = class_exists( 'LMSC_RSUM_Migration' ) && LMSC_RSUM_Migration::get_backup_exists();
-$export_json = wp_json_encode( get_option( 'lmsc_rsum_options', [] ), JSON_PRETTY_PRINT );
+$export_payload = LMSC_RSUM_Admin::build_export_payload();
+$export_json    = wp_json_encode( $export_payload, JSON_PRETTY_PRINT );
 ?>
 <div class="lmsc-v5-tools">
 
@@ -34,7 +38,7 @@ $export_json = wp_json_encode( get_option( 'lmsc_rsum_options', [] ), JSON_PRETT
     <div class="lmsc-v5-card">
         <div class="lmsc-v5-card-header"><h3><span class="dashicons dashicons-download"></span> <?php esc_html_e( 'Export settings', 'lmscrafter-user-menu-redirects' ); ?></h3></div>
         <div class="lmsc-v5-card-body">
-            <p class="description" style="margin-top:0"><?php esc_html_e( 'Download your global settings as JSON. (Unified rules are stored separately and can be re-created on a new site by importing v4 settings then re-running the migration.)', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p class="description" style="margin-top:0"><?php esc_html_e( 'Download one versioned JSON file containing all plugin settings and every unified redirect rule.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <textarea id="rsum-export-data" readonly rows="4" style="width:100%;font-family:monospace;font-size:12px;background:#f8fafc;border:1px solid var(--v5-border);border-radius:8px;padding:8px;"><?php echo esc_textarea( $export_json ); ?></textarea>
             <p>
                 <button type="button" id="rsum-download-settings" class="button button-primary"><?php esc_html_e( 'Download JSON', 'lmscrafter-user-menu-redirects' ); ?></button>
@@ -47,6 +51,7 @@ $export_json = wp_json_encode( get_option( 'lmsc_rsum_options', [] ), JSON_PRETT
     <div class="lmsc-v5-card">
         <div class="lmsc-v5-card-header"><h3><span class="dashicons dashicons-upload"></span> <?php esc_html_e( 'Import settings', 'lmscrafter-user-menu-redirects' ); ?></h3></div>
         <div class="lmsc-v5-card-body">
+            <p class="description" style="margin-top:0"><?php esc_html_e( 'Imports current full exports and older settings-only JSON files. A legacy import is migrated into unified rules automatically.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <textarea id="rsum-import-data" rows="4" placeholder="<?php esc_attr_e( 'Paste JSON here…', 'lmscrafter-user-menu-redirects' ); ?>" style="width:100%;font-family:monospace;font-size:12px;border:1px solid var(--v5-border);border-radius:8px;padding:8px;"></textarea>
             <p>
                 <button type="button" id="rsum-import-settings" class="button button-primary"><?php esc_html_e( 'Import', 'lmscrafter-user-menu-redirects' ); ?></button>

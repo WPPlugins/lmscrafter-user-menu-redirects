@@ -40,6 +40,22 @@ class LMSC_RSUM_Redirect_Log {
     const DEFAULT_RETENTION_DAYS = 30;
 
     /**
+     * Current redirect-log table schema version.
+     *
+     * @since 5.5.0
+     * @var string
+     */
+    const SCHEMA_VERSION = '1.0.0';
+
+    /**
+     * Option storing the installed redirect-log schema version.
+     *
+     * @since 5.5.0
+     * @var string
+     */
+    const SCHEMA_OPTION = 'lmsc_rsum_redirect_log_schema_version';
+
+    /**
      * Create the redirect log database table.
      *
      * Called on plugin activation and version upgrade.
@@ -48,9 +64,52 @@ class LMSC_RSUM_Redirect_Log {
      * @return void
      */
     public static function create_table(): void {
+        self::maybe_upgrade_schema( true );
+    }
+
+    /**
+     * Install or upgrade the redirect-log table when required.
+     *
+     * This method is safe to call on every plugin upgrade. The public helper
+     * lets bootstrap code repair a missing table even when the plugin version
+     * option itself is already current.
+     *
+     * @since 5.5.0
+     * @param bool $force Run dbDelta even when the stored schema is current.
+     * @return bool Whether the table exists at the current schema version.
+     */
+    public static function maybe_upgrade_schema( bool $force = false ): bool {
+        $installed_version = (string) get_option( self::SCHEMA_OPTION, '' );
+
+        if (
+            ! $force
+            && self::table_exists()
+            && version_compare( $installed_version, self::SCHEMA_VERSION, '>=' )
+        ) {
+            return true;
+        }
+
+        self::run_schema_update();
+
+        if ( ! self::table_exists() ) {
+            return false;
+        }
+
+        update_option( self::SCHEMA_OPTION, self::SCHEMA_VERSION, false );
+
+        return true;
+    }
+
+    /**
+     * Run the idempotent dbDelta schema operation.
+     *
+     * @since 5.5.0
+     * @return void
+     */
+    private static function run_schema_update(): void {
         global $wpdb;
 
-        $table_name      = $wpdb->prefix . self::TABLE_NAME;
+        $table_name      = self::get_table_name();
         $charset_collate = $wpdb->get_charset_collate();
 
         $sql = "CREATE TABLE $table_name (
@@ -75,6 +134,87 @@ class LMSC_RSUM_Redirect_Log {
     }
 
     /**
+     * Get the current site's full redirect-log table name.
+     *
+     * @since 5.5.0
+     * @return string
+     */
+    public static function get_table_name(): string {
+        global $wpdb;
+
+        return $wpdb->prefix . self::TABLE_NAME;
+    }
+
+    /**
+     * Determine whether the current site's redirect-log table exists.
+     *
+     * @since 5.5.0
+     * @return bool
+     */
+    public static function table_exists(): bool {
+        global $wpdb;
+
+        $table_name = self::get_table_name();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $found = $wpdb->get_var(
+            $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table_name ) )
+        );
+
+        return $found === $table_name;
+    }
+
+    /**
+     * Determine whether redirect activity logging is enabled.
+     *
+     * Missing settings retain the historic enabled behaviour for existing
+     * installations. Storing an explicit false value stops future collection.
+     *
+     * @since 5.5.0
+     * @return bool
+     */
+    public static function is_logging_enabled(): bool {
+        $options = get_option( 'lmsc_rsum_options', [] );
+        $options = is_array( $options ) ? $options : [];
+        $enabled = array_key_exists( 'redirect_logging_enabled', $options )
+            ? (bool) $options['redirect_logging_enabled']
+            : true;
+
+        /**
+         * Filters whether redirect events are written to the activity log.
+         *
+         * @since 5.5.0
+         * @param bool                 $enabled Whether logging is enabled.
+         * @param array<string, mixed> $options Stored plugin options.
+         */
+        return (bool) apply_filters( 'lmsc_rsum_redirect_logging_enabled', $enabled, $options );
+    }
+
+    /**
+     * Determine whether anonymized request IPs may be stored.
+     *
+     * IP collection now requires an explicit opt-in. Redirect logging remains
+     * useful without this field, and existing rows are left untouched.
+     *
+     * @since 5.5.0
+     * @return bool
+     */
+    public static function is_ip_logging_enabled(): bool {
+        $options = get_option( 'lmsc_rsum_options', [] );
+        $options = is_array( $options ) ? $options : [];
+        $enabled = ! empty( $options['redirect_log_ip_enabled'] );
+
+        /**
+         * Filters whether anonymized request IPs may be stored in redirect logs.
+         *
+         * @since 5.5.0
+         * @param bool                 $enabled Whether IP logging is enabled.
+         * @param array<string, mixed> $options Stored plugin options.
+         */
+        return (bool) apply_filters( 'lmsc_rsum_redirect_log_ip_enabled', $enabled, $options );
+    }
+
+    /**
      * Log a redirect event.
      *
      * @since 4.0.0
@@ -89,35 +229,30 @@ class LMSC_RSUM_Redirect_Log {
      *     @type string $destination_url The final redirect URL.
      *     @type string $source         'wp-login', 'woocommerce', 'memberpress'.
      * }
-     * @return void
+     * @return bool Whether the event was written.
      */
-    public static function log( array $data ): void {
+    public static function log( array $data ): bool {
         global $wpdb;
 
-        $table_name = $wpdb->prefix . self::TABLE_NAME;
-
-        // Check the table exists before writing
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $table_exists = $wpdb->get_var(
-            $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name )
-        );
-
-        if ( $table_exists !== $table_name ) {
-            return; // Table not yet created — silently skip
+        if ( ! self::is_logging_enabled() ) {
+            return false;
         }
 
-        // Anonymize IP if possible (store last octet as 0)
+        $table_name = self::get_table_name();
+
+        // Repair an interrupted/missing install on the first real write.
+        if ( ! self::table_exists() && ! self::maybe_upgrade_schema( true ) ) {
+            return false;
+        }
+
+        // IP collection is opt-in and is anonymized before storage.
         $ip = '';
-        if ( ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
-            $ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) );
-            // Privacy: mask last octet for GDPR compliance
-            if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
-                $ip = preg_replace( '/\.\d+$/', '.0', $ip );
-            }
+        if ( self::is_ip_logging_enabled() && ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
+            $ip = self::anonymize_ip( sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) );
         }
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-        $wpdb->insert(
+        $inserted = $wpdb->insert(
             $table_name,
             [
                 'user_id'         => absint( $data['user_id'] ?? 0 ),
@@ -132,6 +267,35 @@ class LMSC_RSUM_Redirect_Log {
             ],
             [ '%d', '%s', '%s', '%s', '%s', '%s', '%s', '%s', '%s' ]
         );
+
+        return false !== $inserted;
+    }
+
+    /**
+     * Anonymize an IPv4 or IPv6 address.
+     *
+     * IPv4 is reduced to /24 and IPv6 to /48. Invalid input is discarded.
+     *
+     * @since 5.5.0
+     * @param string $ip Raw IP address.
+     * @return string Anonymized IP, or an empty string for invalid input.
+     */
+    private static function anonymize_ip( string $ip ): string {
+        if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+            return (string) preg_replace( '/\.\d+$/', '.0', $ip );
+        }
+
+        if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+            $packed = inet_pton( $ip );
+            if ( false !== $packed ) {
+                $anonymized = substr( $packed, 0, 6 ) . str_repeat( "\0", 10 );
+                $rendered   = inet_ntop( $anonymized );
+
+                return false === $rendered ? '' : $rendered;
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -144,7 +308,15 @@ class LMSC_RSUM_Redirect_Log {
     public static function get_entries( array $args = [] ): array {
         global $wpdb;
 
-        $table_name = $wpdb->prefix . self::TABLE_NAME;
+        $table_name = self::get_table_name();
+
+        if ( ! self::table_exists() ) {
+            return [
+                'items' => [],
+                'total' => 0,
+                'pages' => 0,
+            ];
+        }
 
         $defaults = [
             'per_page'       => 20,
@@ -189,6 +361,9 @@ class LMSC_RSUM_Redirect_Log {
         $offset   = max( 0, ( (int) $args['page'] - 1 ) * (int) $args['per_page'] );
         $per_page = max( 1, (int) $args['per_page'] );
 
+        // Table/WHERE fragments are composed only from the trusted WordPress
+        // prefix and the fixed predicates above; every external value is prepared.
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter
         // Count total
         $count_sql = "SELECT COUNT(*) FROM {$table_name} {$where_sql}";
         if ( ! empty( $values ) ) {
@@ -205,6 +380,7 @@ class LMSC_RSUM_Redirect_Log {
         $prepared_sql   = $wpdb->prepare( $select_sql, $query_values );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $items          = $wpdb->get_results( $prepared_sql, ARRAY_A );
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter
 
         return [
             'items' => is_array( $items ) ? $items : [],
@@ -222,14 +398,9 @@ class LMSC_RSUM_Redirect_Log {
     public static function get_stats(): array {
         global $wpdb;
 
-        $table_name = $wpdb->prefix . self::TABLE_NAME;
+        $table_name = self::get_table_name();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        $table_exists = $wpdb->get_var(
-            $wpdb->prepare( 'SHOW TABLES LIKE %s', $table_name )
-        );
-
-        if ( $table_exists !== $table_name ) {
+        if ( ! self::table_exists() ) {
             return [
                 'total_entries'   => 0,
                 'logins_today'    => 0,
@@ -240,6 +411,10 @@ class LMSC_RSUM_Redirect_Log {
         }
 
         $today = current_time( 'Y-m-d' );
+
+        // The table identifier is the trusted WordPress prefix plus a fixed suffix.
+        // Values in variable predicates are passed through $wpdb->prepare().
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table_name}" );
@@ -267,6 +442,7 @@ class LMSC_RSUM_Redirect_Log {
             "SELECT COUNT(DISTINCT user_id) FROM {$table_name} WHERE created_at >= %s",
             $week_ago . ' 00:00:00'
         ) );
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return [
             'total_entries'   => $total,
@@ -288,7 +464,17 @@ class LMSC_RSUM_Redirect_Log {
     public static function prune_old_entries(): void {
         global $wpdb;
 
-        $table_name = $wpdb->prefix . self::TABLE_NAME;
+        if ( ! self::table_exists() ) {
+            return;
+        }
+
+        $table_name = self::get_table_name();
+
+        $options = get_option( 'lmsc_rsum_options', [] );
+        $options = is_array( $options ) ? $options : [];
+        $configured_retention = isset( $options['redirect_log_retention_days'] )
+            ? min( 365, max( 1, absint( $options['redirect_log_retention_days'] ) ) )
+            : self::DEFAULT_RETENTION_DAYS;
 
         /**
          * Filters the number of days to retain redirect log entries.
@@ -296,15 +482,19 @@ class LMSC_RSUM_Redirect_Log {
          * @since 4.0.0
          * @param int $days Retention period in days. Default 30.
          */
-        $retention_days = (int) apply_filters( 'lmsc_rsum_redirect_log_retention_days', self::DEFAULT_RETENTION_DAYS );
+        $retention_days = (int) apply_filters( 'lmsc_rsum_redirect_log_retention_days', $configured_retention );
+        $retention_days = min( 365, max( 1, $retention_days ) );
 
         $cutoff = gmdate( 'Y-m-d H:i:s', strtotime( "-{$retention_days} days" ) );
 
+        // The table identifier is the trusted WordPress prefix plus a fixed suffix.
+        // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $wpdb->query( $wpdb->prepare(
             "DELETE FROM {$table_name} WHERE created_at < %s",
             $cutoff
         ) );
+        // phpcs:enable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
     }
 
     /**
@@ -316,9 +506,14 @@ class LMSC_RSUM_Redirect_Log {
     public static function clear_all(): bool {
         global $wpdb;
 
-        $table_name = $wpdb->prefix . self::TABLE_NAME;
+        if ( ! self::table_exists() ) {
+            return true;
+        }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        $table_name = self::get_table_name();
+
+        // The table identifier is the trusted WordPress prefix plus a fixed suffix.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         return false !== $wpdb->query( "TRUNCATE TABLE {$table_name}" );
     }
 

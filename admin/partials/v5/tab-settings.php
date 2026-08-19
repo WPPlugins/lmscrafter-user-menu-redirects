@@ -12,8 +12,17 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+// This view is required from a class method; its variables are method-local.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+
 $o = is_array( $this->options ) ? $this->options : [];
 $roles = wp_roles()->get_names();
+$role_definitions = wp_roles()->roles;
+$destination_pages = get_pages( [
+    'post_status' => 'publish',
+    'sort_column' => 'post_title',
+    'sort_order'  => 'ASC',
+] );
 
 // Avatar defaults — merge into $o so the form has values even on a fresh install.
 $avatar_defaults = [
@@ -49,11 +58,18 @@ foreach ( $avatar_defaults as $k => $v ) {
                 <th scope="row"><?php esc_html_e( 'After login', 'lmscrafter-user-menu-redirects' ); ?></th>
                 <td>
                     <fieldset class="lmsc-v5-radio-group">
+                        <label><input type="radio" name="lmsc_rsum_options[login_redirect_type]" value="default"  <?php checked( $o['login_redirect_type'] ?? '', 'default' ); ?>><?php esc_html_e( 'WordPress default', 'lmscrafter-user-menu-redirects' ); ?></label>
                         <label><input type="radio" name="lmsc_rsum_options[login_redirect_type]" value="custom"   <?php checked( $o['login_redirect_type'] ?? 'custom', 'custom' ); ?>><?php esc_html_e( 'A specific page', 'lmscrafter-user-menu-redirects' ); ?></label>
                         <label><input type="radio" name="lmsc_rsum_options[login_redirect_type]" value="home"     <?php checked( $o['login_redirect_type'] ?? '', 'home' ); ?>><?php esc_html_e( 'Home page', 'lmscrafter-user-menu-redirects' ); ?></label>
                         <label><input type="radio" name="lmsc_rsum_options[login_redirect_type]" value="referrer" <?php checked( $o['login_redirect_type'] ?? '', 'referrer' ); ?>><?php esc_html_e( 'Page they came from', 'lmscrafter-user-menu-redirects' ); ?></label>
                     </fieldset>
-                    <input type="url" name="lmsc_rsum_options[login_redirect]" value="<?php echo esc_attr( $o['login_redirect'] ?? '' ); ?>" class="regular-text" style="margin-top:8px;" placeholder="https://example.com/dashboard/" />
+                    <input type="url" name="lmsc_rsum_options[login_redirect]" value="<?php echo esc_attr( $o['login_redirect'] ?? '' ); ?>" class="regular-text" style="margin-top:8px;" placeholder="https://example.com/dashboard/" list="lmsc-rsum-login-pages" />
+                    <datalist id="lmsc-rsum-login-pages">
+                        <?php foreach ( $destination_pages as $page ) : ?>
+                            <option value="<?php echo esc_url( get_permalink( $page ) ); ?>"><?php echo esc_html( get_the_title( $page ) ); ?></option>
+                        <?php endforeach; ?>
+                    </datalist>
+                    <p class="description"><?php esc_html_e( 'For a specific page, start typing its title or paste any complete URL.', 'lmscrafter-user-menu-redirects' ); ?></p>
                 </td>
             </tr>
             <tr>
@@ -64,7 +80,13 @@ foreach ( $avatar_defaults as $k => $v ) {
                         <label><input type="radio" name="lmsc_rsum_options[logout_redirect_type]" value="home"   <?php checked( $o['logout_redirect_type'] ?? '', 'home' ); ?>><?php esc_html_e( 'Home page', 'lmscrafter-user-menu-redirects' ); ?></label>
                         <label><input type="radio" name="lmsc_rsum_options[logout_redirect_type]" value="login"  <?php checked( $o['logout_redirect_type'] ?? '', 'login' ); ?>><?php esc_html_e( 'Login page', 'lmscrafter-user-menu-redirects' ); ?></label>
                     </fieldset>
-                    <input type="url" name="lmsc_rsum_options[logout_redirect]" value="<?php echo esc_attr( $o['logout_redirect'] ?? '' ); ?>" class="regular-text" style="margin-top:8px;" placeholder="<?php echo esc_attr( home_url( '/' ) ); ?>" />
+                    <input type="url" name="lmsc_rsum_options[logout_redirect]" value="<?php echo esc_attr( $o['logout_redirect'] ?? '' ); ?>" class="regular-text" style="margin-top:8px;" placeholder="<?php echo esc_attr( home_url( '/' ) ); ?>" list="lmsc-rsum-logout-pages" />
+                    <datalist id="lmsc-rsum-logout-pages">
+                        <?php foreach ( $destination_pages as $page ) : ?>
+                            <option value="<?php echo esc_url( get_permalink( $page ) ); ?>"><?php echo esc_html( get_the_title( $page ) ); ?></option>
+                        <?php endforeach; ?>
+                    </datalist>
+                    <p class="description"><?php esc_html_e( 'For a specific page, start typing its title or paste any complete URL.', 'lmscrafter-user-menu-redirects' ); ?></p>
                 </td>
             </tr>
             <tr>
@@ -82,8 +104,7 @@ foreach ( $avatar_defaults as $k => $v ) {
     <div class="lmsc-v5-card-header"><h3><span class="dashicons dashicons-menu"></span> <?php esc_html_e( 'Menu integration', 'lmscrafter-user-menu-redirects' ); ?></h3></div>
     <div class="lmsc-v5-card-body">
         <p class="description" style="margin-bottom:14px;">
-            <?php esc_html_e( 'Add Login / Logout / Register / Profile / Avatar / Username items via', 'lmscrafter-user-menu-redirects' ); ?>
-            <a href="<?php echo esc_url( admin_url( 'nav-menus.php' ) ); ?>"><?php esc_html_e( 'Appearance → Menus', 'lmscrafter-user-menu-redirects' ); ?></a>.
+            <?php esc_html_e( 'Add smart Login / Logout / Register / Profile / Avatar / Username items in Appearance → Menus or as Navigation Link variations in the Site Editor.', 'lmscrafter-user-menu-redirects' ); ?>
         </p>
         <table class="form-table" role="presentation">
             <tr>
@@ -101,7 +122,7 @@ foreach ( $avatar_defaults as $k => $v ) {
     </div>
     <div class="lmsc-v5-card-body">
         <p class="description" style="margin-bottom:14px;">
-            <?php esc_html_e( 'Polish the menu avatar — shape, border, hover, online status. Changes appear live in the preview on the right.', 'lmscrafter-user-menu-redirects' ); ?>
+            <?php esc_html_e( 'Polish the menu avatar — shape, border, hover, and an optional signed-in indicator. Changes appear live in the preview on the right.', 'lmscrafter-user-menu-redirects' ); ?>
         </p>
 
         <div class="lmsc-avatar-grid">
@@ -227,10 +248,10 @@ foreach ( $avatar_defaults as $k => $v ) {
                     </select>
                 </div>
 
-                <!-- Online indicator -->
+                <!-- Signed-in indicator -->
                 <div class="lmsc-avatar-row lmsc-avatar-row-2col">
                     <div>
-                        <span class="lmsc-avatar-label"><?php esc_html_e( 'Online status dot', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <span class="lmsc-avatar-label"><?php esc_html_e( 'Signed-in status dot', 'lmscrafter-user-menu-redirects' ); ?></span>
                         <select name="lmsc_rsum_options[avatar_online_indicator]" data-av="online">
                             <option value="none" <?php selected( $o['avatar_online_indicator'], 'none' ); ?>><?php esc_html_e( 'Hide', 'lmscrafter-user-menu-redirects' ); ?></option>
                             <option value="dot"  <?php selected( $o['avatar_online_indicator'], 'dot' ); ?>><?php esc_html_e( 'Show coloured dot', 'lmscrafter-user-menu-redirects' ); ?></option>
@@ -301,7 +322,7 @@ foreach ( $avatar_defaults as $k => $v ) {
                         <?php
                         $saved = (array) ( $o['hide_admin_bar_roles'] ?? [] );
                         foreach ( $roles as $rk => $rn ) :
-                            if ( 'administrator' === $rk ) continue; ?>
+                            if ( ! empty( $role_definitions[ $rk ]['capabilities']['manage_options'] ) ) continue; ?>
                             <label><input type="checkbox" name="lmsc_rsum_options[hide_admin_bar_roles][]" value="<?php echo esc_attr( $rk ); ?>" <?php checked( in_array( $rk, $saved, true ) ); ?>> <?php echo esc_html( translate_user_role( $rn ) ); ?></label>
                         <?php endforeach; ?>
                     </div>
@@ -315,7 +336,7 @@ foreach ( $avatar_defaults as $k => $v ) {
                         <?php
                         $saved_r = (array) ( $o['restrict_admin_roles'] ?? [] );
                         foreach ( $roles as $rk => $rn ) :
-                            if ( 'administrator' === $rk ) continue; ?>
+                            if ( ! empty( $role_definitions[ $rk ]['capabilities']['manage_options'] ) ) continue; ?>
                             <label><input type="checkbox" name="lmsc_rsum_options[restrict_admin_roles][]" value="<?php echo esc_attr( $rk ); ?>" <?php checked( in_array( $rk, $saved_r, true ) ); ?>> <?php echo esc_html( translate_user_role( $rn ) ); ?></label>
                         <?php endforeach; ?>
                     </div>
@@ -348,7 +369,7 @@ foreach ( $avatar_defaults as $k => $v ) {
                     <th scope="row"><?php esc_html_e( 'First login redirect', 'lmscrafter-user-menu-redirects' ); ?></th>
                     <td>
                         <input type="url" name="lmsc_rsum_options[first_login_redirect]" value="<?php echo esc_attr( $o['first_login_redirect'] ?? '' ); ?>" class="regular-text" placeholder="https://example.com/welcome/" />
-                        <p class="description"><?php esc_html_e( "Fires once on a user's very first login. Empty to disable.", 'lmscrafter-user-menu-redirects' ); ?></p>
+                        <p class="description"><?php esc_html_e( "Simple one-time fallback for a user's first login. A matching enabled rule on the Rules tab, including First Login Only, takes priority. Leave this empty if Rules fully own first-login routing.", 'lmscrafter-user-menu-redirects' ); ?></p>
                     </td>
                 </tr>
                 <tr>
@@ -360,6 +381,38 @@ foreach ( $avatar_defaults as $k => $v ) {
                             <?php endforeach; ?>
                         </select>
                         <input type="text" name="lmsc_rsum_options[username_prefix]" value="<?php echo esc_attr( $o['username_prefix'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Optional prefix, e.g. Hi,', 'lmscrafter-user-menu-redirects' ); ?>" style="margin-left:6px;max-width:200px;" />
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row"><?php esc_html_e( 'Private activity data', 'lmscrafter-user-menu-redirects' ); ?></th>
+                    <td>
+                        <?php
+                        // Missing keys mean an installation upgraded from a
+                        // version where tracking was always active. Reflect
+                        // that existing behaviour until the administrator
+                        // explicitly saves a preference. Fresh installs store
+                        // the opt-in defaults during activation.
+                        $analytics_enabled = array_key_exists( 'analytics_enabled', $o ) ? ! empty( $o['analytics_enabled'] ) : true;
+                        $logging_enabled   = array_key_exists( 'redirect_logging_enabled', $o ) ? ! empty( $o['redirect_logging_enabled'] ) : true;
+                        ?>
+                        <label style="display:block;margin-bottom:8px;">
+                            <input type="checkbox" name="lmsc_rsum_options[analytics_enabled]" value="1" <?php checked( $analytics_enabled ); ?>>
+                            <?php esc_html_e( 'Record login counts and last-login times for the administrator dashboard', 'lmscrafter-user-menu-redirects' ); ?>
+                        </label>
+                        <label style="display:block;margin-bottom:8px;">
+                            <input type="checkbox" name="lmsc_rsum_options[redirect_logging_enabled]" value="1" <?php checked( $logging_enabled ); ?>>
+                            <?php esc_html_e( 'Record redirect activity (user, matched rule and destination)', 'lmscrafter-user-menu-redirects' ); ?>
+                        </label>
+                        <label style="display:block;margin-bottom:8px;">
+                            <input type="checkbox" name="lmsc_rsum_options[redirect_log_ip_enabled]" value="1" <?php checked( ! empty( $o['redirect_log_ip_enabled'] ) ); ?>>
+                            <?php esc_html_e( 'Also store a masked IP address in redirect activity', 'lmscrafter-user-menu-redirects' ); ?>
+                        </label>
+                        <label>
+                            <?php esc_html_e( 'Delete redirect activity after', 'lmscrafter-user-menu-redirects' ); ?>
+                            <input type="number" name="lmsc_rsum_options[redirect_log_retention_days]" value="<?php echo esc_attr( (string) ( $o['redirect_log_retention_days'] ?? 30 ) ); ?>" min="1" max="365" class="small-text">
+                            <?php esc_html_e( 'days', 'lmscrafter-user-menu-redirects' ); ?>
+                        </label>
+                        <p class="description"><?php esc_html_e( 'These records stay on this WordPress site. The plugin sends no telemetry to LMSCrafter.', 'lmscrafter-user-menu-redirects' ); ?></p>
                     </td>
                 </tr>
             </table>

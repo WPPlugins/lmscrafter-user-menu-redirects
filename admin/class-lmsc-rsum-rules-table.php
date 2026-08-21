@@ -104,14 +104,14 @@ class LMSC_RSUM_Rules_Table extends WP_List_Table {
         $edit_url = wp_nonce_url(
             add_query_arg(
                 [ 'page' => 'rsum-settings', 'tab' => 'rules', 'action' => 'edit', 'rule_id' => $item['id'] ],
-                admin_url( 'options-general.php' )
+                admin_url( 'admin.php' )
             ),
             'lmsc_rsum_rule_edit_' . $item['id']
         );
         $del_url = wp_nonce_url(
             add_query_arg(
                 [ 'page' => 'rsum-settings', 'tab' => 'rules', 'action' => 'delete', 'rule_id' => $item['id'] ],
-                admin_url( 'options-general.php' )
+                admin_url( 'admin.php' )
             ),
             'lmsc_rsum_rule_delete_' . $item['id']
         );
@@ -321,7 +321,7 @@ class LMSC_RSUM_Rules_Table extends WP_List_Table {
         if ( '' !== $this->search || '' !== $this->filter_type ) {
             $clear_url = add_query_arg(
                 [ 'page' => 'rsum-settings', 'tab' => 'rules' ],
-                admin_url( 'options-general.php' )
+                admin_url( 'admin.php' )
             );
             ?>
             <div class="lmsc-rules-empty">
@@ -336,7 +336,7 @@ class LMSC_RSUM_Rules_Table extends WP_List_Table {
 
         $add_url = add_query_arg(
             [ 'page' => 'rsum-settings', 'tab' => 'rules', 'action' => 'add' ],
-            admin_url( 'options-general.php' )
+            admin_url( 'admin.php' )
         );
         ?>
         <div class="lmsc-rules-empty">

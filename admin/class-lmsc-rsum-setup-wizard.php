@@ -146,7 +146,7 @@ class LMSC_RSUM_Setup_Wizard {
             </span>
             <h1><?php esc_html_e( 'Login Logout Menu & Redirect — Setup', 'lmscrafter-user-menu-redirects' ); ?></h1>
             <p class="lmsc-wizard-skip">
-                <a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings' ) ); ?>">
+                <a href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings' ) ); ?>">
                     <?php esc_html_e( 'Skip setup &rarr;', 'lmscrafter-user-menu-redirects' ); ?>
                 </a>
             </p>
@@ -298,7 +298,7 @@ class LMSC_RSUM_Setup_Wizard {
         delete_transient( $this->state_key() );
 
         wp_send_json_success( [
-            'redirect' => admin_url( 'options-general.php?page=rsum-settings' ),
+            'redirect' => admin_url( 'admin.php?page=rsum-settings' ),
             'goals'    => $goals,
             'checks'   => $checks,
             'menu'     => $menu_result,
@@ -883,7 +883,7 @@ class LMSC_RSUM_Setup_Wizard {
         wp_localize_script( 'lmsc-rsum-setup-wizard', 'lmscRsumWizard', [
             'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
             'nonce'      => wp_create_nonce( self::NONCE_ACTION ),
-            'settingsUrl'=> admin_url( 'options-general.php?page=rsum-settings' ),
+            'settingsUrl'=> admin_url( 'admin.php?page=rsum-settings' ),
             'menusUrl'   => admin_url( 'nav-menus.php' ),
             'homeUrl'    => home_url( '/' ),
             'wizardUrl'  => self::get_url(),

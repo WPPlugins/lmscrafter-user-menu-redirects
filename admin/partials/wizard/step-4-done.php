@@ -96,12 +96,12 @@ $lmsc_rsum_step_4_feature_summary  = sprintf(
         <?php endif; ?>
 
         <div class="lmsc-wizard-next-step-actions">
-            <a class="button" href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=integrations' ) ); ?>">
+            <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings&tab=integrations' ) ); ?>">
                 <span class="dashicons dashicons-admin-plugins" aria-hidden="true"></span>
                 <?php echo $lmsc_rsum_step_4_product_count > 0 ? esc_html__( 'Review integrations', 'lmscrafter-user-menu-redirects' ) : esc_html__( 'View supported integrations', 'lmscrafter-user-menu-redirects' ); ?>
             </a>
             <?php if ( $lmsc_rsum_step_4_product_count > 0 ) : ?>
-                <a class="button" href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=rules&action=add' ) ); ?>">
+                <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings&tab=rules&action=add' ) ); ?>">
                     <span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span>
                     <?php esc_html_e( 'Add an advanced rule', 'lmscrafter-user-menu-redirects' ); ?>
                 </a>
@@ -110,9 +110,9 @@ $lmsc_rsum_step_4_feature_summary  = sprintf(
     </section>
 
     <div class="lmsc-wizard-done-actions" role="group" aria-label="<?php esc_attr_e( 'Setup actions', 'lmscrafter-user-menu-redirects' ); ?>">
-        <a class="button button-primary button-large" href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings' ) ); ?>">
+        <a class="button button-primary button-large" href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings' ) ); ?>">
             <span class="dashicons dashicons-admin-settings" aria-hidden="true"></span>
-            <?php esc_html_e( 'Open Settings', 'lmscrafter-user-menu-redirects' ); ?>
+            <?php esc_html_e( 'Open Login & Redirects', 'lmscrafter-user-menu-redirects' ); ?>
         </a>
         <a class="button" id="lmsc-wizard-edit-menu" href="<?php echo esc_url( admin_url( 'nav-menus.php' ) ); ?>"
            data-classic-label="<?php echo esc_attr__( 'Edit menu', 'lmscrafter-user-menu-redirects' ); ?>"

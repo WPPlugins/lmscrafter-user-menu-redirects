@@ -208,7 +208,7 @@ class LMSC_RSUM_Rules_Controller {
             $id = absint( wp_unslash( $_GET['rule_id'] ?? 0 ) );
             check_admin_referer( 'lmsc_rsum_rule_delete_' . $id );
             LMSC_RSUM_Rules_Repository::delete( $id );
-            wp_safe_redirect( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules', 'deleted' => 1 ], admin_url( 'options-general.php' ) ) );
+            wp_safe_redirect( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules', 'deleted' => 1 ], admin_url( 'admin.php' ) ) );
             exit;
         }
 
@@ -272,7 +272,7 @@ class LMSC_RSUM_Rules_Controller {
         $id = LMSC_RSUM_Rules_Repository::save( $payload );
         wp_safe_redirect( add_query_arg(
             [ 'page' => 'rsum-settings', 'tab' => 'rules', 'saved' => $id ],
-            admin_url( 'options-general.php' )
+            admin_url( 'admin.php' )
         ) );
         exit;
     }
@@ -320,7 +320,7 @@ class LMSC_RSUM_Rules_Controller {
                 'bulk_changed' => $changed,
                 'bulk_skipped' => $skipped,
             ],
-            admin_url( 'options-general.php' )
+            admin_url( 'admin.php' )
         ) );
         exit;
     }
@@ -438,7 +438,7 @@ class LMSC_RSUM_Rules_Controller {
         if ( $validation ) {
             $args['validation'] = 1;
         }
-        return add_query_arg( $args, admin_url( 'options-general.php' ) );
+        return add_query_arg( $args, admin_url( 'admin.php' ) );
     }
 
     /* ── AJAX endpoints ───────────────────────────────────────────────── */

@@ -12,11 +12,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 // This view is required from a class method; its variables are method-local.
 // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 
-$rules_url        = admin_url( 'options-general.php?page=rsum-settings&tab=rules' );
-$rules_add_url    = admin_url( 'options-general.php?page=rsum-settings&tab=rules&action=add' );
-$settings_url     = admin_url( 'options-general.php?page=rsum-settings&tab=settings' );
-$integrations_url = admin_url( 'options-general.php?page=rsum-settings&tab=integrations' );
-$tools_url        = admin_url( 'options-general.php?page=rsum-settings&tab=tools' );
+$rules_url        = admin_url( 'admin.php?page=rsum-settings&tab=rules' );
+$rules_add_url    = admin_url( 'admin.php?page=rsum-settings&tab=rules&action=add' );
+$settings_url     = admin_url( 'admin.php?page=rsum-settings&tab=settings' );
+$integrations_url = admin_url( 'admin.php?page=rsum-settings&tab=integrations' );
+$tools_url        = admin_url( 'admin.php?page=rsum-settings&tab=tools' );
 $wizard_url       = admin_url( 'admin.php?page=lmsc-rsum-setup' );
 $menus_url        = admin_url( 'nav-menus.php' );
 $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
@@ -28,6 +28,7 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
         <p class="lmsc-v5-docs-toc-title"><?php esc_html_e( 'How to', 'lmscrafter-user-menu-redirects' ); ?></p>
         <ul>
             <li><a href="#docs-setup"><?php esc_html_e( 'Complete guided setup', 'lmscrafter-user-menu-redirects' ); ?></a></li>
+            <li><a href="#docs-menu-destinations"><?php esc_html_e( 'Set menu destinations', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-add-rule"><?php esc_html_e( 'Add a redirect rule', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-manage-rules"><?php esc_html_e( 'Manage existing rules', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-fallbacks"><?php esc_html_e( 'Set fallback redirects', 'lmscrafter-user-menu-redirects' ); ?></a></li>
@@ -64,6 +65,26 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
             </ol>
             <p class="lmsc-v5-docs-callout">
                 <?php esc_html_e( 'Advanced redirect rules are optional after setup. The smart menu item and fallback destinations work without them; add condition-based rules later only when different users need different destinations.', 'lmscrafter-user-menu-redirects' ); ?>
+            </p>
+        </section>
+
+        <!-- ── Smart-menu destinations ── -->
+        <section id="docs-menu-destinations" class="lmsc-v5-docs-section">
+            <h3><?php esc_html_e( 'Set the pages opened by menu links', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <p><?php esc_html_e( 'Do this before adding Profile, Avatar, Username, or Register to a navigation. These are the pages a visitor opens when clicking a menu item; they are different from the after-login and after-logout destinations.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <ol>
+                <li><?php
+                    /* translators: %1$s: linked plugin Settings screen. */
+                    printf( esc_html__( 'Open %1$s. The Default navigation URLs card is the first card on the page.', 'lmscrafter-user-menu-redirects' ),
+                        '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Login & Redirects → Settings', 'lmscrafter-user-menu-redirects' ) . '</a>' );
+                ?></li>
+                <li><strong><?php esc_html_e( 'Login page URL', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'used by Login and by Smart Login / Logout while a visitor is signed out. Leave blank for the WordPress login page.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><strong><?php esc_html_e( 'Registration page URL', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'used by Register. Leave blank for WordPress registration. If WordPress registration is disabled and no custom page is set, Register stays hidden.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><strong><?php esc_html_e( 'Profile / account page URL', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'shared by Profile, User Avatar, Username, and the avatar dropdown profile link. Choose any front-end page, including a LearnDash dashboard or another member area. Leave blank to auto-detect BuddyPress, bbPress, WooCommerce, MemberPress, or LifterLMS.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Read the “Currently opens” line under each field, then save changes. If no front-end Profile page is configured or detected, profile-based items stay hidden instead of opening WordPress admin.', 'lmscrafter-user-menu-redirects' ); ?></li>
+            </ol>
+            <p class="lmsc-v5-docs-callout">
+                <?php esc_html_e( 'Menu destination: where the link itself opens. Redirect destination: where WordPress sends the user after login, logout, or registration. Configure them separately.', 'lmscrafter-user-menu-redirects' ); ?>
             </p>
         </section>
 
@@ -108,12 +129,12 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
         <!-- ── Fallbacks ── -->
         <section id="docs-fallbacks" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Set fallback redirects', 'lmscrafter-user-menu-redirects' ); ?></h3>
-            <p><?php esc_html_e( 'Fallbacks decide where users go when no enabled rule both matches and supplies a valid destination for that direction.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Login and logout fallbacks decide where users go when no enabled rule both matches and supplies a destination for that direction. After registration is configured separately for newly created accounts.', 'lmscrafter-user-menu-redirects' ); ?></p>
             <ol>
                 <li><?php
                     /* translators: %1$s: linked plugin screen. */
                     printf( esc_html__( 'Open %1$s.', 'lmscrafter-user-menu-redirects' ),
-                        '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings → Fallback redirects', 'lmscrafter-user-menu-redirects' ) . '</a>' );
+                        '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Login & Redirects → Settings → Fallback redirects', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
                 <li><strong><?php esc_html_e( 'After login', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'choose Home page, A specific page (paste URL below), or Page they came from.', 'lmscrafter-user-menu-redirects' ); ?></li>
                 <li><strong><?php esc_html_e( 'After logout', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'Home page, Login page, or A specific page.', 'lmscrafter-user-menu-redirects' ); ?></li>
@@ -125,6 +146,11 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
         <!-- ── Menu ── -->
         <section id="docs-menu" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Add login/logout/register to your menu', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <p><?php
+                /* translators: %1$s: linked plugin Settings screen. */
+                printf( esc_html__( 'First review %1$s so Login, Register, Profile, Avatar, and Username open the pages you expect.', 'lmscrafter-user-menu-redirects' ),
+                    '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Login & Redirects → Settings → Default navigation URLs', 'lmscrafter-user-menu-redirects' ) . '</a>' );
+            ?></p>
             <p><strong><?php esc_html_e( 'Classic themes', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
             <ol>
                 <li><?php
@@ -132,7 +158,7 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
                     printf( esc_html__( 'Go to %1$s.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $menus_url ) . '">' . esc_html__( 'Appearance → Menus', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
-                <li><?php esc_html_e( 'On the left, find the box called "User Menu Links".', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'On the left, find the box called "User Menu Links". Use these smart items rather than a normal Page or Custom Link; their destinations update automatically when plugin settings change.', 'lmscrafter-user-menu-redirects' ); ?></li>
                 <li><?php esc_html_e( 'For one item that switches automatically, choose Log In | Log Out. You can also add separate Log In, Log Out, Register, Profile, User Avatar, or Username items.', 'lmscrafter-user-menu-redirects' ); ?></li>
                 <li><?php esc_html_e( 'Save the menu.', 'lmscrafter-user-menu-redirects' ); ?></li>
             </ol>
@@ -143,10 +169,10 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
                     printf( esc_html__( 'Open %1$s.', 'lmscrafter-user-menu-redirects' ),
                         '<a href="' . esc_url( $site_editor_url ) . '">' . esc_html__( 'Appearance → Editor → Navigation', 'lmscrafter-user-menu-redirects' ) . '</a>' );
                 ?></li>
-                <li><?php esc_html_e( 'Insert a Navigation Link, then choose Smart Login / Logout, Login, Logout, Register, Profile, User Avatar, or Username.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Insert a Navigation Link, then choose the plugin variation Smart Login / Logout, Login, Logout, Register, Profile, User Avatar, or Username. Do not substitute a normal Page link when you need dynamic behavior.', 'lmscrafter-user-menu-redirects' ); ?></li>
                 <li><?php esc_html_e( 'Save the Navigation. The setup wizard can also add and verify Smart Login / Logout in a saved Navigation.', 'lmscrafter-user-menu-redirects' ); ?></li>
             </ol>
-            <p><?php esc_html_e( 'Items auto-hide when they don\'t apply (e.g. "Log In" disappears for users who are already logged in).', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Items auto-hide when they do not apply. Login hides for signed-in users; Logout and profile-based items hide for guests; Register hides when registration is unavailable; profile-based items hide until a front-end Profile page is configured or detected.', 'lmscrafter-user-menu-redirects' ); ?></p>
         </section>
 
         <!-- ── Examples ── -->
@@ -242,7 +268,7 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
             <p><?php
                 /* translators: %s: Settings Admin access link. */
                 printf( esc_html__( 'In %1$s, tick the roles you want to apply each to.', 'lmscrafter-user-menu-redirects' ),
-                    '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Settings → Admin access', 'lmscrafter-user-menu-redirects' ) . '</a>' );
+                    '<a href="' . esc_url( $settings_url ) . '">' . esc_html__( 'Login & Redirects → Settings → Admin access', 'lmscrafter-user-menu-redirects' ) . '</a>' );
             ?></p>
             <ul>
                 <li><strong><?php esc_html_e( 'Hide admin bar', 'lmscrafter-user-menu-redirects' ); ?>:</strong> <?php esc_html_e( 'the toolbar disappears on the frontend for picked roles. Administrators are never affected.', 'lmscrafter-user-menu-redirects' ); ?></li>

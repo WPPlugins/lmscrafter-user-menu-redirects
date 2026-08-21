@@ -121,7 +121,7 @@ $lmsc_rsum_step_1_feature_summary  = sprintf(
     </form>
 
     <footer class="lmsc-wizard-actions">
-        <a class="button button-link lmsc-wizard-skip-link" href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings' ) ); ?>">
+        <a class="button button-link lmsc-wizard-skip-link" href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings' ) ); ?>">
             <?php esc_html_e( 'Skip — I\'ll configure later', 'lmscrafter-user-menu-redirects' ); ?>
         </a>
         <button type="button" class="button button-primary button-large lmsc-wizard-next" data-goto="2">

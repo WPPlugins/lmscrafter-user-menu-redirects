@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $add_url = add_query_arg(
     [ 'page' => 'rsum-settings', 'tab' => 'rules', 'action' => 'add' ],
-    admin_url( 'options-general.php' )
+    admin_url( 'admin.php' )
 );
 
 // Stats
@@ -202,7 +202,7 @@ foreach ( $types as $slug => $t ) {
                     </select>
                     <button type="submit" class="button"><?php esc_html_e( 'Apply', 'lmscrafter-user-menu-redirects' ); ?></button>
                     <?php if ( '' !== $search_term || '' !== $filter_type ) : ?>
-                        <a class="lmsc-rules-clear" href="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules' ], admin_url( 'options-general.php' ) ) ); ?>"><?php esc_html_e( 'Clear', 'lmscrafter-user-menu-redirects' ); ?></a>
+                        <a class="lmsc-rules-clear" href="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules' ], admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Clear', 'lmscrafter-user-menu-redirects' ); ?></a>
                     <?php endif; ?>
                 </form>
 
@@ -260,7 +260,7 @@ foreach ( $types as $slug => $t ) {
                         <?php endforeach; ?>
                     </ul>
                     <p style="margin:14px 0 0">
-                        <a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=integrations' ) ); ?>"><?php esc_html_e( 'See all integrations →', 'lmscrafter-user-menu-redirects' ); ?></a>
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings&tab=integrations' ) ); ?>"><?php esc_html_e( 'See all integrations →', 'lmscrafter-user-menu-redirects' ); ?></a>
                     </p>
                 <?php endif; ?>
             </div>
@@ -309,7 +309,7 @@ foreach ( $types as $slug => $t ) {
                     <?php endif; ?>
                 </p>
                 <p style="margin:12px 0 0">
-                    <a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=settings' ) ); ?>"><?php esc_html_e( 'Edit in Settings →', 'lmscrafter-user-menu-redirects' ); ?></a>
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings&tab=settings' ) ); ?>"><?php esc_html_e( 'Edit in Settings →', 'lmscrafter-user-menu-redirects' ); ?></a>
                 </p>
             </div>
         </div>

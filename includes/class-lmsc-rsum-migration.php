@@ -591,7 +591,7 @@ class LMSC_RSUM_Migration {
         if ( ! get_option( self::NOTICE_OPTION ) ) {
             return;
         }
-        $rules_url = admin_url( 'options-general.php?page=rsum-settings&tab=rules' );
+        $rules_url = admin_url( 'admin.php?page=rsum-settings&tab=rules' );
         ?>
         <div class="notice notice-success is-dismissible" id="lmsc-rsum-migration-notice">
             <p>

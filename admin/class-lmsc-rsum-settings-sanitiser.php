@@ -106,7 +106,7 @@ class LMSC_RSUM_Settings_Sanitiser {
             }
             $sanitized[ $field ] = in_array( $field, [ 'login_redirect', 'logout_redirect', 'register_redirect' ], true )
                 ? LMSC_RSUM_Security::sanitize_redirect_template( (string) $input[ $field ] )
-                : esc_url_raw( $input[ $field ] );
+                : esc_url_raw( $input[ $field ], [ 'http', 'https' ] );
         }
 
         // Booleans

@@ -24,6 +24,15 @@ $destination_pages = get_pages( [
     'sort_order'  => 'ASC',
 ] );
 
+$saved_login_url    = trim( (string) ( $o['login_url'] ?? '' ) );
+$saved_register_url = trim( (string) ( $o['register_url'] ?? '' ) );
+$saved_profile_url  = trim( (string) ( $o['profile_url'] ?? '' ) );
+
+$navigation_destinations = new LMSC_RSUM_Navigation_Destinations( $o );
+$login_destination       = $navigation_destinations->login();
+$register_destination    = $navigation_destinations->registration();
+$profile_destination     = $navigation_destinations->profile();
+
 // Avatar defaults — merge into $o so the form has values even on a fresh install.
 $avatar_defaults = [
     'avatar_enabled'          => true,
@@ -48,10 +57,103 @@ foreach ( $avatar_defaults as $k => $v ) {
     }
 }
 ?>
+<div class="lmsc-v5-card lmsc-v5-navigation-card">
+    <div class="lmsc-v5-card-header">
+        <h3><span class="dashicons dashicons-admin-links"></span> <?php esc_html_e( 'Default navigation URLs', 'lmscrafter-user-menu-redirects' ); ?></h3>
+    </div>
+    <div class="lmsc-v5-card-body">
+        <p class="lmsc-v5-navigation-intro">
+            <?php esc_html_e( 'These destinations are used when visitors click the plugin\'s Login, Register, Profile, Avatar, or Username menu items. They are separate from the after-login and after-logout redirects below.', 'lmscrafter-user-menu-redirects' ); ?>
+        </p>
+
+        <?php if ( ! $profile_destination['available'] ) : ?>
+            <div class="lmsc-v5-navigation-warning" role="alert">
+                <span class="dashicons dashicons-warning" aria-hidden="true"></span>
+                <div>
+                    <strong><?php esc_html_e( 'Choose a front-end profile or account page before adding profile links.', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                    <p><?php esc_html_e( 'Until a destination is configured or detected, the Profile, Avatar, and Username items stay hidden instead of sending members into WordPress admin.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <table class="form-table lmsc-v5-navigation-table" role="presentation">
+            <tr>
+                <th scope="row"><label for="lmsc-rsum-login-url"><?php esc_html_e( 'Login page URL', 'lmscrafter-user-menu-redirects' ); ?></label></th>
+                <td>
+                    <div class="lmsc-v5-url-status-row">
+                        <span class="lmsc-v5-url-status <?php echo '' !== $saved_login_url ? 'is-custom' : 'is-default'; ?>">
+                            <?php echo '' !== $saved_login_url ? esc_html__( 'Custom URL', 'lmscrafter-user-menu-redirects' ) : esc_html__( 'WordPress default', 'lmscrafter-user-menu-redirects' ); ?>
+                        </span>
+                    </div>
+                    <input type="url" id="lmsc-rsum-login-url" name="lmsc_rsum_options[login_url]" value="<?php echo esc_attr( $saved_login_url ); ?>" class="regular-text" placeholder="<?php echo esc_attr( wp_login_url() ); ?>" aria-describedby="lmsc-rsum-login-url-help lmsc-rsum-login-url-current" />
+                    <p id="lmsc-rsum-login-url-help" class="description"><?php esc_html_e( 'Used by the Login and Login / Logout menu items. Leave blank to use the standard WordPress login page.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    <p id="lmsc-rsum-login-url-current" class="lmsc-v5-current-url">
+                        <span><?php esc_html_e( 'Currently opens:', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <a href="<?php echo esc_url( $login_destination['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $login_destination['url'] ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'lmscrafter-user-menu-redirects' ); ?></span></a>
+                    </p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row"><label for="lmsc-rsum-register-url"><?php esc_html_e( 'Registration page URL', 'lmscrafter-user-menu-redirects' ); ?></label></th>
+                <td>
+                    <div class="lmsc-v5-url-status-row">
+                        <?php if ( '' !== $saved_register_url ) : ?>
+                            <span class="lmsc-v5-url-status is-custom"><?php esc_html_e( 'Custom URL', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php elseif ( $register_destination['available'] ) : ?>
+                            <span class="lmsc-v5-url-status is-default"><?php esc_html_e( 'WordPress default', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php else : ?>
+                            <span class="lmsc-v5-url-status is-warning"><?php esc_html_e( 'WordPress registration is disabled', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <input type="url" id="lmsc-rsum-register-url" name="lmsc_rsum_options[register_url]" value="<?php echo esc_attr( $saved_register_url ); ?>" class="regular-text" placeholder="<?php echo esc_attr( wp_registration_url() ); ?>" aria-describedby="lmsc-rsum-register-url-help lmsc-rsum-register-url-current" />
+                    <p id="lmsc-rsum-register-url-help" class="description"><?php esc_html_e( 'Used by the Register menu item. Leave blank to use WordPress registration. When WordPress registration is disabled and no custom URL is set, the Register item stays hidden.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    <p id="lmsc-rsum-register-url-current" class="lmsc-v5-current-url">
+                        <?php if ( $register_destination['available'] ) : ?>
+                            <span><?php esc_html_e( 'Currently opens:', 'lmscrafter-user-menu-redirects' ); ?></span>
+                            <a href="<?php echo esc_url( $register_destination['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $register_destination['url'] ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'lmscrafter-user-menu-redirects' ); ?></span></a>
+                        <?php else : ?>
+                            <span><?php esc_html_e( 'Register links are currently hidden.', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php endif; ?>
+                    </p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row"><label for="lmsc-rsum-profile-url"><?php esc_html_e( 'Profile / account page URL', 'lmscrafter-user-menu-redirects' ); ?></label></th>
+                <td>
+                    <div class="lmsc-v5-url-status-row">
+                        <?php if ( '' !== $saved_profile_url ) : ?>
+                            <span class="lmsc-v5-url-status is-custom"><?php esc_html_e( 'Custom page selected', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php elseif ( ! $profile_destination['available'] ) : ?>
+                            <span class="lmsc-v5-url-status is-warning"><?php esc_html_e( 'No page configured', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php else : ?>
+                            <span class="lmsc-v5-url-status is-detected">
+                                <?php
+                                /* translators: %s: detected profile/account provider, such as WooCommerce My Account. */
+                                printf( esc_html__( 'Automatically detected: %s', 'lmscrafter-user-menu-redirects' ), esc_html( $profile_destination['label'] ) );
+                                ?>
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <input type="url" id="lmsc-rsum-profile-url" name="lmsc_rsum_options[profile_url]" value="<?php echo esc_attr( $saved_profile_url ); ?>" class="regular-text" placeholder="https://example.com/my-account/" aria-describedby="lmsc-rsum-profile-url-help lmsc-rsum-profile-url-current" />
+                    <p id="lmsc-rsum-profile-url-help" class="description"><?php esc_html_e( 'Choose any front-end account or profile page, such as a LearnDash dashboard, WooCommerce My Account, MemberPress Account, LifterLMS Student Dashboard, or another page. Leave blank to auto-detect supported account pages; if none is found, Profile, Avatar, and Username stay hidden.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                    <p id="lmsc-rsum-profile-url-current" class="lmsc-v5-current-url">
+                        <?php if ( $profile_destination['available'] ) : ?>
+                            <span><?php esc_html_e( 'Currently opens:', 'lmscrafter-user-menu-redirects' ); ?></span>
+                            <a href="<?php echo esc_url( $profile_destination['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $profile_destination['url'] ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'lmscrafter-user-menu-redirects' ); ?></span></a>
+                        <?php else : ?>
+                            <span><?php esc_html_e( 'Profile, Avatar, and Username links are currently hidden.', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php endif; ?>
+                    </p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</div>
+
 <div class="lmsc-v5-card">
     <div class="lmsc-v5-card-header"><h3><span class="dashicons dashicons-migrate"></span> <?php esc_html_e( 'Fallback redirects', 'lmscrafter-user-menu-redirects' ); ?></h3></div>
     <div class="lmsc-v5-card-body">
-        <p class="description" style="margin-bottom:14px;"><?php esc_html_e( 'These fire only when no rule on the Rules tab matches the user.', 'lmscrafter-user-menu-redirects' ); ?></p>
+        <p class="description" style="margin-bottom:14px;"><?php esc_html_e( 'After login and After logout apply when no matching Rule supplies that destination. After registration is a separate destination for newly created accounts.', 'lmscrafter-user-menu-redirects' ); ?></p>
 
         <table class="form-table" role="presentation">
             <tr>
@@ -353,18 +455,6 @@ foreach ( $avatar_defaults as $k => $v ) {
         <details class="lmsc-v5-advanced">
             <summary><?php esc_html_e( 'Advanced options', 'lmscrafter-user-menu-redirects' ); ?></summary>
             <table class="form-table" role="presentation">
-                <tr>
-                    <th scope="row"><?php esc_html_e( 'Custom login URL', 'lmscrafter-user-menu-redirects' ); ?></th>
-                    <td><input type="url" name="lmsc_rsum_options[login_url]" value="<?php echo esc_attr( $o['login_url'] ?? '' ); ?>" class="regular-text" placeholder="<?php echo esc_attr( wp_login_url() ); ?>" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><?php esc_html_e( 'Custom register URL', 'lmscrafter-user-menu-redirects' ); ?></th>
-                    <td><input type="url" name="lmsc_rsum_options[register_url]" value="<?php echo esc_attr( $o['register_url'] ?? '' ); ?>" class="regular-text" placeholder="<?php echo esc_attr( wp_registration_url() ); ?>" /></td>
-                </tr>
-                <tr>
-                    <th scope="row"><?php esc_html_e( 'Custom profile URL', 'lmscrafter-user-menu-redirects' ); ?></th>
-                    <td><input type="url" name="lmsc_rsum_options[profile_url]" value="<?php echo esc_attr( $o['profile_url'] ?? '' ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Auto-detect (BuddyPress / bbPress / WooCommerce)', 'lmscrafter-user-menu-redirects' ); ?>" /></td>
-                </tr>
                 <tr>
                     <th scope="row"><?php esc_html_e( 'First login redirect', 'lmscrafter-user-menu-redirects' ); ?></th>
                     <td>

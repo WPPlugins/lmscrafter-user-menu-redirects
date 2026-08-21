@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-security.php';
+require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-navigation-destinations.php';
 
 /**
  * Class LMSC_RSUM_Public
@@ -33,6 +34,9 @@ class LMSC_RSUM_Public {
      */
     private array $options;
 
+    /** @var LMSC_RSUM_Navigation_Destinations */
+    private LMSC_RSUM_Navigation_Destinations $navigation_destinations;
+
     /** @var array<string,array<string,mixed>> legacy candidates awaiting the final resolver */
     private array $pending_redirect_logs = [];
 
@@ -49,7 +53,8 @@ class LMSC_RSUM_Public {
      * @param array<string, mixed> $options Plugin options.
      */
     public function __construct( array $options ) {
-        $this->options = $options;
+        $this->options                 = $options;
+        $this->navigation_destinations = new LMSC_RSUM_Navigation_Destinations( $options );
     }
 
     /**
@@ -671,6 +676,10 @@ class LMSC_RSUM_Public {
                     return $item;
                 }
                 $item->url = $this->get_register_url();
+                if ( '' === $item->url ) {
+                    $item->_invalid = true;
+                    return $item;
+                }
                 break;
 
             case '#rsumprofile#':
@@ -679,6 +688,10 @@ class LMSC_RSUM_Public {
                     return $item;
                 }
                 $item->url = $this->get_profile_url();
+                if ( '' === $item->url ) {
+                    $item->_invalid = true;
+                    return $item;
+                }
                 break;
 
             case '#rsumavatar#':
@@ -691,6 +704,10 @@ class LMSC_RSUM_Public {
                     return $item;
                 }
                 $item->url     = $this->get_profile_url();
+                if ( '' === $item->url ) {
+                    $item->_invalid = true;
+                    return $item;
+                }
                 $item->title   = $this->get_user_avatar();
                 $avatar_classes = [ 'rsum-avatar-item' ];
                 // Add dropdown class if enabled
@@ -706,6 +723,10 @@ class LMSC_RSUM_Public {
                     return $item;
                 }
                 $item->url     = $this->get_profile_url();
+                if ( '' === $item->url ) {
+                    $item->_invalid = true;
+                    return $item;
+                }
                 $item->title   = $this->get_username_display();
                 $item->classes = array_merge( (array) $item->classes, [ 'rsum-username-item' ] );
                 break;
@@ -782,21 +803,8 @@ class LMSC_RSUM_Public {
      * @return string
      */
     private function get_login_url( string $redirect_url = '' ): string {
-        // Use global redirect if set and no per-item redirect
-        if ( empty( $redirect_url ) && ! empty( $this->options['login_redirect'] ) ) {
-            $redirect_url = $this->options['login_redirect'];
-        }
-
-        // Use custom login URL if set
-        if ( ! empty( $this->options['login_url'] ) ) {
-            $url = $this->options['login_url'];
-            if ( ! empty( $redirect_url ) ) {
-                $url = add_query_arg( 'redirect_to', urlencode( $redirect_url ), $url );
-            }
-            return $url;
-        }
-
-        return wp_login_url( $redirect_url );
+        $destination = $this->navigation_destinations->login( $redirect_url );
+        return $destination['url'];
     }
 
     /**
@@ -892,11 +900,8 @@ class LMSC_RSUM_Public {
      * @return string
      */
     private function get_register_url(): string {
-        if ( ! empty( $this->options['register_url'] ) ) {
-            return $this->options['register_url'];
-        }
-
-        return wp_registration_url();
+        $destination = $this->navigation_destinations->registration();
+        return $destination['available'] ? $destination['url'] : '';
     }
 
     /**
@@ -907,31 +912,8 @@ class LMSC_RSUM_Public {
      * @return string
      */
     private function get_profile_url(): string {
-        // Use custom profile URL if set
-        if ( ! empty( $this->options['profile_url'] ) ) {
-            return $this->options['profile_url'];
-        }
-
-        // Check for BuddyPress
-        if ( function_exists( 'bp_core_get_user_domain' ) ) {
-            return bp_core_get_user_domain( get_current_user_id() );
-        }
-
-        // Check for bbPress
-        if ( function_exists( 'bbp_get_user_profile_url' ) ) {
-            return bbp_get_user_profile_url( get_current_user_id() );
-        }
-
-        // Check for WooCommerce
-        if ( class_exists( 'WooCommerce' ) ) {
-            $page_id = get_option( 'woocommerce_myaccount_page_id' );
-            if ( $page_id ) {
-                return get_permalink( $page_id );
-            }
-        }
-
-        // Default to WordPress profile edit page
-        return get_edit_user_link();
+        $destination = $this->navigation_destinations->profile();
+        return $destination['available'] ? $destination['url'] : '';
     }
 
     /**
@@ -1591,6 +1573,9 @@ class LMSC_RSUM_Public {
         ], $atts, 'lmsc_rsum_register' );
 
         $url = $this->get_register_url();
+        if ( '' === $url ) {
+            return '';
+        }
         $text = $content ?: esc_html__( 'Register', 'lmscrafter-user-menu-redirects' );
         $class = ! empty( $atts['class'] ) ? ' class="' . esc_attr( $atts['class'] ) . '"' : '';
 
@@ -1615,6 +1600,9 @@ class LMSC_RSUM_Public {
         ], $atts, 'lmsc_rsum_profile' );
 
         $url = $this->get_profile_url();
+        if ( '' === $url ) {
+            return '';
+        }
         $text = $content ?: esc_html__( 'Profile', 'lmscrafter-user-menu-redirects' );
         $class = ! empty( $atts['class'] ) ? ' class="' . esc_attr( $atts['class'] ) . '"' : '';
 

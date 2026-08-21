@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-navigation-destinations.php';
+
 /**
  * Class LMSC_RSUM_Admin
  *
@@ -453,7 +455,7 @@ class LMSC_RSUM_Admin {
 
         $settings_link = sprintf(
             '<a href="%s">%s</a>',
-            esc_url( admin_url( 'options-general.php?page=rsum-settings' ) ),
+            esc_url( admin_url( 'admin.php?page=rsum-settings' ) ),
             esc_html__( 'Settings', 'lmscrafter-user-menu-redirects' )
         );
 
@@ -492,7 +494,7 @@ class LMSC_RSUM_Admin {
             return;
         }
 
-        $settings_url = admin_url( 'options-general.php?page=rsum-settings' );
+        $settings_url = admin_url( 'admin.php?page=rsum-settings' );
         $contact_url  = 'https://lmscrafter.com/support-center/';
 
         printf(
@@ -502,7 +504,7 @@ class LMSC_RSUM_Admin {
             sprintf(
                 wp_kses(
                     /* translators: 1: Settings page URL, 2: Contact page URL */
-                    __( 'Thank you for installing <strong>Login Logout Menu & Redirect</strong>! Visit the <a href="%1$s">settings page</a> to get started, or <a href="%2$s" target="_blank">contact us</a> for help.', 'lmscrafter-user-menu-redirects' ),
+                    __( 'Thank you for installing <strong>Login Logout Menu & Redirect</strong>! Open <a href="%1$s">Login &amp; Redirects</a> to get started, or <a href="%2$s" target="_blank">contact us</a> for help.', 'lmscrafter-user-menu-redirects' ),
                     [
                         'strong' => [],
                         'a'      => [
@@ -797,7 +799,7 @@ class LMSC_RSUM_Admin {
             [ $this, 'render_nav_menu_metabox' ],
             'nav-menus',
             'side',
-            'default'
+            'high'
         );
     }
 
@@ -809,6 +811,12 @@ class LMSC_RSUM_Admin {
      */
     public function render_nav_menu_metabox(): void {
         global $nav_menu_selected_id;
+
+        $navigation_destinations = new LMSC_RSUM_Navigation_Destinations( $this->options );
+        $login_destination       = $navigation_destinations->login();
+        $register_destination    = $navigation_destinations->registration();
+        $profile_destination     = $navigation_destinations->profile();
+        $destination_settings    = admin_url( 'admin.php?page=rsum-settings&tab=settings' );
 
         $menu_items = [
             '#rsumlogin#'       => __( 'Log In', 'lmscrafter-user-menu-redirects' ),
@@ -840,6 +848,42 @@ class LMSC_RSUM_Admin {
         $walker = new Walker_Nav_Menu_Checklist( [] );
         ?>
         <div id="rsum-menu-links" class="posttypediv">
+            <div class="rsum-metabox-destinations">
+                <p><strong><?php esc_html_e( 'Check destinations before adding links', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
+                <p><?php esc_html_e( 'Use the smart items in this box—not a normal Page or Custom Link. They update automatically when these settings change.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                <ul>
+                    <li>
+                        <strong><?php esc_html_e( 'Login:', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                        <?php echo esc_html( $login_destination['label'] ); ?>
+                    </li>
+                    <li>
+                        <strong><?php esc_html_e( 'Register:', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                        <?php echo esc_html( $register_destination['label'] ); ?>
+                        <?php if ( ! $register_destination['available'] ) : ?>
+                            <span class="description"><?php esc_html_e( '(item stays hidden)', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php endif; ?>
+                    </li>
+                    <li>
+                        <strong><?php esc_html_e( 'Profile, Avatar, Username:', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                        <?php if ( 'custom' === $profile_destination['source'] ) : ?>
+                            <?php esc_html_e( 'Custom profile / account page', 'lmscrafter-user-menu-redirects' ); ?>
+                        <?php elseif ( $profile_destination['available'] ) : ?>
+                            <?php
+                            /* translators: %s: detected profile/account provider, such as WooCommerce My Account. */
+                            printf( esc_html__( 'Automatically detected: %s', 'lmscrafter-user-menu-redirects' ), esc_html( $profile_destination['label'] ) );
+                            ?>
+                        <?php else : ?>
+                            <?php echo esc_html( $profile_destination['label'] ); ?>
+                            <span class="description"><?php esc_html_e( '(items stay hidden)', 'lmscrafter-user-menu-redirects' ); ?></span>
+                        <?php endif; ?>
+                    </li>
+                </ul>
+                <p>
+                    <a href="<?php echo esc_url( $destination_settings ); ?>">
+                        <?php esc_html_e( 'Configure default navigation URLs', 'lmscrafter-user-menu-redirects' ); ?>
+                    </a>
+                </p>
+            </div>
             <div class="tabs-panel tabs-panel-active">
                 <ul class="categorychecklist form-no-clear">
                     <?php echo walk_nav_menu_tree( array_map( 'wp_setup_nav_menu_item', $items ), 0, (object) [ 'walker' => $walker ] ); ?>
@@ -864,11 +908,12 @@ class LMSC_RSUM_Admin {
             </p>
 
             <div class="rsum-metabox-help">
-                <p><strong><?php esc_html_e( 'Usage Tips:', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
+                <p><strong><?php esc_html_e( 'Optional per-link redirect', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
+                <p class="description"><?php esc_html_e( 'Most sites should use Default navigation URLs and fallback redirects. Use these token suffixes only when this one Login item needs a different after-login destination.', 'lmscrafter-user-menu-redirects' ); ?></p>
                 <ul>
-                    <li><?php esc_html_e( 'Add redirect URL after the keyword:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#/dashboard</code></li>
+                    <li><?php esc_html_e( 'Open a specific page after login:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#/dashboard</code></li>
                     <?php /* translators: %currentpage% is a placeholder keyword that users type literally */ ?>
-                    <li><?php esc_html_e( 'Use %currentpage% for current page redirect:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#%currentpage%</code></li>
+                    <li><?php esc_html_e( 'Return to the page the visitor was viewing:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#%currentpage%</code></li>
                 </ul>
             </div>
         </div>
@@ -1096,7 +1141,7 @@ class LMSC_RSUM_Admin {
             return;
         }
 
-        wp_safe_redirect( admin_url( 'options-general.php?page=rsum-settings&welcome=1' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=rsum-settings&welcome=1' ) );
         exit;
     }
 

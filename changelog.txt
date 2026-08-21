@@ -1,6 +1,21 @@
 === Login Logout Menu & Redirect: Historical Changelog ===
 
-This file preserves release history before version 5.0.0. See readme.txt for current release notes and upgrade notices.
+This file preserves earlier release history. See readme.txt for the current release notes and upgrade notice.
+
+== 5.5.0 ==
+
+* Added guided setup, detected-integration reporting, and seven Navigation variations.
+* Unified rule decisions, testing, logging, drafts, bulk actions, ordering, validation, and responsive administration.
+* Replaced ambiguous Value fields with condition-specific Matches choices and guidance.
+* Added LifterLMS login support and stronger LearnDash course/group validation.
+* Added transactional JSON import/export plus safer version 4 migration and restore.
+* Added privacy-first activity controls, schema repair, multisite cleanup, and improved avatar/cache behavior.
+
+== 5.0.0 ==
+
+* Rebuilt administration around ordered Rules, avatar controls, integrations, setup, documentation, and tools.
+* Added form-login bridges and reversible version 4 conditional migration while retaining global fallbacks.
+* Removed remote diagnostics and external Google Fonts.
 
 == 4.1.0 ==
 

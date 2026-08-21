@@ -13,6 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-navigation-destinations.php';
+
 /**
  * Class LMSC_RSUM_Settings
  *
@@ -91,12 +93,14 @@ class LMSC_RSUM_Settings {
      * @return void
      */
     public function add_admin_menu(): void {
-        $page_hook = add_options_page(
+        $page_hook = add_menu_page(
             __( 'Login Logout Menu & Redirect', 'lmscrafter-user-menu-redirects' ),
-            __( 'User Menu & Redirect', 'lmscrafter-user-menu-redirects' ),
+            __( 'Login & Redirects', 'lmscrafter-user-menu-redirects' ),
             'manage_options',
             'rsum-settings',
-            [ $this, 'render_settings_page' ]
+            [ $this, 'render_settings_page' ],
+            'dashicons-id-alt',
+            26
         );
 
         // Run after other load-screen callbacks have registered their notices,
@@ -292,7 +296,7 @@ class LMSC_RSUM_Settings {
                 require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-analytics.php';
             }
             LMSC_RSUM_Analytics::clear_tracking_data();
-            wp_safe_redirect( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'analytics', 'cleared' => '1' ], admin_url( 'options-general.php' ) ) );
+            wp_safe_redirect( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'analytics', 'cleared' => '1' ], admin_url( 'admin.php' ) ) );
             exit;
         }
 
@@ -352,10 +356,11 @@ class LMSC_RSUM_Settings {
                 </header>
 
                 <!-- Tab nav -->
-                <nav class="lmsc-v5-tabs">
+                <nav class="lmsc-v5-tabs" aria-label="<?php esc_attr_e( 'Login & Redirects sections', 'lmscrafter-user-menu-redirects' ); ?>">
                     <?php foreach ( $this->tabs as $tab_id => $tab ) : ?>
-                        <a href="<?php echo esc_url( admin_url( 'options-general.php?page=rsum-settings&tab=' . $tab_id ) ); ?>"
-                           class="<?php echo $visible_tab === $tab_id ? 'active' : ''; ?>">
+                        <a href="<?php echo esc_url( admin_url( 'admin.php?page=rsum-settings&tab=' . $tab_id ) ); ?>"
+                           class="<?php echo $visible_tab === $tab_id ? 'active' : ''; ?>"
+                           <?php echo $visible_tab === $tab_id ? 'aria-current="page"' : ''; ?>>
                             <span class="dashicons <?php echo esc_attr( $tab['icon'] ); ?>"></span>
                             <?php echo esc_html( $tab['label'] ); ?>
                         </a>

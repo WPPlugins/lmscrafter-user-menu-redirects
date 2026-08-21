@@ -39,7 +39,7 @@ $value_describedby = 'lmsc-rules-value-help' . ( $value_has_error ? ' lmsc-rules
 ?>
 <div class="lmsc-rules-wrap lmsc-rules-edit">
     <h2>
-        <a class="lmsc-rules-back" href="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules' ], admin_url( 'options-general.php' ) ) ); ?>">
+        <a class="lmsc-rules-back" href="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules' ], admin_url( 'admin.php' ) ) ); ?>">
             <span class="dashicons dashicons-arrow-left-alt2"></span>
             <?php esc_html_e( 'Back to rules', 'lmscrafter-user-menu-redirects' ); ?>
         </a>
@@ -57,7 +57,7 @@ $value_describedby = 'lmsc-rules-value-help' . ( $value_has_error ? ' lmsc-rules
         </div>
     <?php endif; ?>
 
-    <form method="post" action="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules', 'action' => 'save' ], admin_url( 'options-general.php' ) ) ); ?>" class="lmsc-rules-form">
+    <form method="post" action="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules', 'action' => 'save' ], admin_url( 'admin.php' ) ) ); ?>" class="lmsc-rules-form">
         <?php wp_nonce_field( LMSC_RSUM_Rules_Controller::NONCE_ACTION . '_save' ); ?>
         <input type="hidden" name="rule_id" value="<?php echo (int) ( $rule_id ?? 0 ); ?>" />
 
@@ -220,7 +220,7 @@ $value_describedby = 'lmsc-rules-value-help' . ( $value_has_error ? ' lmsc-rules
 
         <p class="submit">
             <?php submit_button( $is_new ? __( 'Create rule', 'lmscrafter-user-menu-redirects' ) : __( 'Save changes', 'lmscrafter-user-menu-redirects' ), 'primary', 'submit', false ); ?>
-            <a class="button" href="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules' ], admin_url( 'options-general.php' ) ) ); ?>">
+            <a class="button" href="<?php echo esc_url( add_query_arg( [ 'page' => 'rsum-settings', 'tab' => 'rules' ], admin_url( 'admin.php' ) ) ); ?>">
                 <?php esc_html_e( 'Cancel', 'lmscrafter-user-menu-redirects' ); ?>
             </a>
         </p>

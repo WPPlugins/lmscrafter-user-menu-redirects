@@ -2,9 +2,9 @@
 Contributors: mmubashirtaqi, lmscrafter
 Tags: login menu, logout menu, login redirect, logout redirect, user menu
 Requires at least: 5.8
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 5.5.0
+Stable tag: 5.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ The four-step setup wizard can:
 * Save the selected settings and check that WordPress can read them back.
 * Report supported integrations currently detected on the site.
 
-The wizard does not activate or configure third-party plugins, create integration rules, or simulate a live login or logout. Advanced rules remain optional.
+The wizard does not configure third-party plugins, create integration rules, or simulate a live login or logout.
 
 = Add redirect rules only when you need them =
 
@@ -44,13 +44,17 @@ Incomplete rules can be saved as disabled drafts.
 
 = WordPress menus and Site Editor Navigation =
 
-For classic themes, open **Appearance > Menus** and use **User Menu Links**. For block themes, open **Appearance > Editor > Navigation** and choose a plugin variation. Login, Logout, Smart Login/Logout, Register, Profile, User Avatar, and Username items are available in both workflows.
+For classic themes, open **Appearance > Menus** and use the plugin's **User Menu Links** box. For block themes, open **Appearance > Editor > Navigation** and choose a plugin variation. Use these smart items instead of a normal Page or Custom Link so their URL and visibility can update dynamically. Login, Logout, Smart Login/Logout, Register, Profile, User Avatar, and Username items are available in both workflows.
+
+Before adding them, open **Login & Redirects > Settings** and review the first card, **Default navigation URLs**. It shows exactly where Login, Register, and Profile currently open. Profile, User Avatar, and Username share the same front-end profile/account destination.
+
+Login uses WordPress when its field is blank. Register stays hidden when registration is disabled and no custom page is set. For Profile, choose any front-end account page, including a LearnDash dashboard, or leave it blank to auto-detect BuddyPress, bbPress, WooCommerce, MemberPress, or LifterLMS. Without a page, Profile, User Avatar, and Username stay hidden instead of opening WordPress admin.
 
 The smart item shows Login to logged-out visitors and Logout to signed-in users.
 
 = LMS, ecommerce, membership, and form integrations =
 
-Available conditions are detected from active plugins and required components: LearnDash, LifterLMS, Tutor LMS, LearnPress, WooCommerce, Easy Digital Downloads, MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, and ProfilePress.
+Conditions are detected for LearnDash, LifterLMS, Tutor LMS, LearnPress, WooCommerce, Easy Digital Downloads, MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, and ProfilePress.
 
 Ordered rules also support the native WooCommerce, MemberPress, and LifterLMS login redirect filters. MemberPress native logout is supported.
 
@@ -58,7 +62,7 @@ Gravity Forms User Registration, WPForms User Registration, and Elementor Pro Lo
 
 = Avatar and menu visibility controls =
 
-Add a user avatar or username to a menu and choose from five presets. Adjust size, shape, border, gradient, shadow, hover effect, username, greeting, and signed-in indicator. BuddyPress or BuddyBoss photos are used when available.
+Add an avatar or username and choose from five presets. Adjust its shape, border, effects, greeting, and signed-in indicator. BuddyPress or BuddyBoss photos are used when available.
 
 Classic menu items can also be shown or hidden by login state, WordPress role, capability, membership, or device type.
 
@@ -68,7 +72,7 @@ Use **Tools > Redirect tester** to preview which rule or fallback would win for 
 
 **Tools** contains redirect testing and JSON export/import.
 
-Export settings and rules together as JSON. Fresh installations start with analytics and redirect logging disabled. If enabled, records stay in WordPress and are not sent to LMSCrafter. Masked IP collection needs a separate opt-in; retention is 1 to 365 days.
+Export settings and rules as JSON. Fresh installations start with activity collection disabled. If enabled, records stay in WordPress and are not sent to LMSCrafter. Masked IP collection needs a separate opt-in; retention is 1 to 365 days.
 
 Sites using full-page caching should verify that logged-in and logged-out navigation is not cached as one shared page.
 
@@ -76,15 +80,24 @@ Sites using full-page caching should verify that logged-in and logged-out naviga
 
 1. Open **Plugins > Add New** in WordPress.
 2. Search for **Login Logout Menu & Redirect**, then install and activate it.
-3. Complete the guided setup or open **Settings > User Menu & Redirect**.
-4. Add the smart Login/Logout item to a classic menu or Site Editor Navigation.
-5. Test the logged-out and signed-in experiences.
+3. Complete the guided setup or open **Login & Redirects**.
+4. Open its **Settings** tab, review **Default navigation URLs**, and confirm the Login, Registration, and Profile pages.
+5. Add the smart Login/Logout item or other user links to a classic menu or Site Editor Navigation.
+6. Test the logged-out and signed-in experiences.
 
 == Frequently Asked Questions ==
 
 = Do I need to create redirect rules? =
 
 No. The smart menu item and fallback login/logout destinations work without advanced rules. Add rules only when different users need different destinations.
+
+= Where do the Login, Register, Profile, Avatar, and Username menu items go? =
+
+Open **Login & Redirects > Settings**. The first card, **Default navigation URLs**, shows the exact active destination for each item.
+
+Login uses the configured Login page or WordPress login. Register uses the configured page or WordPress registration and stays hidden if neither is available. Profile, User Avatar, and Username share one Profile / account page. Choose any front-end page, such as a LearnDash dashboard, WooCommerce My Account, or MemberPress Account. If left blank, the plugin attempts supported account-page detection; otherwise these items stay hidden instead of sending members to `wp-admin`.
+
+These menu destinations are separate from the pages used **after** login, logout, or registration.
 
 = What does "Matches" mean in a rule? =
 
@@ -121,33 +134,18 @@ Use the in-plugin **Documentation** tab or visit the [LMSCrafter Support Center]
 
 == Changelog ==
 
-= 5.5.0 =
+= 5.5.1 =
 
-* Added guided setup that saves and checks selected menu and redirect settings and reports detected integrations.
-* Added Login, Logout, Smart Login/Logout, Register, Profile, User Avatar, and Username variations for core Site Editor Navigation.
-* Unified redirect decisions, testing, and final-destination logging around one ordered Rules flow.
-* Replaced the ambiguous Value field with condition-specific Matches labels, explanations, examples, and intentional empty choices.
-* Improved rule validation, drafts, bulk actions, ordering, health guidance, and responsive administration.
-* Added native LifterLMS login redirect support and strengthened LearnDash course and group selection and validation.
-* Added transactional settings-and-rules JSON import/export and safer version 4 migration and restore handling.
-* Refreshed integration presentation with approved logos or clear name-only treatment.
-* Prevented known third-party promotional notices from appearing inside the plugin's branded header while preserving functional notices.
-* Made login analytics and redirect logging opt-in on fresh installations, with separate masked-IP collection and configurable retention.
-* Improved redirect log schema repair, multisite uninstall cleanup, avatar rendering, and cache behavior.
+* Added a first-screen Default navigation URLs card with live destination status and supported front-end account-page detection.
+* Fixed Profile, Avatar, and Username items opening WordPress administration when no front-end profile destination was available.
+* Hid unavailable registration and profile-based items instead of sending visitors to unusable destinations.
+* Fixed ordinary Login items carrying a stale global after-login URL while preserving explicit per-link redirects.
+* Promoted the plugin to a top-level Login & Redirects menu with canonical admin routes and a native color-scheme-aware icon.
+* Improved classic-menu, Navigation block, setup, and documentation guidance for smart-item destinations.
 
-= 5.0.0 =
-
-* Rebuilt administration around one ordered Rules list, avatar controls, integrations, setup, documentation, and tools.
-* Added supported Gravity Forms, WPForms, and Elementor Pro login-form bridges.
-* Added automatic, reversible migration for compatible version 4 conditional redirects while retaining global fallback destinations.
-* Removed remote diagnostics, external Google Fonts, and obsolete primary settings surfaces.
-
-For releases before 5.0.0, see the bundled `changelog.txt`.
+For earlier releases, see the bundled `changelog.txt`.
 
 == Upgrade Notice ==
 
-= 5.5.0 =
-Adds Site Editor Navigation items, clearer redirect rules, guided saved-setting checks, safer migration and import, integration detection, and privacy-first defaults. Review migrated rules and test login and logout after updating.
-
-= 5.0.0 =
-Major administration rebuild with unified Rules, avatar controls, integrations, guided setup, and reversible migration of compatible version 4 redirects.
+= 5.5.1 =
+Adds visible navigation destination controls and fixes profile, registration, and login smart-link behavior. Review Login & Redirects > Settings before adding menu items.

@@ -7,6 +7,31 @@
  * @since   3.4.2
  */
 
+.rsum-metabox-destinations {
+    margin: 10px 0 12px;
+    padding: 10px 12px;
+    border-left: 3px solid #2271b1;
+    background: #f6f7f7;
+}
+
+.rsum-metabox-destinations p {
+    margin: 0 0 8px;
+}
+
+.rsum-metabox-destinations p:last-child {
+    margin-bottom: 0;
+}
+
+.rsum-metabox-destinations ul {
+    margin: 0 0 8px 18px;
+    list-style: disc;
+}
+
+.rsum-metabox-destinations li {
+    margin-bottom: 5px;
+    overflow-wrap: anywhere;
+}
+
 .field-lmsc-rsum-visibility label,
 .field-lmsc-rsum-roles label:first-child {
     display: block;

@@ -104,13 +104,10 @@ class LMSC_RSUM_Core {
             LMSC_RSUM_Redirect_Log::maybe_upgrade_schema();
         }
 
-        $logging_enabled = ! array_key_exists( 'redirect_logging_enabled', $saved_options )
-            || ! empty( $saved_options['redirect_logging_enabled'] );
-
-        if ( $logging_enabled && ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
+        // Retention applies to existing records even after collection stops.
+        // Also restore jobs removed by earlier versions when logging was disabled.
+        if ( ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
             wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
-        } elseif ( ! $logging_enabled ) {
-            wp_clear_scheduled_hook( 'lmsc_rsum_daily_log_prune' );
         }
 
         // Merge with defaults

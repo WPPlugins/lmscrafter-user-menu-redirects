@@ -240,11 +240,13 @@ class LMSC_RSUM_Public {
      * @return void
      */
     public function enqueue_styles(): void {
-        // Only load CSS if avatar is enabled or we're on a page with menus
+        // Responsive visibility also needs styles on block themes, which may
+        // have no classic menu locations and may have avatars disabled.
         $avatar_enabled = $this->options['avatar_enabled'] ?? true;
+        $hide_on_mobile = ! empty( $this->options['hide_on_mobile'] );
         
         // Check if we need to load styles (has menu locations or avatar enabled)
-        if ( ! $avatar_enabled && ! has_nav_menu( 'primary' ) && ! has_nav_menu( 'secondary' ) ) {
+        if ( ! $avatar_enabled && ! $hide_on_mobile && ! has_nav_menu( 'primary' ) && ! has_nav_menu( 'secondary' ) ) {
             // Still check for any registered menu location
             $locations = get_nav_menu_locations();
             if ( empty( $locations ) ) {
@@ -624,17 +626,20 @@ class LMSC_RSUM_Public {
             }
         }
 
-        // Check mobile visibility
-        if ( ! empty( $this->options['hide_on_mobile'] ) && wp_is_mobile() ) {
-            $item->_invalid = true;
-            return $item;
-        }
-
         // Extract keyword and redirect URL
         preg_match( '/(#(?:lmscrsum|rsum|llrm)[a-z]+#)(.*)/', $item->url, $matches );
         
         if ( empty( $matches[1] ) ) {
             return $item;
+        }
+
+        // Keep cached menu markup identical for all devices. The browser
+        // applies the existing responsive visibility rule at mobile widths.
+        if ( ! empty( $this->options['hide_on_mobile'] ) ) {
+            $item->classes = array_values( array_unique( array_merge(
+                (array) ( $item->classes ?? [] ),
+                [ 'lmsc-rsum-only-desktop' ]
+            ) ) );
         }
 
         $keyword      = $matches[1];

@@ -50,20 +50,19 @@ class LMSC_RSUM_Menu_Visibility {
      * @return mixed Meta value.
      */
     private function get_visibility_meta( int $item_id, string $key ) {
-        // Try new key
-        $value = get_post_meta( $item_id, "_lmsc_rsum_visibility_$key", true );
-        
-        // Fallback to old key if empty
-        if ( empty( $value ) ) {
-            $value = get_post_meta( $item_id, "_rsum_visibility_$key", true );
-            
-            // Migrate if found
-            if ( ! empty( $value ) ) {
-                update_post_meta( $item_id, "_lmsc_rsum_visibility_$key", $value );
-                // Optional: delete old meta? Keep for safety.
-            }
+        $meta_key = "_lmsc_rsum_visibility_$key";
+
+        // An existing current key is authoritative, including a cleared value.
+        if ( metadata_exists( 'post', $item_id, $meta_key ) ) {
+            return get_post_meta( $item_id, $meta_key, true );
         }
-        
+
+        $legacy_key = "_rsum_visibility_$key";
+        $value = get_post_meta( $item_id, $legacy_key, true );
+        if ( metadata_exists( 'post', $item_id, $legacy_key ) ) {
+            update_post_meta( $item_id, $meta_key, $value );
+        }
+
         return $value;
     }
 
@@ -209,23 +208,26 @@ class LMSC_RSUM_Menu_Visibility {
             return;
         }
 
-        // Save visibility mode
-        if ( isset( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ) { // phpcs:ignore
-            $mode = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ); // phpcs:ignore
-            $allowed_modes = [ 'all', 'logged_in', 'logged_out', 'roles', 'capability', 'membership', 'device_mobile', 'device_desktop' ];
-            if ( in_array( $mode, $allowed_modes, true ) ) {
-                update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_mode', $mode );
-            }
-        } else {
-            delete_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_mode' );
+        // Core verifies the menu editor's request nonce before this hook runs.
+        // The per-item select marks a submitted visibility form; Customizer and
+        // programmatic updates do not submit it and must preserve these settings.
+        if ( ! isset( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            return;
         }
+
+        $mode = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        $allowed_modes = [ 'all', 'logged_in', 'logged_out', 'roles', 'capability', 'membership', 'device_mobile', 'device_desktop' ];
+        if ( ! in_array( $mode, $allowed_modes, true ) ) {
+            return;
+        }
+        update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_mode', $mode );
 
         // Save roles
         if ( isset( $_POST['menu-item-lmsc-rsum-roles'][ $menu_item_db_id ] ) && is_array( $_POST['menu-item-lmsc-rsum-roles'][ $menu_item_db_id ] ) ) { // phpcs:ignore
             $roles = array_map( 'sanitize_text_field', wp_unslash( $_POST['menu-item-lmsc-rsum-roles'][ $menu_item_db_id ] ) ); // phpcs:ignore
             update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_roles', $roles );
         } else {
-            delete_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_roles' );
+            update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_roles', [] );
         }
 
         // Save capability
@@ -233,16 +235,15 @@ class LMSC_RSUM_Menu_Visibility {
             $capability = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-capability'][ $menu_item_db_id ] ) ); // phpcs:ignore
             update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_capability', $capability );
         } else {
-            delete_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_capability' );
+            update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_capability', '' );
         }
 
-        // Save schedule dates
         // Save memberships
         if ( isset( $_POST['menu-item-lmsc-rsum-memberships'][ $menu_item_db_id ] ) && is_array( $_POST['menu-item-lmsc-rsum-memberships'][ $menu_item_db_id ] ) ) { // phpcs:ignore
             $memberships = array_map( 'sanitize_text_field', wp_unslash( $_POST['menu-item-lmsc-rsum-memberships'][ $menu_item_db_id ] ) ); // phpcs:ignore
             update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_memberships', $memberships );
         } else {
-            delete_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_memberships' );
+            update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_memberships', [] );
         }
     }
 

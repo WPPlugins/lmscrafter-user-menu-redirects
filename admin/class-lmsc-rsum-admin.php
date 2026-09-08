@@ -1062,9 +1062,9 @@ class LMSC_RSUM_Admin {
         wp_send_json_success( $courses );
     }
 
-    /** Limit course/group autocomplete to the three supported post types. */
+    /** Limit course/group autocomplete to supported LMS post types. */
     private function normalize_course_search_post_type( string $type ): string {
-        return in_array( $type, [ 'sfwd-courses', 'groups', 'course' ], true ) ? $type : 'sfwd-courses';
+        return in_array( $type, [ 'sfwd-courses', 'groups', 'course', 'courses', 'lp_course' ], true ) ? $type : 'sfwd-courses';
     }
 
     /**

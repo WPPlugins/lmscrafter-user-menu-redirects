@@ -4,7 +4,7 @@ Tags: login menu, logout menu, login redirect, logout redirect, user menu
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 5.5.1
+Stable tag: 5.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -125,14 +125,24 @@ Use the in-plugin **Documentation** tab or visit the [LMSCrafter Support Center]
 
 == Screenshots ==
 
-1. Smart Login/Logout gives logged-out visitors a Login link and signed-in users a Logout link.
-2. Guided setup keeps menu and fallback redirect choices together and reports integrations detected on the site.
-3. The setup summary shows exactly which selected settings WordPress saved and read back, plus optional next steps.
-4. The Rules dashboard keeps complete examples, health status, search, and order in one responsive list.
-5. The rule editor explains the condition-specific Matches choice separately from login and logout destinations.
-6. Avatar styling includes presets and a live preview, with privacy and administrator access controls on the same Settings tab.
+1. Smart menu in action: guests see Log In; signed-in members see account links, their name, and Log Out. Example academy navigation using the plugin's smart menu output.
+2. Smart menu controls from Appearance > Menus, shown together: add Login, Logout, Profile, Avatar, or Username links and choose visibility for each item. Example: subscribers only.
+3. Guided setup: choose smart menu links, login and logout redirects, and optional admin-bar visibility. Supported integrations are detected automatically.
+4. Manage redirect rules in priority order. This demo combines first-login onboarding, LearnDash course access, a subscriber role, and a final fallback.
+5. Configure a complete rule: choose the matching course, set destinations after login and logout, and control its order and enabled state.
+6. Set the Login, Registration, and Profile/account destinations. Each field shows where the corresponding menu item currently opens. Example URLs are shown.
+7. Style the user avatar with presets, shape, border, hover effects, a signed-in indicator, and a live menu preview. Demo account shown.
+8. Preview the winning redirect for a sample user and inspect the evaluation chain. Tools also provides JSON import/export and a legacy-settings backup when available.
 
 == Changelog ==
+
+= 5.5.2 =
+
+* Preserved menu visibility restrictions when items are updated through the Customizer or programmatically.
+* Prevented cleared visibility selections from being restored from legacy metadata.
+* Fixed Tutor LMS and LearnPress course selectors and Ultimate Member role choices.
+* Kept activity retention cleanup running when redirect logging is disabled.
+* Made Hide on mobile use responsive CSS so shared page caches retain the correct menu links for each device.
 
 = 5.5.1 =
 
@@ -147,5 +157,5 @@ For earlier releases, see the bundled `changelog.txt`.
 
 == Upgrade Notice ==
 
-= 5.5.1 =
-Adds visible navigation destination controls and fixes profile, registration, and login smart-link behavior. Review Login & Redirects > Settings before adding menu items.
+= 5.5.2 =
+Fixes menu visibility persistence, integration selectors, activity retention, and mobile visibility with page caching. Clear page caches after updating to refresh previously cached menu markup.

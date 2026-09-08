@@ -184,6 +184,8 @@
                 'autocomplete_course_ld'    : { placeholder: R.i18n.searchCourse,   type: 'course_ld' },
                 'autocomplete_group_ld'     : { placeholder: R.i18n.searchGroup,    type: 'group_ld' },
                 'autocomplete_course'       : { placeholder: R.i18n.searchCourse,   type: 'course' },
+                'autocomplete_course_tutor' : { placeholder: R.i18n.searchCourse,   type: 'courses' },
+                'autocomplete_course_learnpress': { placeholder: R.i18n.searchCourse, type: 'lp_course' },
                 'autocomplete_edd_download' : { placeholder: R.i18n.searchDownload, type: 'edd_download' }
             };
             var meta = labelMap[valueType] || labelMap.autocomplete_user;
@@ -235,6 +237,8 @@
                     else if (source === 'autocomplete_course_ld') { action = 'lmsc_rsum_search_courses'; extra.type = 'sfwd-courses'; }
                     else if (source === 'autocomplete_group_ld') { action = 'lmsc_rsum_search_courses'; extra.type = 'groups'; }
                     else if (source === 'autocomplete_course') { action = 'lmsc_rsum_search_courses'; extra.type = 'course'; }
+                    else if (source === 'autocomplete_course_tutor') { action = 'lmsc_rsum_search_courses'; extra.type = 'courses'; }
+                    else if (source === 'autocomplete_course_learnpress') { action = 'lmsc_rsum_search_courses'; extra.type = 'lp_course'; }
                     else if (source === 'autocomplete_edd_download') { action = 'lmsc_rsum_search_edd_downloads'; }
                     else { response([]); return; }
 

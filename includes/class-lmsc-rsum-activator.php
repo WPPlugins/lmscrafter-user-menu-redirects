@@ -126,9 +126,9 @@ class LMSC_RSUM_Activator {
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-redirect-log.php';
         LMSC_RSUM_Redirect_Log::create_table();
 
-        // Schedule pruning only when redirect logging is enabled. New
-        // installations are privacy-first and opt in from Advanced settings.
-        if ( ! empty( self::$default_options['redirect_logging_enabled'] ) && ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
+        // Existing records still need retention cleanup when collection is off.
+        // Scheduling cleanup does not enable logging on new installations.
+        if ( ! wp_next_scheduled( 'lmsc_rsum_daily_log_prune' ) ) {
             wp_schedule_event( time(), 'daily', 'lmsc_rsum_daily_log_prune' );
         }
 

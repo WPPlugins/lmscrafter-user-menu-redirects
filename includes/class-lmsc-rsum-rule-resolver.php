@@ -496,7 +496,8 @@ class LMSC_RSUM_Rule_Resolver {
              *  - value_type (string)            — 'none' | 'text' | 'email' | 'select' |
              *                                      'autocomplete_user' | 'autocomplete_product' |
              *                                      'autocomplete_course_ld' | 'autocomplete_group_ld' |
-             *                                      'autocomplete_course'
+             *                                      'autocomplete_course' | 'autocomplete_course_tutor' |
+             *                                      'autocomplete_course_learnpress'
              *  - value_options (callable(): array<value,label>)  — for select
              *  - condition_help (string)            — plain-language match meaning
              *  - value_label (string)               — specific field label shown in Rules
@@ -932,7 +933,7 @@ class LMSC_RSUM_Rule_Resolver {
                 'group'      => 'lms',
                 // Tutor LMS requires written authorization for logo use.
                 'brand'      => [ 'name_only' => true ],
-                'value_type' => 'autocomplete_course',
+                'value_type' => 'autocomplete_course_tutor',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
                 'available'  => fn() => function_exists( 'tutor_utils' ),
                 'evaluator'  => fn( $value, WP_User $user ) =>
@@ -1087,7 +1088,7 @@ class LMSC_RSUM_Rule_Resolver {
                 'label'      => __( 'LearnPress: Course Enrolled', 'lmscrafter-user-menu-redirects' ),
                 'group'      => 'lms',
                 'brand'      => [ 'logo' => 'learnpress.png' ],
-                'value_type' => 'autocomplete_course',
+                'value_type' => 'autocomplete_course_learnpress',
                 'value_label_resolver' => fn( $id ) => get_the_title( (int) $id ) ?: '#' . (int) $id,
                 'available'  => fn() => function_exists( 'learn_press_get_course' )
                                        || class_exists( 'LearnPress' )
@@ -1124,23 +1125,29 @@ class LMSC_RSUM_Rule_Resolver {
                 'brand'      => [ 'name_only' => true ],
                 'value_type' => 'select',
                 'value_options' => function () {
-                    if ( ! function_exists( 'UM' ) && ! class_exists( 'um\core\Roles' ) ) {
+                    if ( ! function_exists( 'UM' ) ) {
                         return [];
                     }
                     try {
-                        $out  = [];
-                        // UM stores its custom-role data in posts of type `um_role` (slug stored in post_name).
-                        $posts = get_posts( [
-                            'post_type'      => 'um_role',
-                            'post_status'    => 'publish',
-                            'posts_per_page' => 100,
-                            'orderby'        => 'title',
-                            'order'          => 'ASC',
-                        ] );
-                        foreach ( $posts as $p ) {
-                            $slug = (string) $p->post_name;
-                            if ( $slug === '' ) continue;
-                            $out[ $slug ] = $p->post_title !== '' ? $p->post_title : $slug;
+                        $um = UM();
+                        if ( ! is_object( $um ) || ! is_callable( [ $um, 'roles' ] ) ) {
+                            return [];
+                        }
+                        $role_service = $um->roles();
+                        if ( ! is_object( $role_service ) || ! is_callable( [ $role_service, 'get_roles' ] ) ) {
+                            return [];
+                        }
+                        // UM exposes both its custom roles and WordPress roles as slug => name.
+                        $roles = $role_service->get_roles();
+                        if ( ! is_array( $roles ) ) {
+                            return [];
+                        }
+                        $out = [];
+                        foreach ( $roles as $slug => $label ) {
+                            if ( ! is_string( $slug ) || '' === $slug || ! is_string( $label ) ) {
+                                continue;
+                            }
+                            $out[ $slug ] = '' !== $label ? $label : $slug;
                         }
                         return $out;
                     } catch ( \Throwable $e ) {
@@ -1153,7 +1160,7 @@ class LMSC_RSUM_Rule_Resolver {
                         return false;
                     }
                     try {
-                        // UM stores assigned role(s) in user_meta `role_X` and in WP roles array prefixed `um_`.
+                        // UM custom roles use the um_ prefix in the WordPress user roles array.
                         $slug   = (string) $value;
                         $needle = strpos( $slug, 'um_' ) === 0 ? $slug : 'um_' . $slug;
                         if ( in_array( $needle, (array) $user->roles, true ) ) {

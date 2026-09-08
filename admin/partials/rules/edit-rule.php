@@ -145,7 +145,7 @@ $value_describedby = 'lmsc-rules-value-help' . ( $value_has_error ? ' lmsc-rules
                                 </select>
                             <?php elseif ( $value_type === 'email' ) : ?>
                                 <input type="email" name="condition_value" id="condition_value" value="<?php echo esc_attr( (string) $current_value ); ?>" class="regular-text" placeholder="<?php echo esc_attr( $value_placeholder ); ?>" aria-labelledby="lmsc-rules-value-label" aria-describedby="<?php echo esc_attr( $value_describedby ); ?>" <?php echo $value_has_error ? 'aria-invalid="true" ' : ''; ?>required />
-                            <?php elseif ( in_array( $value_type, [ 'autocomplete_user', 'autocomplete_product', 'autocomplete_course_ld', 'autocomplete_group_ld', 'autocomplete_course', 'autocomplete_edd_download' ], true ) ) :
+                            <?php elseif ( in_array( $value_type, [ 'autocomplete_user', 'autocomplete_product', 'autocomplete_course_ld', 'autocomplete_group_ld', 'autocomplete_course', 'autocomplete_course_tutor', 'autocomplete_course_learnpress', 'autocomplete_edd_download' ], true ) ) :
                                 $label = '';
                                 if ( $current_value !== '' && isset( $current_type_meta['value_label_resolver'] ) && is_callable( $current_type_meta['value_label_resolver'] ) ) {
                                     $label = (string) call_user_func( $current_type_meta['value_label_resolver'], $current_value );

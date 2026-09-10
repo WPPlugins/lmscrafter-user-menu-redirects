@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Logout Menu & Redirect 5.5.1\n"
+"Project-Id-Version: Login Logout Menu & Redirect 5.5.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -155,26 +155,6 @@ msgstr ""
 #: admin/class-lmsc-rsum-admin.php:507
 #, php-format
 msgid "Thank you for installing <strong>Login Logout Menu & Redirect</strong>! Open <a href=\"%1$s\">Login &amp; Redirects</a> to get started, or <a href=\"%2$s\" target=\"_blank\">contact us</a> for help."
-msgstr ""
-
-#: admin/class-lmsc-rsum-admin.php:567
-msgid "Enjoying Login Logout Menu & Redirect?"
-msgstr ""
-
-#: admin/class-lmsc-rsum-admin.php:570
-msgid "We've been working hard to make this plugin great! If you're finding it useful, would you mind leaving a quick review? It really helps!"
-msgstr ""
-
-#: admin/class-lmsc-rsum-admin.php:577
-msgid "⭐ Leave a Review"
-msgstr ""
-
-#: admin/class-lmsc-rsum-admin.php:580
-msgid "Maybe later"
-msgstr ""
-
-#: admin/class-lmsc-rsum-admin.php:583
-msgid "Don't show again"
 msgstr ""
 
 #: admin/class-lmsc-rsum-admin.php:649

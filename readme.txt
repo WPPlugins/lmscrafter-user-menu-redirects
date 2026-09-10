@@ -4,7 +4,7 @@ Tags: login menu, logout menu, login redirect, logout redirect, user menu
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 5.5.2
+Stable tag: 5.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,6 +136,10 @@ Use the in-plugin **Documentation** tab or visit the [LMSCrafter Support Center]
 
 == Changelog ==
 
+= 5.5.3 =
+
+* Removed the WordPress admin review request notice and its recurring reminder code.
+
 = 5.5.2 =
 
 * Preserved menu visibility restrictions when items are updated through the Customizer or programmatically.
@@ -156,6 +160,9 @@ Use the in-plugin **Documentation** tab or visit the [LMSCrafter Support Center]
 For earlier releases, see the bundled `changelog.txt`.
 
 == Upgrade Notice ==
+
+= 5.5.3 =
+Removes the recurring review request notice from WordPress administration.
 
 = 5.5.2 =
 Fixes menu visibility persistence, integration selectors, activity retention, and mobile visibility with page caching. Clear page caches after updating to refresh previously cached menu markup.

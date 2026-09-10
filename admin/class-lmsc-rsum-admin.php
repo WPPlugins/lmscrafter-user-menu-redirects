@@ -154,8 +154,8 @@ class LMSC_RSUM_Admin {
         $settings_obj = new LMSC_RSUM_Settings( [] );
         $sanitized    = $settings_obj->sanitize_options( $raw_settings );
 
-        // Preserve the review preference, which is internal state rather than
-        // a visible Settings field and is therefore not part of the form sanitizer.
+        // Preserve the legacy review preference for older export compatibility.
+        // Review requests are no longer displayed.
         if ( array_key_exists( 'dismiss_review_notice', $raw_settings ) ) {
             $sanitized['dismiss_review_notice'] = ! empty( $raw_settings['dismiss_review_notice'] );
         }
@@ -351,14 +351,6 @@ class LMSC_RSUM_Admin {
             }
         }
 
-        // Check if review notice should show
-        if ( ! $is_plugin_screen && ! $has_notices && empty( $this->options['dismiss_review_notice'] ) ) {
-            $installed_time = get_option( 'lmsc_rsum_installed_time' );
-            if ( $installed_time && ( ( time() - $installed_time ) / DAY_IN_SECONDS ) >= 30 ) {
-                $has_notices = true;
-            }
-        }
-
         if ( $has_notices ) {
             wp_enqueue_script(
                 'lmsc-rsum-admin-notices',
@@ -371,7 +363,6 @@ class LMSC_RSUM_Admin {
             wp_localize_script( 'lmsc-rsum-admin-notices', 'lmscRsumNotices', [
                 'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
                 'nonce'       => wp_create_nonce( 'lmsc_rsum_dismiss_notice' ),
-                'reviewNonce' => wp_create_nonce( 'lmsc_rsum_dismiss_review' ),
             ] );
         }
 
@@ -521,75 +512,6 @@ class LMSC_RSUM_Admin {
     }
 
     /**
-     * Display review rating request notice.
-     *
-     * Shows after 7 days of plugin use to happy users.
-     *
-     * @since 3.4.0
-     * @return void
-     */
-    public function display_review_request(): void {
-        // Check if already dismissed or reviewed
-        $options = get_option( 'lmsc_rsum_options', [] );
-        if ( ! empty( $options['dismiss_review_notice'] ) ) {
-            return;
-        }
-
-        // Check if plugin has been active for 30 days
-        $installed_time = get_option( 'lmsc_rsum_installed_time' );
-        if ( ! $installed_time ) {
-            update_option( 'lmsc_rsum_installed_time', time() );
-            return;
-        }
-
-        $days_active = ( time() - $installed_time ) / DAY_IN_SECONDS;
-        if ( $days_active < 30 ) {
-            return;
-        }
-
-        // Only show to admins
-        if ( ! current_user_can( 'manage_options' ) ) {
-            return;
-        }
-
-        // Don't show on our settings page
-        $screen = get_current_screen();
-        if ( $screen && strpos( $screen->id, 'rsum-settings' ) !== false ) {
-            return;
-        }
-
-        ?>
-        <div class="notice notice-info is-dismissible rsum-admin-notice" data-notice="review" style="padding: 15px; border-left-color: #f7b731;">
-            <div style="display: flex; align-items: center; gap: 15px;">
-                <span style="font-size: 40px;">⭐</span>
-                <div>
-                    <p style="margin: 0 0 8px 0; font-size: 15px;">
-                        <strong><?php esc_html_e( 'Enjoying Login Logout Menu & Redirect?', 'lmscrafter-user-menu-redirects' ); ?></strong>
-                    </p>
-                    <p style="margin: 0 0 12px 0; color: #666;">
-                        <?php esc_html_e( "We've been working hard to make this plugin great! If you're finding it useful, would you mind leaving a quick review? It really helps!", 'lmscrafter-user-menu-redirects' ); ?>
-                    </p>
-                    <p style="margin: 0;">
-                        <a href="https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/reviews/#new-post" 
-                           target="_blank" 
-                           class="button button-primary" 
-                           style="margin-right: 10px;">
-                            <?php esc_html_e( '⭐ Leave a Review', 'lmscrafter-user-menu-redirects' ); ?>
-                        </a>
-                        <a href="#" class="rsum-dismiss-review" style="color: #666; text-decoration: none;">
-                            <?php esc_html_e( 'Maybe later', 'lmscrafter-user-menu-redirects' ); ?>
-                        </a>
-                        <a href="#" class="rsum-dismiss-review-forever" style="color: #666; text-decoration: none; margin-left: 15px;">
-                            <?php esc_html_e( "Don't show again", 'lmscrafter-user-menu-redirects' ); ?>
-                        </a>
-                    </p>
-                </div>
-            </div>
-        </div>
-        <?php
-    }
-
-    /**
      * AJAX handler to dismiss admin notice.
      *
      * @since 3.0.0
@@ -605,33 +527,6 @@ class LMSC_RSUM_Admin {
         $options = get_option( 'lmsc_rsum_options', [] );
         $options['dismiss_admin_notices'] = true;
         update_option( 'lmsc_rsum_options', $options );
-
-        wp_send_json_success();
-    }
-
-    /**
-     * AJAX handler to dismiss review request.
-     *
-     * @since 3.4.0
-     * @return void
-     */
-    public function ajax_dismiss_review(): void {
-        check_ajax_referer( 'lmsc_rsum_dismiss_review', 'nonce' );
-
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( 'Unauthorized', 403 );
-        }
-
-        $forever = isset( $_POST['forever'] ) && $_POST['forever'] === '1';
-
-        if ( $forever ) {
-            $options = get_option( 'lmsc_rsum_options', [] );
-            $options['dismiss_review_notice'] = true;
-            update_option( 'lmsc_rsum_options', $options );
-        } else {
-            // Postpone for another 7 days
-            update_option( 'lmsc_rsum_installed_time', time() );
-        }
 
         wp_send_json_success();
     }

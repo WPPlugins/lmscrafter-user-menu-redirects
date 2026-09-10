@@ -211,12 +211,8 @@ class LMSC_RSUM_Core {
             $this->loader->add_action( 'admin_notices', $admin, 'display_admin_notice' );
         }
 
-        // Review request notice (shows after 7 days)
-        $this->loader->add_action( 'admin_notices', $admin, 'display_review_request' );
-
         // AJAX handlers
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_notice', $admin, 'ajax_dismiss_notice' );
-        $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_review', $admin, 'ajax_dismiss_review' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_save_settings', $admin, 'ajax_save_settings' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_import_settings', $admin, 'ajax_import_settings' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_reset_settings', $admin, 'ajax_reset_settings' );

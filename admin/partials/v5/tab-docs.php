@@ -27,6 +27,7 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
     <aside class="lmsc-v5-docs-toc">
         <p class="lmsc-v5-docs-toc-title"><?php esc_html_e( 'How to', 'lmscrafter-user-menu-redirects' ); ?></p>
         <ul>
+            <li><a href="#docs-quick-start"><?php esc_html_e( 'Start with one smart menu item', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-setup"><?php esc_html_e( 'Complete guided setup', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-menu-destinations"><?php esc_html_e( 'Set menu destinations', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-add-rule"><?php esc_html_e( 'Add a redirect rule', 'lmscrafter-user-menu-redirects' ); ?></a></li>
@@ -39,6 +40,8 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
             <li><a href="#docs-test"><?php esc_html_e( 'Test a redirect', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-admin-access"><?php esc_html_e( 'Hide admin bar', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-backup"><?php esc_html_e( 'Restore v4 backup', 'lmscrafter-user-menu-redirects' ); ?></a></li>
+            <li><a href="#docs-shortcodes"><?php esc_html_e( 'Use links in page content', 'lmscrafter-user-menu-redirects' ); ?></a></li>
+            <li><a href="#docs-troubleshooting"><?php esc_html_e( 'Troubleshoot links and caching', 'lmscrafter-user-menu-redirects' ); ?></a></li>
             <li><a href="#docs-support"><?php esc_html_e( 'Get help', 'lmscrafter-user-menu-redirects' ); ?></a></li>
         </ul>
     </aside>
@@ -47,8 +50,17 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
 
         <header class="lmsc-v5-docs-hero">
             <h2><?php esc_html_e( 'How to use this plugin', 'lmscrafter-user-menu-redirects' ); ?></h2>
-            <p><?php esc_html_e( 'Short, practical guides for the things you came here to do.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><?php esc_html_e( 'Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.', 'lmscrafter-user-menu-redirects' ); ?></p>
         </header>
+
+        <section id="docs-quick-start" class="lmsc-v5-docs-section">
+            <h3><?php esc_html_e( 'Start with one smart menu item', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <ol>
+                <li><?php esc_html_e( 'Run guided setup, or add Smart Login / Logout from User Menu Links in Appearance → Menus. In a block theme, use the plugin variation in Site Editor → Navigation instead of a normal Page or Custom Link.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Save the navigation used by your header. Guests see Login; signed-in users see Logout. You do not need an advanced redirect rule for this.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Open the site in a separate guest session, sign in, and then log out. Confirm the visible links and actual destinations. The wizard verifies saved settings; it does not perform those authentication steps.', 'lmscrafter-user-menu-redirects' ); ?></li>
+            </ol>
+        </section>
 
         <!-- ── Guided setup ── -->
         <section id="docs-setup" class="lmsc-v5-docs-section">
@@ -287,6 +299,26 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
         </section>
 
         <!-- ── Support ── -->
+        <section id="docs-shortcodes" class="lmsc-v5-docs-section">
+            <h3><?php esc_html_e( 'Use login/logout links in page content', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <p><?php esc_html_e( 'Add a Shortcode block and use the smart toggle below. These shortcodes create links, not login forms. Custom labels go between the opening and closing tags; there is no text attribute.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><code>[lmsc_rsum_login_logout]Sign In|Sign Out[/lmsc_rsum_login_logout]</code></p>
+            <p><code>[lmsc_rsum_login redirect="/my-account/"]Sign In[/lmsc_rsum_login]</code></p>
+            <p><?php esc_html_e( 'The smart toggle supports login_redirect, logout_redirect, and class. Individual Login and Logout shortcodes support redirect and class. Register and Profile support class and use the Default navigation URLs.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <p><code>[lmsc_rsum_logout]</code> <code>[lmsc_rsum_register]</code> <code>[lmsc_rsum_profile]</code></p>
+        </section>
+
+        <section id="docs-troubleshooting" class="lmsc-v5-docs-section">
+            <h3><?php esc_html_e( 'Troubleshoot links and caching', 'lmscrafter-user-menu-redirects' ); ?></h3>
+            <ul>
+                <li><?php esc_html_e( 'Missing menu item: confirm you saved the menu or Navigation block actually used by the theme header. Use the plugin smart item rather than a static Custom Link.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Missing Register or Profile: check Default navigation URLs. Unavailable registration and account destinations are hidden deliberately.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Unexpected redirect: check rule order, enabled state, Matches, and the destination for the relevant login or logout direction. Use the redirect tester, then verify a real authentication flow.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Old Login link or wrong user: clear the page cache and configure the cache/CDN to bypass authenticated sessions. Do not serve a shared guest page to signed-in users. Compare separate guest and signed-in sessions.', 'lmscrafter-user-menu-redirects' ); ?></li>
+                <li><?php esc_html_e( 'Switching plugins: record existing destinations, configure this plugin on staging, and disable overlapping redirect handlers before testing. JSON import supports exports from this plugin, not competitor settings.', 'lmscrafter-user-menu-redirects' ); ?></li>
+            </ul>
+        </section>
+
         <section id="docs-support" class="lmsc-v5-docs-section">
             <h3><?php esc_html_e( 'Get help', 'lmscrafter-user-menu-redirects' ); ?></h3>
             <p>
@@ -299,6 +331,8 @@ $site_editor_url  = admin_url( 'site-editor.php?path=/navigation' );
                     <?php esc_html_e( 'Re-run setup wizard', 'lmscrafter-user-menu-redirects' ); ?>
                 </a>
             </p>
+            <p><a href="https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/reviews/#new-post" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Share an honest review on WordPress.org', 'lmscrafter-user-menu-redirects' ); ?></a></p>
+            <p><?php esc_html_e( 'Feedback is optional and does not affect support.', 'lmscrafter-user-menu-redirects' ); ?></p>
         </section>
 
     </article>

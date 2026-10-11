@@ -2,6 +2,27 @@
 
 This file preserves earlier release history. See readme.txt for the current release notes and upgrade notice.
 
+== 5.5.3 ==
+
+* Removed the WordPress admin review request notice and its recurring reminder code.
+
+== 5.5.2 ==
+
+* Preserved menu visibility restrictions when items are updated through the Customizer or programmatically.
+* Prevented cleared visibility selections from being restored from legacy metadata.
+* Fixed Tutor LMS and LearnPress course selectors and Ultimate Member role choices.
+* Kept activity retention cleanup running when redirect logging is disabled.
+* Made Hide on mobile use responsive CSS so shared page caches retain the correct menu links for each device.
+
+== 5.5.1 ==
+
+* Added a first-screen Default navigation URLs card with live destination status and supported front-end account-page detection.
+* Fixed Profile, Avatar, and Username items opening WordPress administration when no front-end profile destination was available.
+* Hid unavailable registration and profile-based items instead of sending visitors to unusable destinations.
+* Fixed ordinary Login items carrying a stale global after-login URL while preserving explicit per-link redirects.
+* Promoted the plugin to a top-level Login & Redirects menu with canonical admin routes and a native color-scheme-aware icon.
+* Improved classic-menu, Navigation block, setup, and documentation guidance for smart-item destinations.
+
 == 5.5.0 ==
 
 * Added guided setup, detected-integration reporting, and seven Navigation variations.

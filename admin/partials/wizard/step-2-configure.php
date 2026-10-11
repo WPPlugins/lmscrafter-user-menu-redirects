@@ -40,7 +40,7 @@ $lmsc_rsum_step_2_bridge_count  = absint( $lmsc_rsum_step_2_integrations['bridge
 ?>
 <section class="lmsc-wizard-step lmsc-wizard-step-2" data-step="2" hidden>
     <h2 tabindex="-1"><?php esc_html_e( 'Configure the basics', 'lmscrafter-user-menu-redirects' ); ?></h2>
-    <p class="lmsc-wizard-lede"><?php esc_html_e( 'Choose where the smart menu item appears and where users should land. Conditional rules stay in Advanced Settings.', 'lmscrafter-user-menu-redirects' ); ?></p>
+    <p class="lmsc-wizard-lede"><?php esc_html_e( 'Choose where the smart menu item appears and where users should land. Add conditional redirects later from Rules.', 'lmscrafter-user-menu-redirects' ); ?></p>
 
     <div class="lmsc-wizard-test-result is-error lmsc-wizard-config-error" role="alert" hidden><p></p></div>
 
@@ -74,7 +74,7 @@ $lmsc_rsum_step_2_bridge_count  = absint( $lmsc_rsum_step_2_integrations['bridge
                     <?php endforeach; ?>
                 </select>
                 <p class="description">
-                    <?php esc_html_e( 'Selecting an empty theme location creates a menu, assigns it there, and adds the smart item in one click.', 'lmscrafter-user-menu-redirects' ); ?>
+                    <?php esc_html_e( 'Choose the menu or saved navigation used by your header. An empty classic-theme location creates a menu automatically.', 'lmscrafter-user-menu-redirects' ); ?>
                 </p>
             <?php else : ?>
                 <div class="lmsc-wizard-no-goals">

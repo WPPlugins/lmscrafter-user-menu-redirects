@@ -4,165 +4,156 @@ Tags: login menu, logout menu, login redirect, logout redirect, user menu
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 5.5.3
+Stable tag: 5.5.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Add login/logout menu items and redirect users by role, course, membership, or purchase. Includes avatars, visibility rules, and guided setup.
+Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.
 
 == Description ==
 
-= Add a smart login/logout menu and send each user to the right page =
+= Login for guests. Logout and account links for members. =
 
-Add one smart Login/Logout item to a WordPress menu and choose where users land after signing in or out, without code.
+Guests see Login; members see Logout. Add one smart item and choose where users land after signing in or out, without code.
 
-Start with the guided setup for a menu item and fallback destinations. Add advanced rules only when different users need different destinations.
+**Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.**
 
-= Start with the guided setup =
+* Use classic menus or Site Editor Navigation.
+* Add Register, Profile, User Avatar, and Username links alongside Login and Logout.
+* Start with default login/logout destinations; advanced rules are optional.
+* Send students, members, and customers to relevant pages using supported course, membership, and purchase conditions.
+* Preview the winning rule with the redirect tester and move your configuration with JSON export/import.
 
-The four-step setup wizard can:
+Free; third-party integrations may require their own plugins or add-ons.
 
-* Add or reuse a smart Login/Logout item in a classic menu or saved Site Editor Navigation.
-* Set fallback destinations after login and logout.
-* Hide the admin bar for selected non-administrator roles.
-* Save the selected settings and check that WordPress can read them back.
-* Report supported integrations currently detected on the site.
+= Quick start =
 
-The wizard does not configure third-party plugins, create integration rules, or simulate a live login or logout.
+1. Install and activate **Login Logout Menu & Redirect**.
+2. Open **Login & Redirects** and complete the four-step setup wizard, or add the smart item manually.
+3. Check your menu while signed out, then perform a real login and logout to confirm the links and destinations.
 
-= Add redirect rules only when you need them =
+Classic themes: **Appearance > Menus > User Menu Links**. Block themes: **Appearance > Editor > Navigation**, then add a Login/Logout variation. Use a smart item, not a Page or Custom Link.
 
-Rules let different users land on different pages. Match a WordPress role, user, email, capability, or first login; an ecommerce purchase; an LMS course or group; or a supported membership level.
+The wizard saves and verifies settings; it does not perform a real login or configure third-party integrations.
 
-The **Matches** field tells the plugin exactly what the selected condition should check. It changes automatically to a role, user, product, course, group, membership, or other relevant choice.
+= Different users, different destinations =
 
-Rules run in the order shown. The first enabled rule that matches the user and has a destination for the current direction wins. A rule with no login destination is skipped during login, and a rule with no logout destination is skipped during logout.
+Send Subscribers to an account page, LearnDash students to a dashboard, MemberPress members to a member page, or product purchasers to relevant content.
 
-Place **Always (fallback)** last when you want a final rule-based destination after more specific conditions have been checked.
+Rules run in displayed order. The first enabled match with a destination for the current direction wins. Place **Always (fallback)** last. Incomplete rules can stay as disabled drafts.
 
-Incomplete rules can be saved as disabled drafts.
+= Menu destinations and visibility =
 
-= WordPress menus and Site Editor Navigation =
+Open **Login & Redirects > Settings** and review the first card, **Default navigation URLs**. These are the pages opened by Login, Register, and Profile links; after-login and after-logout destinations are separate.
 
-For classic themes, open **Appearance > Menus** and use the plugin's **User Menu Links** box. For block themes, open **Appearance > Editor > Navigation** and choose a plugin variation. Use these smart items instead of a normal Page or Custom Link so their URL and visibility can update dynamically. Login, Logout, Smart Login/Logout, Register, Profile, User Avatar, and Username items are available in both workflows.
+Profile, User Avatar, and Username share a front-end account destination. Choose a page or use supported account-page detection. Without a destination, these items stay hidden instead of opening WordPress admin. Register stays hidden when registration is unavailable and no custom page is set.
 
-Before adding them, open **Login & Redirects > Settings** and review the first card, **Default navigation URLs**. It shows exactly where Login, Register, and Profile currently open. Profile, User Avatar, and Username share the same front-end profile/account destination.
+Style avatars with five presets and use BuddyPress/BuddyBoss photos when available. Advanced login-state, role, capability, membership, and device visibility controls apply to classic menus.
 
-Login uses WordPress when its field is blank. Register stays hidden when registration is disabled and no custom page is set. For Profile, choose any front-end account page, including a LearnDash dashboard, or leave it blank to auto-detect BuddyPress, bbPress, WooCommerce, MemberPress, or LifterLMS. Without a page, Profile, User Avatar, and Username stay hidden instead of opening WordPress admin.
+= Integrations =
 
-The smart item shows Login to logged-out visitors and Logout to signed-in users.
+Conditions support LearnDash, LifterLMS, Tutor LMS, LearnPress, WooCommerce, EDD, MemberPress, PMPro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, and ProfilePress when required APIs are available.
 
-= LMS, ecommerce, membership, and form integrations =
+Native login filters support WooCommerce, MemberPress, and LifterLMS; MemberPress native logout is supported. Bridges support Gravity Forms/WPForms User Registration and Elementor Pro Login. Required add-ons must be active. Detection does not create rules or cover every third-party form flow.
 
-Conditions are detected for LearnDash, LifterLMS, Tutor LMS, LearnPress, WooCommerce, Easy Digital Downloads, MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, and ProfilePress.
+= Shortcodes, testing, and privacy =
 
-Ordered rules also support the native WooCommerce, MemberPress, and LifterLMS login redirect filters. MemberPress native logout is supported.
+Use `[lmsc_rsum_login_logout]` for a smart link in content. Individual Login, Logout, Register, and Profile links are also available; see the FAQ. These are links, not forms.
 
-Gravity Forms User Registration, WPForms User Registration, and Elementor Pro Login can pass supported form logins through the existing rules. Gravity Forms and WPForms require their respective User Registration components. These bridges do not add new rule conditions.
+**Tools** contains redirect testing and JSON export/import. The redirect tester previews a decision for a selected user; verify actual login/logout behavior separately.
 
-= Avatar and menu visibility controls =
+Optional activity collection starts disabled and stays in the site database. Masked IPs require separate opt-in; retention is 1–365 days. Caches must separate signed-in and guest navigation.
 
-Add an avatar or username and choose from five presets. Adjust its shape, border, effects, greeting, and signed-in indicator. BuddyPress or BuddyBoss photos are used when available.
+= Running LearnDash? =
 
-Classic menu items can also be shown or hidden by login state, WordPress role, capability, membership, or device type.
+[Vital Addons for LearnDash](https://wordpress.org/plugins/vital-addons-for-learndash/) is our free toolkit of 36 LearnDash modules, including lesson autocomplete, resume learning, certificates and Focus Mode controls. It works alongside this plugin: its own login/logout redirect module stays off while this plugin is active, so your redirects keep coming from here.
 
-= Testing, import, and privacy =
-
-Use **Tools > Redirect tester** to preview which rule or fallback would win for a selected user. The tester does not perform a real login.
-
-**Tools** contains redirect testing and JSON export/import.
-
-Export settings and rules as JSON. Fresh installations start with activity collection disabled. If enabled, records stay in WordPress and are not sent to LMSCrafter. Masked IP collection needs a separate opt-in; retention is 1 to 365 days.
-
-Sites using full-page caching should verify that logged-in and logged-out navigation is not cached as one shared page.
+[Quick-start guide and product details](https://lmscrafter.com/all-in-one-user-menu/) | [Support](https://lmscrafter.com/support-center/)
 
 == Installation ==
 
-1. Open **Plugins > Add New** in WordPress.
-2. Search for **Login Logout Menu & Redirect**, then install and activate it.
-3. Complete the guided setup or open **Login & Redirects**.
-4. Open its **Settings** tab, review **Default navigation URLs**, and confirm the Login, Registration, and Profile pages.
-5. Add the smart Login/Logout item or other user links to a classic menu or Site Editor Navigation.
-6. Test the logged-out and signed-in experiences.
+1. In **Plugins > Add New**, search **Login Logout Menu & Redirect**, install, and activate.
+2. Complete the guided setup from **Login & Redirects**. Its four steps are Goals, Configure, Verify, and Done.
+3. In **Settings > Default navigation URLs**, review the Login, Registration, and Profile/account pages.
+4. If adding manually, use **Appearance > Menus > User Menu Links** or the smart variations in **Site Editor > Navigation**.
+5. Save your menu/navigation and test signed-out, signed-in, and signed-out-again behavior.
 
 == Frequently Asked Questions ==
 
+= How do I add a login/logout link to a classic menu? =
+
+In **Appearance > Menus**, add Smart Login/Logout from **User Menu Links**. Save and assign the menu to your theme location. The item switches with login state.
+
+= Does it work with block themes and Site Editor Navigation? =
+
+Yes. In **Appearance > Editor > Navigation**, edit your header navigation, add the plugin's Login/Logout variation, and save. Use a smart variation, not a normal Page or Custom Link.
+
 = Do I need to create redirect rules? =
 
-No. The smart menu item and fallback login/logout destinations work without advanced rules. Add rules only when different users need different destinations.
+No. Smart menus and defaults work without rules. Add rules for different user destinations.
 
 = Where do the Login, Register, Profile, Avatar, and Username menu items go? =
 
-Open **Login & Redirects > Settings**. The first card, **Default navigation URLs**, shows the exact active destination for each item.
+Check **Login & Redirects > Settings > Default navigation URLs**. Login and Register use configured pages or available WordPress defaults. Profile, Avatar, and Username share your account page, with supported auto-detection. Unavailable links stay hidden.
 
-Login uses the configured Login page or WordPress login. Register uses the configured page or WordPress registration and stays hidden if neither is available. Profile, User Avatar, and Username share one Profile / account page. Choose any front-end page, such as a LearnDash dashboard, WooCommerce My Account, or MemberPress Account. If left blank, the plugin attempts supported account-page detection; otherwise these items stay hidden instead of sending members to `wp-admin`.
+= What is the difference between a Login page URL and an after-login destination? =
 
-These menu destinations are separate from the pages used **after** login, logout, or registration.
+The Login page URL opens the sign-in page. The after-login destination opens after authentication succeeds. Registration and Profile links are also separate from post-authentication redirects.
 
-= What does "Matches" mean in a rule? =
+= How do I redirect users after logout? =
 
-Matches is the specific user property, product, course, group, or membership the rule checks. For example, a User Role condition might match Subscriber, while a LearnDash condition might match one selected course. It is not the redirect destination.
+Set a default in the wizard or **Settings**, or add an enabled rule with an after-logout URL. First Login conditions are login-only. Verify a real logout.
 
 = Which redirect rule wins? =
 
-Enabled rules run in order. The first rule that matches the user and contains a valid destination for the current login or logout direction wins. Fallback settings apply when no rule wins.
+The first enabled matching rule with a destination for the current direction wins. Rules lacking that destination are skipped; defaults apply when none wins. **Matches** is the property, course, product, or membership to check.
+
+= Can I put login/logout links in page content? =
+
+Yes. Use `[lmsc_rsum_login_logout]`, or `[lmsc_rsum_login_logout]Sign In|Sign Out[/lmsc_rsum_login_logout]` for custom labels. Individual links use `[lmsc_rsum_login]`, `[lmsc_rsum_logout]`, `[lmsc_rsum_register]`, and `[lmsc_rsum_profile]`. Wrap custom text between the opening and closing shortcode tags. Login/Logout supports `login_redirect`, `logout_redirect`, and `class`; individual Login/Logout links support `redirect` and `class`. These are links, not forms.
+
+= Why do I see an old Login link or the wrong user after caching a page? =
+
+Clear caches and configure the cache/CDN to bypass authenticated sessions. Test separate guest and signed-in sessions. Responsive mobile visibility does not make user-specific navigation safe in a shared page cache.
+
+= Can I switch from another menu or redirect plugin? =
+
+Record old settings, configure on staging, and disable overlapping redirects before testing. Remove duplicate links. JSON import accepts this plugin's exports, not competitor settings. Ask support for migration guidance.
 
 = What happens when I upgrade from version 4? =
 
-Compatible version 4 conditional redirects are backed up and migrated into the Rules list. Global login and logout destinations remain fallbacks. Review and test the migrated rules after updating. **Tools > Restore v4 backup** is available when the migration-owned rules remain untouched.
-
-= Can I move the setup to another site? =
-
-Yes. Export settings and rules from **Tools**, then import the JSON file on the other site. Older settings-only exports are also accepted.
+Compatible v4 rules are backed up and migrated; global destinations stay as fallbacks. Review and test them. **Tools > Restore v4 backup** is available while migrated rules remain untouched. JSON export/import moves your configuration between sites.
 
 = Does the plugin send activity data to LMSCrafter? =
 
-No. Optional login analytics and redirect activity remain in the site's WordPress database. Fresh installations start with both disabled.
+No. Optional analytics and redirect records stay in your WordPress database and start disabled on fresh installations.
 
-= Where can I get help? =
+= Where can I get help or leave feedback? =
 
-Use the in-plugin **Documentation** tab or visit the [LMSCrafter Support Center](https://lmscrafter.com/support-center/).
+Use **Login & Redirects > Documentation**, the [WordPress.org support forum](https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/), or [LMSCrafter Support](https://lmscrafter.com/support-center/). If you have used the plugin, you can [share an honest review](https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/reviews/#new-post). Reviews are optional and do not affect support.
 
 == Screenshots ==
 
-1. Smart menu in action: guests see Log In; signed-in members see account links, their name, and Log Out. Example academy navigation using the plugin's smart menu output.
-2. Smart menu controls from Appearance > Menus, shown together: add Login, Logout, Profile, Avatar, or Username links and choose visibility for each item. Example: subscribers only.
-3. Guided setup: choose smart menu links, login and logout redirects, and optional admin-bar visibility. Supported integrations are detected automatically.
-4. Manage redirect rules in priority order. This demo combines first-login onboarding, LearnDash course access, a subscriber role, and a final fallback.
-5. Configure a complete rule: choose the matching course, set destinations after login and logout, and control its order and enabled state.
-6. Set the Login, Registration, and Profile/account destinations. Each field shows where the corresponding menu item currently opens. Example URLs are shown.
-7. Style the user avatar with presets, shape, border, hover effects, a signed-in indicator, and a live menu preview. Demo account shown.
-8. Preview the winning redirect for a sample user and inspect the evaluation chain. Tools also provides JSON import/export and a legacy-settings backup when available.
+1. Guests see Login; signed-in users see account links and Logout. Example academy output.
+2. Add smart classic-menu items and set visibility. Example subscriber restriction.
+3. Guided setup: menu links, login/logout destinations, and detected integrations.
+4. Ordered rules for first login, course access, roles, and fallback.
+5. Match a course and configure login/logout destinations.
+6. Default navigation URLs with current Login, Registration, and Profile destinations.
+7. Avatar presets and live menu preview. Demo account shown.
+8. Redirect tester and evaluation chain; JSON import/export tools.
 
 == Changelog ==
 
-= 5.5.3 =
+= 5.5.4 =
 
-* Removed the WordPress admin review request notice and its recurring reminder code.
+* Clarified smart-menu setup, block navigation, URL destinations, shortcodes, caching, and migration guidance.
+* Added optional feedback links in documentation without recurring admin notices.
 
-= 5.5.2 =
-
-* Preserved menu visibility restrictions when items are updated through the Customizer or programmatically.
-* Prevented cleared visibility selections from being restored from legacy metadata.
-* Fixed Tutor LMS and LearnPress course selectors and Ultimate Member role choices.
-* Kept activity retention cleanup running when redirect logging is disabled.
-* Made Hide on mobile use responsive CSS so shared page caches retain the correct menu links for each device.
-
-= 5.5.1 =
-
-* Added a first-screen Default navigation URLs card with live destination status and supported front-end account-page detection.
-* Fixed Profile, Avatar, and Username items opening WordPress administration when no front-end profile destination was available.
-* Hid unavailable registration and profile-based items instead of sending visitors to unusable destinations.
-* Fixed ordinary Login items carrying a stale global after-login URL while preserving explicit per-link redirects.
-* Promoted the plugin to a top-level Login & Redirects menu with canonical admin routes and a native color-scheme-aware icon.
-* Improved classic-menu, Navigation block, setup, and documentation guidance for smart-item destinations.
 
 For earlier releases, see the bundled `changelog.txt`.
 
 == Upgrade Notice ==
 
-= 5.5.3 =
-Removes the recurring review request notice from WordPress administration.
-
-= 5.5.2 =
-Fixes menu visibility persistence, integration selectors, activity retention, and mobile visibility with page caching. Clear page caches after updating to refresh previously cached menu markup.
+= 5.5.4 =
+Updated guidance and optional feedback links. Redirect rules and saved settings are unchanged.

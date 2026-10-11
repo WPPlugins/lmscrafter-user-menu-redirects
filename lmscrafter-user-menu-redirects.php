@@ -10,8 +10,8 @@
  * @wordpress-plugin
  * Plugin Name:       Login Logout Menu & Redirect
  * Plugin URI:        https://wordpress.org/plugins/lmscrafter-user-menu-redirects/
- * Description:       Add login/logout menu items and redirect users by role, course, membership, or purchase. Includes avatars, visibility rules, and guided setup.
- * Version:           5.5.3
+ * Description:       Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.
+ * Version:           5.5.4
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LMS Crafter LTD
@@ -31,7 +31,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Current plugin version.
  */
-define( 'LMSC_RSUM_VERSION', '5.5.3' );
+define( 'LMSC_RSUM_VERSION', '5.5.4' );
 
 /**
  * Plugin directory path.

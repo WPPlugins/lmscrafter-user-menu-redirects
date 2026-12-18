@@ -502,13 +502,19 @@ foreach ( $avatar_defaults as $k => $v ) {
                             <input type="number" name="lmsc_rsum_options[redirect_log_retention_days]" value="<?php echo esc_attr( (string) ( $o['redirect_log_retention_days'] ?? 30 ) ); ?>" min="1" max="365" class="small-text">
                             <?php esc_html_e( 'days', 'lmscrafter-user-menu-redirects' ); ?>
                         </label>
-                        <p class="description"><?php esc_html_e( 'These records stay on this WordPress site. The plugin sends no telemetry to LMSCrafter.', 'lmscrafter-user-menu-redirects' ); ?></p>
+                        <p class="description"><?php esc_html_e( 'These activity records stay on this WordPress site. Optional installation reporting is configured separately below.', 'lmscrafter-user-menu-redirects' ); ?></p>
                     </td>
                 </tr>
             </table>
         </details>
     </div>
 </div>
+
+<div class="lmsc-v5-card">
+    <div class="lmsc-v5-card-header"><h3><?php esc_html_e( 'Installation reporting', 'lmscrafter-user-menu-redirects' ); ?></h3></div><div class="lmsc-v5-card-body">
+    <label><input type="checkbox" name="lmsc_rsum_options[installation_reporting_enabled]" value="1" <?php checked( LMSC_RSUM_Telemetry::enabled() ); ?>> <?php esc_html_e( 'Share this website address and its administrator email with LMS Crafter.', 'lmscrafter-user-menu-redirects' ); ?></label>
+    <p><?php esc_html_e( 'Sent to lmscrafter.com in the background, with the plugin version and environment needed to identify the installation. No redirect history or visitor activity is sent. Reporting stays off until you enable this option and save. Disable it to stop reporting.', 'lmscrafter-user-menu-redirects' ); ?></p>
+</div></div>
 
 <div class="lmsc-v5-submit-bar">
     <span class="description"><?php esc_html_e( 'Changes are saved across all sections at once.', 'lmscrafter-user-menu-redirects' ); ?></span>

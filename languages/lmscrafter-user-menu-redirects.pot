@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: Login Logout Menu & Redirect 5.5.3\n"
+"Project-Id-Version: Login Logout Menu & Redirect 5.5.5\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-21T08:52:13+00:00\n"
+"POT-Creation-Date: 2026-10-13T00:20:12+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: lmscrafter-user-menu-redirects\n"
@@ -28,7 +28,8 @@ msgstr ""
 
 #. Description of the plugin
 #: lmscrafter-user-menu-redirects.php
-msgid "Add login/logout menu items and redirect users by role, course, membership, or purchase. Includes avatars, visibility rules, and guided setup."
+#: admin/partials/v5/tab-docs.php:53
+msgid "Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases."
 msgstr ""
 
 #. Author of the plugin
@@ -77,112 +78,112 @@ msgstr ""
 msgid "The previous settings could not be fully restored; please reload and verify this site."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:424
+#: admin/class-lmsc-rsum-admin.php:415
 msgid "Enter a username or email first."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:425
+#: admin/class-lmsc-rsum-admin.php:416
 msgid "Testing…"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:426
+#: admin/class-lmsc-rsum-admin.php:417
 msgid "Could not test redirect."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:427
+#: admin/class-lmsc-rsum-admin.php:418
 msgid "Would redirect to"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:428
+#: admin/class-lmsc-rsum-admin.php:419
 msgid "Evaluation chain"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:429
+#: admin/class-lmsc-rsum-admin.php:420
 msgid "Copied"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:430
+#: admin/class-lmsc-rsum-admin.php:421
 msgid "Invalid JSON format."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:431
+#: admin/class-lmsc-rsum-admin.php:422
 msgid "Import this configuration? Full exports replace settings and unified rules; older settings-only files rebuild only migrated rules."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:432
+#: admin/class-lmsc-rsum-admin.php:423
 msgid "Importing…"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:433
+#: admin/class-lmsc-rsum-admin.php:424
 msgid "Configuration imported."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:434
+#: admin/class-lmsc-rsum-admin.php:425
 msgid "Import failed."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:435
+#: admin/class-lmsc-rsum-admin.php:426
 msgid "Type RESET to confirm. This restores all settings to defaults."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:436
+#: admin/class-lmsc-rsum-admin.php:427
 msgid "Resetting…"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:437
+#: admin/class-lmsc-rsum-admin.php:428
 msgid "Settings reset to defaults."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:438
+#: admin/class-lmsc-rsum-admin.php:429
 msgid "Reset failed."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:459
+#: admin/class-lmsc-rsum-admin.php:450
 #: admin/class-lmsc-rsum-settings.php:72
-#: admin/partials/v5/tab-docs.php:205
+#: admin/partials/v5/tab-docs.php:217
 msgid "Settings"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:465
+#: admin/class-lmsc-rsum-admin.php:456
 msgid "Setup Wizard"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:471
+#: admin/class-lmsc-rsum-admin.php:462
 msgid "Support"
 msgstr ""
 
 #. translators: 1: Settings page URL, 2: Contact page URL
-#: admin/class-lmsc-rsum-admin.php:507
+#: admin/class-lmsc-rsum-admin.php:498
 #, php-format
 msgid "Thank you for installing <strong>Login Logout Menu & Redirect</strong>! Open <a href=\"%1$s\">Login &amp; Redirects</a> to get started, or <a href=\"%2$s\" target=\"_blank\">contact us</a> for help."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:649
-#: admin/class-lmsc-rsum-admin.php:683
-#: admin/class-lmsc-rsum-admin.php:780
+#: admin/class-lmsc-rsum-admin.php:544
+#: admin/class-lmsc-rsum-admin.php:578
+#: admin/class-lmsc-rsum-admin.php:675
 #: admin/class-lmsc-rsum-setup-wizard.php:178
 #: admin/class-lmsc-rsum-setup-wizard.php:206
 msgid "Unauthorized"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:657
+#: admin/class-lmsc-rsum-admin.php:552
 msgid "Invalid data"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:668
+#: admin/class-lmsc-rsum-admin.php:563
 msgid "Settings saved successfully!"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:691
+#: admin/class-lmsc-rsum-admin.php:586
 msgid "Invalid settings format."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:725
+#: admin/class-lmsc-rsum-admin.php:620
 msgid "The imported settings could not be saved. No import changes were kept."
 msgstr ""
 
 #. translators: %d is the number of imported redirect rules.
-#: admin/class-lmsc-rsum-admin.php:744
+#: admin/class-lmsc-rsum-admin.php:639
 #, php-format
 msgid "Settings and %d rule imported."
 msgid_plural "Settings and %d rules imported."
@@ -190,183 +191,183 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d is the number of unified rules created from legacy settings.
-#: admin/class-lmsc-rsum-admin.php:762
+#: admin/class-lmsc-rsum-admin.php:657
 #, php-format
 msgid "Legacy settings imported and %d unified rule created."
 msgid_plural "Legacy settings imported and %d unified rules created."
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/class-lmsc-rsum-admin.php:786
+#: admin/class-lmsc-rsum-admin.php:681
 msgid "Settings reset successfully!"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:798
+#: admin/class-lmsc-rsum-admin.php:693
 msgid "User Menu Links"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:822
-#: public/class-lmsc-rsum-public.php:1491
-#: public/class-lmsc-rsum-public.php:1538
+#: admin/class-lmsc-rsum-admin.php:717
+#: public/class-lmsc-rsum-public.php:1496
+#: public/class-lmsc-rsum-public.php:1543
 msgid "Log In"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:823
-#: public/class-lmsc-rsum-public.php:1516
-#: public/class-lmsc-rsum-public.php:1539
+#: admin/class-lmsc-rsum-admin.php:718
+#: public/class-lmsc-rsum-public.php:1521
+#: public/class-lmsc-rsum-public.php:1544
 msgid "Log Out"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:824
+#: admin/class-lmsc-rsum-admin.php:719
 #: admin/class-lmsc-rsum-setup-wizard.php:548
 #: admin/class-lmsc-rsum-setup-wizard.php:585
-#: public/class-lmsc-rsum-public.php:1245
+#: public/class-lmsc-rsum-public.php:1250
 msgid "Log In | Log Out"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:825
-#: public/class-lmsc-rsum-public.php:1579
+#: admin/class-lmsc-rsum-admin.php:720
+#: public/class-lmsc-rsum-public.php:1584
 #: admin/js/lmsc-rsum-navigation-blocks.js:41
 msgid "Register"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:826
-#: public/class-lmsc-rsum-public.php:1606
+#: admin/class-lmsc-rsum-admin.php:721
+#: public/class-lmsc-rsum-public.php:1611
 #: admin/js/lmsc-rsum-navigation-blocks.js:48
 msgid "Profile"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:827
+#: admin/class-lmsc-rsum-admin.php:722
 #: admin/js/lmsc-rsum-navigation-blocks.js:53
 #: admin/js/lmsc-rsum-navigation-blocks.js:55
 msgid "User Avatar"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:828
+#: admin/class-lmsc-rsum-admin.php:723
 #: admin/partials/v5/tab-settings.php:469
 #: admin/js/lmsc-rsum-navigation-blocks.js:60
 #: admin/js/lmsc-rsum-navigation-blocks.js:62
 msgid "Username"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:852
+#: admin/class-lmsc-rsum-admin.php:747
 msgid "Check destinations before adding links"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:853
+#: admin/class-lmsc-rsum-admin.php:748
 msgid "Use the smart items in this box—not a normal Page or Custom Link. They update automatically when these settings change."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:856
+#: admin/class-lmsc-rsum-admin.php:751
 msgid "Login:"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:860
+#: admin/class-lmsc-rsum-admin.php:755
 msgid "Register:"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:863
+#: admin/class-lmsc-rsum-admin.php:758
 msgid "(item stays hidden)"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:867
+#: admin/class-lmsc-rsum-admin.php:762
 msgid "Profile, Avatar, Username:"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:869
+#: admin/class-lmsc-rsum-admin.php:764
 msgid "Custom profile / account page"
 msgstr ""
 
 #. translators: %s: detected profile/account provider, such as WooCommerce My Account.
-#: admin/class-lmsc-rsum-admin.php:873
+#: admin/class-lmsc-rsum-admin.php:768
 #: admin/partials/v5/tab-settings.php:132
 #, php-format
 msgid "Automatically detected: %s"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:877
+#: admin/class-lmsc-rsum-admin.php:772
 msgid "(items stay hidden)"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:883
+#: admin/class-lmsc-rsum-admin.php:778
 msgid "Configure default navigation URLs"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:897
+#: admin/class-lmsc-rsum-admin.php:792
 msgid "Select All"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:903
+#: admin/class-lmsc-rsum-admin.php:798
 msgid "Add to Menu"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:911
+#: admin/class-lmsc-rsum-admin.php:806
 msgid "Optional per-link redirect"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:912
+#: admin/class-lmsc-rsum-admin.php:807
 msgid "Most sites should use Default navigation URLs and fallback redirects. Use these token suffixes only when this one Login item needs a different after-login destination."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:914
+#: admin/class-lmsc-rsum-admin.php:809
 msgid "Open a specific page after login:"
 msgstr ""
 
 #. translators: %currentpage% is a placeholder keyword that users type literally
-#: admin/class-lmsc-rsum-admin.php:916
+#: admin/class-lmsc-rsum-admin.php:811
 msgid "Return to the page the visitor was viewing:"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:939
-#: admin/class-lmsc-rsum-admin.php:980
-#: admin/class-lmsc-rsum-admin.php:1031
-#: admin/class-lmsc-rsum-admin.php:1086
+#: admin/class-lmsc-rsum-admin.php:834
+#: admin/class-lmsc-rsum-admin.php:875
+#: admin/class-lmsc-rsum-admin.php:926
+#: admin/class-lmsc-rsum-admin.php:981
 msgid "Too many requests. Please wait a moment."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1162
-#: includes/class-lmsc-rsum-core.php:370
-#: includes/class-lmsc-rsum-core.php:403
-#: includes/class-lmsc-rsum-core.php:425
+#: admin/class-lmsc-rsum-admin.php:1057
+#: includes/class-lmsc-rsum-core.php:363
+#: includes/class-lmsc-rsum-core.php:396
+#: includes/class-lmsc-rsum-core.php:418
 msgid "Permission denied."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1167
+#: admin/class-lmsc-rsum-admin.php:1062
 msgid "Please enter a username."
 msgstr ""
 
 #. translators: %s: Username or email address entered in the redirect tester.
-#: admin/class-lmsc-rsum-admin.php:1177
+#: admin/class-lmsc-rsum-admin.php:1072
 #, php-format
 msgid "User \"%s\" not found."
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1200
-#: admin/class-lmsc-rsum-admin.php:1216
+#: admin/class-lmsc-rsum-admin.php:1095
+#: admin/class-lmsc-rsum-admin.php:1111
 msgid "Global fallback: home page"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1203
+#: admin/class-lmsc-rsum-admin.php:1098
 msgid "Global fallback: login page"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1207
+#: admin/class-lmsc-rsum-admin.php:1102
 msgid "Global fallback: custom logout URL"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1210
+#: admin/class-lmsc-rsum-admin.php:1105
 msgid "WordPress default logout destination"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1219
+#: admin/class-lmsc-rsum-admin.php:1114
 msgid "Referrer is request-specific; dry-run uses its home fallback"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1223
+#: admin/class-lmsc-rsum-admin.php:1118
 msgid "Global fallback: custom login URL"
 msgstr ""
 
-#: admin/class-lmsc-rsum-admin.php:1226
+#: admin/class-lmsc-rsum-admin.php:1121
 msgid "WordPress default login destination"
 msgstr ""
 
@@ -429,7 +430,7 @@ msgstr ""
 #: admin/class-lmsc-rsum-rules-controller.php:88
 #: admin/class-lmsc-rsum-rules-table.php:206
 #: admin/partials/tabs/tab-rules.php:125
-#: admin/partials/v5/tab-docs.php:121
+#: admin/partials/v5/tab-docs.php:133
 msgid "Disabled"
 msgstr ""
 
@@ -458,8 +459,8 @@ msgstr ""
 #: admin/class-lmsc-rsum-rules-controller.php:94
 #: admin/partials/rules/edit-rule.php:34
 #: admin/partials/rules/edit-rule.php:105
-#: includes/class-lmsc-rsum-rule-resolver.php:664
-#: includes/class-lmsc-rsum-rule-resolver.php:694
+#: includes/class-lmsc-rsum-rule-resolver.php:665
+#: includes/class-lmsc-rsum-rule-resolver.php:695
 msgid "Match details"
 msgstr ""
 
@@ -563,7 +564,7 @@ msgstr ""
 
 #: admin/class-lmsc-rsum-rules-table.php:36
 #: admin/partials/rules/edit-rule.php:200
-#: admin/partials/v5/tab-docs.php:103
+#: admin/partials/v5/tab-docs.php:115
 msgid "Order"
 msgstr ""
 
@@ -576,20 +577,20 @@ msgid "Matches"
 msgstr ""
 
 #: admin/class-lmsc-rsum-rules-table.php:39
-#: admin/partials/v5/tab-docs.php:139
+#: admin/partials/v5/tab-docs.php:151
 #: admin/partials/v5/tab-settings.php:160
 msgid "After login"
 msgstr ""
 
 #: admin/class-lmsc-rsum-rules-table.php:40
-#: admin/partials/v5/tab-docs.php:140
+#: admin/partials/v5/tab-docs.php:152
 #: admin/partials/v5/tab-settings.php:178
 msgid "After logout"
 msgstr ""
 
 #: admin/class-lmsc-rsum-rules-table.php:41
 #: admin/partials/rules/edit-rule.php:208
-#: admin/partials/v5/tab-docs.php:104
+#: admin/partials/v5/tab-docs.php:116
 msgid "Status"
 msgstr ""
 
@@ -629,12 +630,12 @@ msgstr ""
 
 #: admin/class-lmsc-rsum-rules-table.php:202
 #: admin/partials/tabs/tab-rules.php:123
-#: admin/partials/v5/tab-docs.php:123
+#: admin/partials/v5/tab-docs.php:135
 msgid "Needs attention"
 msgstr ""
 
 #: admin/class-lmsc-rsum-rules-table.php:203
-#: admin/partials/v5/tab-docs.php:122
+#: admin/partials/v5/tab-docs.php:134
 msgid "Draft — needs details"
 msgstr ""
 
@@ -679,7 +680,7 @@ msgid "Add your first rule"
 msgstr ""
 
 #: admin/class-lmsc-rsum-settings.php:68
-#: admin/partials/v5/tab-docs.php:98
+#: admin/partials/v5/tab-docs.php:110
 msgid "Rules"
 msgstr ""
 
@@ -688,7 +689,7 @@ msgid "Integrations"
 msgstr ""
 
 #: admin/class-lmsc-rsum-settings.php:80
-#: admin/partials/v5/tab-docs.php:285
+#: admin/partials/v5/tab-docs.php:297
 msgid "Tools"
 msgstr ""
 
@@ -1017,8 +1018,8 @@ msgstr ""
 
 #: admin/partials/rules/edit-rule.php:47
 #: admin/partials/tabs/tab-rules.php:117
-#: admin/partials/v5/tab-docs.php:99
 #: admin/partials/v5/tab-docs.php:111
+#: admin/partials/v5/tab-docs.php:123
 msgid "Add new rule"
 msgstr ""
 
@@ -1031,7 +1032,7 @@ msgid "This rule was not saved. Fix the following:"
 msgstr ""
 
 #: admin/partials/rules/edit-rule.php:68
-#: admin/partials/v5/tab-docs.php:101
+#: admin/partials/v5/tab-docs.php:113
 msgid "When user matches"
 msgstr ""
 
@@ -1044,24 +1045,24 @@ msgid "Advanced"
 msgstr ""
 
 #: admin/partials/rules/edit-rule.php:86
-#: includes/class-lmsc-rsum-rule-resolver.php:589
+#: includes/class-lmsc-rsum-rule-resolver.php:590
 msgid "WooCommerce"
 msgstr ""
 
 #: admin/partials/rules/edit-rule.php:87
-#: admin/partials/v5/tab-docs.php:219
+#: admin/partials/v5/tab-docs.php:231
 #: admin/partials/v5/tab-integrations.php:55
 msgid "E-commerce"
 msgstr ""
 
 #: admin/partials/rules/edit-rule.php:88
-#: admin/partials/v5/tab-docs.php:216
+#: admin/partials/v5/tab-docs.php:228
 #: admin/partials/v5/tab-integrations.php:56
 msgid "LMS"
 msgstr ""
 
 #: admin/partials/rules/edit-rule.php:89
-#: admin/partials/v5/tab-docs.php:218
+#: admin/partials/v5/tab-docs.php:230
 #: admin/partials/v5/tab-integrations.php:57
 msgid "Membership"
 msgstr ""
@@ -1124,7 +1125,7 @@ msgid "Create rule"
 msgstr ""
 
 #: admin/partials/rules/edit-rule.php:222
-#: admin/partials/v5/tab-settings.php:515
+#: admin/partials/v5/tab-settings.php:521
 msgid "Save changes"
 msgstr ""
 
@@ -1214,7 +1215,7 @@ msgid "Date/Time"
 msgstr ""
 
 #: admin/partials/tabs/tab-redirect-log.php:109
-#: includes/class-lmsc-rsum-rule-resolver.php:676
+#: includes/class-lmsc-rsum-rule-resolver.php:677
 msgid "User"
 msgstr ""
 
@@ -1255,7 +1256,7 @@ msgid "Recheck this site with the updated setup wizard"
 msgstr ""
 
 #: admin/partials/tabs/tab-rules.php:64
-#: admin/partials/v5/tab-docs.php:55
+#: admin/partials/v5/tab-docs.php:67
 msgid "Complete the guided setup"
 msgstr ""
 
@@ -1288,7 +1289,7 @@ msgid "Rules overview"
 msgstr ""
 
 #: admin/partials/tabs/tab-rules.php:122
-#: admin/partials/v5/tab-docs.php:120
+#: admin/partials/v5/tab-docs.php:132
 #: admin/partials/v5/tab-integrations.php:216
 msgid "Ready"
 msgstr ""
@@ -1414,502 +1415,564 @@ msgid "How to"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:30
-msgid "Complete guided setup"
+#: admin/partials/v5/tab-docs.php:57
+msgid "Start with one smart menu item"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:31
-msgid "Set menu destinations"
+msgid "Complete guided setup"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:32
-#: admin/partials/v5/tab-docs.php:93
-msgid "Add a redirect rule"
+msgid "Set menu destinations"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:33
-#: admin/partials/v5/tab-docs.php:116
-msgid "Manage existing rules"
+#: admin/partials/v5/tab-docs.php:105
+msgid "Add a redirect rule"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:34
-#: admin/partials/v5/tab-docs.php:131
-msgid "Set fallback redirects"
+#: admin/partials/v5/tab-docs.php:128
+msgid "Manage existing rules"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:35
-msgid "Add login/logout to menu"
+#: admin/partials/v5/tab-docs.php:143
+msgid "Set fallback redirects"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:36
-#: admin/partials/v5/tab-docs.php:180
-msgid "Common examples"
+msgid "Add login/logout to menu"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:37
-msgid "Use with other plugins"
+#: admin/partials/v5/tab-docs.php:192
+msgid "Common examples"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:38
-#: admin/partials/v5/tab-docs.php:235
-msgid "URL placeholders"
+msgid "Use with other plugins"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:39
-msgid "Test a redirect"
+#: admin/partials/v5/tab-docs.php:247
+msgid "URL placeholders"
 msgstr ""
 
 #: admin/partials/v5/tab-docs.php:40
-#: admin/partials/v5/tab-docs.php:274
+msgid "Test a redirect"
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:41
+#: admin/partials/v5/tab-docs.php:286
 #: admin/partials/v5/tab-settings.php:420
 msgid "Hide admin bar"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:41
+#: admin/partials/v5/tab-docs.php:42
 #: admin/partials/v5/tab-tools.php:83
 msgid "Restore v4 backup"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:42
-#: admin/partials/v5/tab-docs.php:291
+#: admin/partials/v5/tab-docs.php:43
+msgid "Use links in page content"
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:44
+#: admin/partials/v5/tab-docs.php:312
+msgid "Troubleshoot links and caching"
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:45
+#: admin/partials/v5/tab-docs.php:323
 msgid "Get help"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:49
+#: admin/partials/v5/tab-docs.php:52
 msgid "How to use this plugin"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:50
-msgid "Short, practical guides for the things you came here to do."
+#: admin/partials/v5/tab-docs.php:59
+msgid "Run guided setup, or add Smart Login / Logout from User Menu Links in Appearance → Menus. In a block theme, use the plugin variation in Site Editor → Navigation instead of a normal Page or Custom Link."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:60
+msgid "Save the navigation used by your header. Guests see Login; signed-in users see Logout. You do not need an advanced redirect rule for this."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:61
+msgid "Open the site in a separate guest session, sign in, and then log out. Confirm the visible links and actual destinations. The wizard verifies saved settings; it does not perform those authentication steps."
 msgstr ""
 
 #. translators: %1$s: Setup wizard admin link.
-#: admin/partials/v5/tab-docs.php:59
+#: admin/partials/v5/tab-docs.php:71
 #, php-format
 msgid "Open the %1$s."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:60
+#: admin/partials/v5/tab-docs.php:72
 msgid "setup wizard"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:62
+#: admin/partials/v5/tab-docs.php:74
 msgid "Choose the core goals you need: a smart Login / Logout menu item, an after-login destination, an after-logout destination, or admin-bar visibility."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:63
+#: admin/partials/v5/tab-docs.php:75
 msgid "When the wizard opens, it checks the live site and shows the rule-condition integrations and supported login-form bridges that are ready. This is a read-only summary: it does not activate or configure third-party plugins, and it does not create integration rules."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:64
+#: admin/partials/v5/tab-docs.php:76
 msgid "Configure the selected goals, then choose Save and verify. Review the verification results before finishing."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:67
+#: admin/partials/v5/tab-docs.php:79
 msgid "Advanced redirect rules are optional after setup. The smart menu item and fallback destinations work without them; add condition-based rules later only when different users need different destinations."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:73
+#: admin/partials/v5/tab-docs.php:85
 msgid "Set the pages opened by menu links"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:74
+#: admin/partials/v5/tab-docs.php:86
 msgid "Do this before adding Profile, Avatar, Username, or Register to a navigation. These are the pages a visitor opens when clicking a menu item; they are different from the after-login and after-logout destinations."
 msgstr ""
 
 #. translators: %1$s: linked plugin Settings screen.
-#: admin/partials/v5/tab-docs.php:78
+#: admin/partials/v5/tab-docs.php:90
 #, php-format
 msgid "Open %1$s. The Default navigation URLs card is the first card on the page."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:79
+#: admin/partials/v5/tab-docs.php:91
 msgid "Login & Redirects → Settings"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:81
+#: admin/partials/v5/tab-docs.php:93
 #: admin/partials/v5/tab-settings.php:81
 msgid "Login page URL"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:81
+#: admin/partials/v5/tab-docs.php:93
 msgid "used by Login and by Smart Login / Logout while a visitor is signed out. Leave blank for the WordPress login page."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:82
+#: admin/partials/v5/tab-docs.php:94
 #: admin/partials/v5/tab-settings.php:97
 msgid "Registration page URL"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:82
+#: admin/partials/v5/tab-docs.php:94
 msgid "used by Register. Leave blank for WordPress registration. If WordPress registration is disabled and no custom page is set, Register stays hidden."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:83
+#: admin/partials/v5/tab-docs.php:95
 #: admin/partials/v5/tab-settings.php:121
 msgid "Profile / account page URL"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:83
+#: admin/partials/v5/tab-docs.php:95
 msgid "shared by Profile, User Avatar, Username, and the avatar dropdown profile link. Choose any front-end page, including a LearnDash dashboard or another member area. Leave blank to auto-detect BuddyPress, bbPress, WooCommerce, MemberPress, or LifterLMS."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:84
+#: admin/partials/v5/tab-docs.php:96
 msgid "Read the “Currently opens” line under each field, then save changes. If no front-end Profile page is configured or detected, profile-based items stay hidden instead of opening WordPress admin."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:87
+#: admin/partials/v5/tab-docs.php:99
 msgid "Menu destination: where the link itself opens. Redirect destination: where WordPress sends the user after login, logout, or registration. Configure them separately."
 msgstr ""
 
 #. translators: 1: Rules admin link, 2: Add new rule button label.
-#: admin/partials/v5/tab-docs.php:97
+#: admin/partials/v5/tab-docs.php:109
 #, php-format
 msgid "Open %1$s and click %2$s."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:101
+#: admin/partials/v5/tab-docs.php:113
 msgid "pick a condition, such as User Role. The next field changes to name exactly what you need to choose, such as WordPress role, WooCommerce product, LearnDash course, or MemberPress membership."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:102
+#: admin/partials/v5/tab-docs.php:114
 msgid "After login / After logout"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:102
+#: admin/partials/v5/tab-docs.php:114
 msgid "add a published page or a complete same-site HTTP(S) URL for either direction or both. An empty destination makes this rule skip that direction. External hosts must be explicitly allowed by WordPress."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:103
+#: admin/partials/v5/tab-docs.php:115
 msgid "lower numbers run first. Put specific rules before broad rules, and place Always (fallback) last."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:104
+#: admin/partials/v5/tab-docs.php:116
 msgid "an enabled rule needs at least one destination. Uncheck Enabled to save a destination-free draft while you finish it later."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:105
+#: admin/partials/v5/tab-docs.php:117
 msgid "Save the rule. First Login Only applies to login and never redirects logout."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:107
+#: admin/partials/v5/tab-docs.php:119
 msgid "Read the plain-language “The rule runs when…” explanation under the condition. For user, product, course, group, and download searches, choose a result from the suggestions. Typed text alone is not saved as the selected match."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:109
+#: admin/partials/v5/tab-docs.php:121
 msgid "Only enabled rules with active requirements run. For login or logout, a rule without a destination for that direction is skipped. The first matching rule with a valid destination wins."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:117
+#: admin/partials/v5/tab-docs.php:129
 msgid "Use the Rules toolbar to search condition names, values, and destinations, or narrow the list to one condition. Row actions let you edit, enable, disable, or delete a rule; bulk actions apply to selected rows."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:120
+#: admin/partials/v5/tab-docs.php:132
 msgid "Enabled, complete, and available to match."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:121
+#: admin/partials/v5/tab-docs.php:133
 msgid "Complete but paused until you enable it."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:122
+#: admin/partials/v5/tab-docs.php:134
 msgid "Disabled and missing a destination, required match selection, or active integration."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:123
+#: admin/partials/v5/tab-docs.php:135
 msgid "Marked enabled but cannot run until the visible issue is fixed."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:126
+#: admin/partials/v5/tab-docs.php:138
 msgid "Drag the Order handle when every rule is visible, unfiltered, on page one, sorted by Order ascending, and the list contains no more than 20 rules. Otherwise edit the Order number inside a rule. On narrow screens, expand a row to see every destination and status detail."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:132
+#: admin/partials/v5/tab-docs.php:144
 msgid "Login and logout fallbacks decide where users go when no enabled rule both matches and supplies a destination for that direction. After registration is configured separately for newly created accounts."
 msgstr ""
 
 #. translators: %1$s: linked plugin screen.
-#: admin/partials/v5/tab-docs.php:136
-#: admin/partials/v5/tab-docs.php:169
-#: admin/partials/v5/tab-docs.php:257
+#: admin/partials/v5/tab-docs.php:148
+#: admin/partials/v5/tab-docs.php:181
+#: admin/partials/v5/tab-docs.php:269
 #, php-format
 msgid "Open %1$s."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:137
+#: admin/partials/v5/tab-docs.php:149
 msgid "Login & Redirects → Settings → Fallback redirects"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:139
+#: admin/partials/v5/tab-docs.php:151
 msgid "choose Home page, A specific page (paste URL below), or Page they came from."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:140
+#: admin/partials/v5/tab-docs.php:152
 msgid "Home page, Login page, or A specific page."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:141
+#: admin/partials/v5/tab-docs.php:153
 #: admin/partials/v5/tab-settings.php:195
 msgid "After registration"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:141
+#: admin/partials/v5/tab-docs.php:153
 msgid "where brand-new users land. Leave empty to use the WordPress default."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:142
+#: admin/partials/v5/tab-docs.php:154
 msgid "Click Save changes."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:148
+#: admin/partials/v5/tab-docs.php:160
 msgid "Add login/logout/register to your menu"
 msgstr ""
 
 #. translators: %1$s: linked plugin Settings screen.
-#: admin/partials/v5/tab-docs.php:151
+#: admin/partials/v5/tab-docs.php:163
 #, php-format
 msgid "First review %1$s so Login, Register, Profile, Avatar, and Username open the pages you expect."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:152
+#: admin/partials/v5/tab-docs.php:164
 msgid "Login & Redirects → Settings → Default navigation URLs"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:154
+#: admin/partials/v5/tab-docs.php:166
 msgid "Classic themes"
 msgstr ""
 
 #. translators: %s: Appearance Menus link.
-#: admin/partials/v5/tab-docs.php:158
+#: admin/partials/v5/tab-docs.php:170
 #, php-format
 msgid "Go to %1$s."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:159
+#: admin/partials/v5/tab-docs.php:171
 msgid "Appearance → Menus"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:161
+#: admin/partials/v5/tab-docs.php:173
 msgid "On the left, find the box called \"User Menu Links\". Use these smart items rather than a normal Page or Custom Link; their destinations update automatically when plugin settings change."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:162
+#: admin/partials/v5/tab-docs.php:174
 msgid "For one item that switches automatically, choose Log In | Log Out. You can also add separate Log In, Log Out, Register, Profile, User Avatar, or Username items."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:163
+#: admin/partials/v5/tab-docs.php:175
 msgid "Save the menu."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:165
+#: admin/partials/v5/tab-docs.php:177
 msgid "Block themes"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:170
+#: admin/partials/v5/tab-docs.php:182
 msgid "Appearance → Editor → Navigation"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:172
+#: admin/partials/v5/tab-docs.php:184
 msgid "Insert a Navigation Link, then choose the plugin variation Smart Login / Logout, Login, Logout, Register, Profile, User Avatar, or Username. Do not substitute a normal Page link when you need dynamic behavior."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:173
+#: admin/partials/v5/tab-docs.php:185
 msgid "Save the Navigation. The setup wizard can also add and verify Smart Login / Logout in a saved Navigation."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:175
+#: admin/partials/v5/tab-docs.php:187
 msgid "Items auto-hide when they do not apply. Login hides for signed-in users; Logout and profile-based items hide for guests; Register hides when registration is unavailable; profile-based items hide until a front-end Profile page is configured or detected."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:182
+#: admin/partials/v5/tab-docs.php:194
 msgid "Send Subscribers to a members page after login"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:184
+#: admin/partials/v5/tab-docs.php:196
 msgid "Condition: User Role → Subscriber"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:185
-#: admin/partials/v5/tab-docs.php:191
 #: admin/partials/v5/tab-docs.php:197
+#: admin/partials/v5/tab-docs.php:203
+#: admin/partials/v5/tab-docs.php:209
 msgid "After login: "
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:188
+#: admin/partials/v5/tab-docs.php:200
 msgid "Send one specific person to a private dashboard"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:190
+#: admin/partials/v5/tab-docs.php:202
 msgid "Condition: Specific User → search and pick the user"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:194
+#: admin/partials/v5/tab-docs.php:206
 msgid "Send buyers of a product to the course they unlocked"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:196
+#: admin/partials/v5/tab-docs.php:208
 msgid "Condition: WooCommerce → search the product"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:200
+#: admin/partials/v5/tab-docs.php:212
 msgid "Send everyone home after logout"
 msgstr ""
 
 #. translators: %s: Settings admin link.
-#: admin/partials/v5/tab-docs.php:204
+#: admin/partials/v5/tab-docs.php:216
 #, php-format
 msgid "No rule needed. In %1$s → After logout, choose Home page."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:212
+#: admin/partials/v5/tab-docs.php:224
 msgid "Use with other plugins (integrations)"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:213
+#: admin/partials/v5/tab-docs.php:225
 msgid "Ready rule-condition integrations appear in the condition selector. Readiness is checked from the plugins and required components currently loaded on the site. Conditions whose requirements are unavailable are marked not detected and cannot be enabled."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:214
+#: admin/partials/v5/tab-docs.php:226
 msgid "The setup wizard shows the ready integrations it finds during onboarding, but the summary is informational. Configure third-party plugins separately, then create any optional integration-specific redirect rules in Rules."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:216
+#: admin/partials/v5/tab-docs.php:228
 msgid "LearnDash (courses + groups), LifterLMS, TutorLMS, LearnPress."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:217
+#: admin/partials/v5/tab-docs.php:229
 msgid "LearnDash Course Access follows LearnDash access rules, including open courses and access inherited through a group. It is broader than direct enrolment."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:218
+#: admin/partials/v5/tab-docs.php:230
 msgid "MemberPress, Paid Memberships Pro, Restrict Content Pro, WooCommerce Memberships, Ultimate Member, WishList Member, MemberMouse, ProfilePress."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:219
+#: admin/partials/v5/tab-docs.php:231
 msgid "WooCommerce (product purchases + subscriptions), Easy Digital Downloads."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:220
+#: admin/partials/v5/tab-docs.php:232
 msgid "When WooCommerce Subscriptions is active, Product Purchased also recognizes an active subscription for the selected product."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:221
+#: admin/partials/v5/tab-docs.php:233
 msgid "Ordered rules run on standard WordPress login and logout redirects. The plugin also supports the native WooCommerce, MemberPress, and LifterLMS login redirect filters, plus MemberPress native logout."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:222
+#: admin/partials/v5/tab-docs.php:234
 #: admin/partials/v5/tab-integrations.php:58
 msgid "Login form bridges"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:222
+#: admin/partials/v5/tab-docs.php:234
 msgid "Gravity Forms, WPForms, and Elementor Pro Login do not add conditions. They pass supported form logins through your existing redirect rules. Gravity Forms and WPForms also require their User Registration add-ons."
 msgstr ""
 
 #. translators: %s: Integrations tab link.
-#: admin/partials/v5/tab-docs.php:227
+#: admin/partials/v5/tab-docs.php:239
 #, php-format
 msgid "See what is ready right now on your site in the %1$s."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:228
+#: admin/partials/v5/tab-docs.php:240
 msgid "Integrations tab"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:236
+#: admin/partials/v5/tab-docs.php:248
 msgid "Use user placeholders inside an HTTP(S) URL. URL-base placeholders expand to a complete site URL and should appear at the start of the template."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:239
+#: admin/partials/v5/tab-docs.php:251
 msgid "their WordPress username"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:240
+#: admin/partials/v5/tab-docs.php:252
 msgid "their URL-safe slug (good for author pages)"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:241
+#: admin/partials/v5/tab-docs.php:253
 msgid "their numeric user ID"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:242
+#: admin/partials/v5/tab-docs.php:254
 msgid "their display name"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:243
+#: admin/partials/v5/tab-docs.php:255
 msgid "the complete public home URL"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:244
+#: admin/partials/v5/tab-docs.php:256
 msgid "the complete WordPress installation URL"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:245
+#: admin/partials/v5/tab-docs.php:257
 msgid "a compatibility alias for the complete public home URL"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:248
+#: admin/partials/v5/tab-docs.php:260
 msgid "Example:"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:253
+#: admin/partials/v5/tab-docs.php:265
 msgid "Test a redirect before going live"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:258
+#: admin/partials/v5/tab-docs.php:270
 msgid "Tools → Redirect tester"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:260
+#: admin/partials/v5/tab-docs.php:272
 msgid "Type a username or email. Pick Login or Logout. Click Run test."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:261
+#: admin/partials/v5/tab-docs.php:273
 msgid "The result shows the winning rule or fallback and the full evaluation chain. This is a dry run: nobody is redirected and First Login state is not consumed."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:267
+#: admin/partials/v5/tab-docs.php:279
 msgid "Hide admin bar (or block wp-admin) for non-admin users"
 msgstr ""
 
 #. translators: %s: Settings Admin access link.
-#: admin/partials/v5/tab-docs.php:270
+#: admin/partials/v5/tab-docs.php:282
 #, php-format
 msgid "In %1$s, tick the roles you want to apply each to."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:271
+#: admin/partials/v5/tab-docs.php:283
 msgid "Login & Redirects → Settings → Admin access"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:274
+#: admin/partials/v5/tab-docs.php:286
 msgid "the toolbar disappears on the frontend for picked roles. Administrators are never affected."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:275
+#: admin/partials/v5/tab-docs.php:287
 #: admin/partials/v5/tab-settings.php:434
 msgid "Block wp-admin"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:275
+#: admin/partials/v5/tab-docs.php:287
 msgid "picked roles get redirected away from /wp-admin/ to the URL you set."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:281
+#: admin/partials/v5/tab-docs.php:293
 msgid "Restore your v4 settings"
 msgstr ""
 
 #. translators: %s: Tools tab link.
-#: admin/partials/v5/tab-docs.php:284
+#: admin/partials/v5/tab-docs.php:296
 #, php-format
 msgid "Open %1$s → click Restore v4 backup. Your old settings come back and the rules created by the migration are removed. Rules you created yourself are kept."
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:295
+#: admin/partials/v5/tab-docs.php:303
+msgid "Use login/logout links in page content"
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:304
+msgid "Add a Shortcode block and use the smart toggle below. These shortcodes create links, not login forms. Custom labels go between the opening and closing tags; there is no text attribute."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:307
+msgid "The smart toggle supports login_redirect, logout_redirect, and class. Individual Login and Logout shortcodes support redirect and class. Register and Profile support class and use the Default navigation URLs."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:314
+msgid "Missing menu item: confirm you saved the menu or Navigation block actually used by the theme header. Use the plugin smart item rather than a static Custom Link."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:315
+msgid "Missing Register or Profile: check Default navigation URLs. Unavailable registration and account destinations are hidden deliberately."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:316
+msgid "Unexpected redirect: check rule order, enabled state, Matches, and the destination for the relevant login or logout direction. Use the redirect tester, then verify a real authentication flow."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:317
+msgid "Old Login link or wrong user: clear the page cache and configure the cache/CDN to bypass authenticated sessions. Do not serve a shared guest page to signed-in users. Compare separate guest and signed-in sessions."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:318
+msgid "Switching plugins: record existing destinations, configure this plugin on staging, and disable overlapping redirect handlers before testing. JSON import supports exports from this plugin, not competitor settings."
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:327
 msgid "Open a support ticket"
 msgstr ""
 
-#: admin/partials/v5/tab-docs.php:299
+#: admin/partials/v5/tab-docs.php:331
 msgid "Re-run setup wizard"
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:334
+msgid "Share an honest review on WordPress.org"
+msgstr ""
+
+#: admin/partials/v5/tab-docs.php:335
+msgid "Feedback is optional and does not affect support."
 msgstr ""
 
 #: admin/partials/v5/tab-integrations.php:21
@@ -2366,10 +2429,22 @@ msgid "days"
 msgstr ""
 
 #: admin/partials/v5/tab-settings.php:505
-msgid "These records stay on this WordPress site. The plugin sends no telemetry to LMSCrafter."
+msgid "These activity records stay on this WordPress site. Optional installation reporting is configured separately below."
 msgstr ""
 
 #: admin/partials/v5/tab-settings.php:514
+msgid "Installation reporting"
+msgstr ""
+
+#: admin/partials/v5/tab-settings.php:515
+msgid "Share this website address and its administrator email with LMS Crafter."
+msgstr ""
+
+#: admin/partials/v5/tab-settings.php:516
+msgid "Sent to lmscrafter.com in the background, with the plugin version and environment needed to identify the installation. No redirect history or visitor activity is sent. Reporting stays off until you enable this option and save. Disable it to stop reporting."
+msgstr ""
+
+#: admin/partials/v5/tab-settings.php:520
 msgid "Changes are saved across all sections at once."
 msgstr ""
 
@@ -2572,7 +2647,7 @@ msgid "Configure the basics"
 msgstr ""
 
 #: admin/partials/wizard/step-2-configure.php:43
-msgid "Choose where the smart menu item appears and where users should land. Conditional rules stay in Advanced Settings."
+msgid "Choose where the smart menu item appears and where users should land. Add conditional redirects later from Rules."
 msgstr ""
 
 #: admin/partials/wizard/step-2-configure.php:51
@@ -2596,7 +2671,7 @@ msgid "Navigation"
 msgstr ""
 
 #: admin/partials/wizard/step-2-configure.php:77
-msgid "Selecting an empty theme location creates a menu, assigns it there, and adds the smart item in one click."
+msgid "Choose the menu or saved navigation used by your header. An empty classic-theme location creates a menu automatically."
 msgstr ""
 
 #: admin/partials/wizard/step-2-configure.php:82
@@ -2874,71 +2949,71 @@ msgstr ""
 msgid "All analytics data has been cleared."
 msgstr ""
 
-#: includes/class-lmsc-rsum-core.php:409
+#: includes/class-lmsc-rsum-core.php:402
 msgid "Redirect log cleared successfully."
 msgstr ""
 
-#: includes/class-lmsc-rsum-core.php:411
+#: includes/class-lmsc-rsum-core.php:404
 msgid "Failed to clear redirect log."
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:97
+#: includes/class-lmsc-rsum-menu-visibility.php:96
 msgid "Visibility"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:102
+#: includes/class-lmsc-rsum-menu-visibility.php:101
 msgid "Everyone (default)"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:105
+#: includes/class-lmsc-rsum-menu-visibility.php:104
 msgid "Logged in users only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:108
+#: includes/class-lmsc-rsum-menu-visibility.php:107
 msgid "Logged out users only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:111
+#: includes/class-lmsc-rsum-menu-visibility.php:110
 msgid "Specific roles only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:114
+#: includes/class-lmsc-rsum-menu-visibility.php:113
 msgid "Users with capability"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:117
+#: includes/class-lmsc-rsum-menu-visibility.php:116
 msgid "Membership levels only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:120
+#: includes/class-lmsc-rsum-menu-visibility.php:119
 msgid "Mobile devices only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:123
+#: includes/class-lmsc-rsum-menu-visibility.php:122
 msgid "Desktop only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:130
+#: includes/class-lmsc-rsum-menu-visibility.php:129
 msgid "Select Roles:"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:150
+#: includes/class-lmsc-rsum-menu-visibility.php:149
 msgid "Capability:"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:155
+#: includes/class-lmsc-rsum-menu-visibility.php:154
 msgid "e.g. edit_posts, manage_woocommerce"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:157
+#: includes/class-lmsc-rsum-menu-visibility.php:156
 msgid "Enter a WordPress capability. Only logged-in users with this capability will see this item."
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:173
+#: includes/class-lmsc-rsum-menu-visibility.php:172
 msgid "Select Membership Levels:"
 msgstr ""
 
-#: includes/class-lmsc-rsum-menu-visibility.php:191
+#: includes/class-lmsc-rsum-menu-visibility.php:190
 msgid "No membership plugins detected. Install MemberPress, Paid Memberships Pro, or WooCommerce Memberships."
 msgstr ""
 
@@ -3084,473 +3159,473 @@ msgstr ""
 msgid "Condition matched, but its destination was invalid; the fallback will be used."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:590
 #: includes/class-lmsc-rsum-rule-resolver.php:591
+#: includes/class-lmsc-rsum-rule-resolver.php:592
 msgid "LearnDash"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:592
+#: includes/class-lmsc-rsum-rule-resolver.php:593
 msgid "LifterLMS"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:593
+#: includes/class-lmsc-rsum-rule-resolver.php:594
 msgid "Tutor LMS"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:594
+#: includes/class-lmsc-rsum-rule-resolver.php:595
 msgid "MemberPress"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:595
+#: includes/class-lmsc-rsum-rule-resolver.php:596
 msgid "Paid Memberships Pro"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:596
+#: includes/class-lmsc-rsum-rule-resolver.php:597
 msgid "WooCommerce Memberships"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:597
+#: includes/class-lmsc-rsum-rule-resolver.php:598
 msgid "Restrict Content Pro"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:598
+#: includes/class-lmsc-rsum-rule-resolver.php:599
 msgid "Easy Digital Downloads"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:599
+#: includes/class-lmsc-rsum-rule-resolver.php:600
 msgid "LearnPress"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:600
+#: includes/class-lmsc-rsum-rule-resolver.php:601
 msgid "Ultimate Member"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:601
+#: includes/class-lmsc-rsum-rule-resolver.php:602
 msgid "WishList Member"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:602
+#: includes/class-lmsc-rsum-rule-resolver.php:603
 msgid "MemberMouse"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:603
+#: includes/class-lmsc-rsum-rule-resolver.php:604
 msgid "ProfilePress"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:604
+#: includes/class-lmsc-rsum-rule-resolver.php:605
 msgid "Gravity Forms"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:605
+#: includes/class-lmsc-rsum-rule-resolver.php:606
 msgid "WPForms"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:606
+#: includes/class-lmsc-rsum-rule-resolver.php:607
 msgid "Elementor Pro"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:663
+#: includes/class-lmsc-rsum-rule-resolver.php:664
 msgid "Runs for every signed-in user who was not handled by an earlier matching rule. Keep this fallback last."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:665
+#: includes/class-lmsc-rsum-rule-resolver.php:666
 msgid "No selection needed. This condition matches every signed-in user."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:666
-#: includes/class-lmsc-rsum-rule-resolver.php:696
+#: includes/class-lmsc-rsum-rule-resolver.php:667
+#: includes/class-lmsc-rsum-rule-resolver.php:697
 msgid "No selection needed"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:669
+#: includes/class-lmsc-rsum-rule-resolver.php:670
 msgid "The rule runs when the user has the selected WordPress role."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:670
+#: includes/class-lmsc-rsum-rule-resolver.php:671
 msgid "WordPress role"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:671
+#: includes/class-lmsc-rsum-rule-resolver.php:672
 msgid "Choose the role this rule is for, such as Subscriber, Customer, or Administrator."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:672
+#: includes/class-lmsc-rsum-rule-resolver.php:673
 msgid "Choose a WordPress role…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:675
+#: includes/class-lmsc-rsum-rule-resolver.php:676
 msgid "The rule runs for one exact WordPress user."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:677
+#: includes/class-lmsc-rsum-rule-resolver.php:678
 msgid "Search by name or username, then select the user from the suggestions."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:678
+#: includes/class-lmsc-rsum-rule-resolver.php:679
 msgid "Search users by name or username…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:681
+#: includes/class-lmsc-rsum-rule-resolver.php:682
 msgid "The rule runs when the signed-in user account has this exact email address."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:682
+#: includes/class-lmsc-rsum-rule-resolver.php:683
 msgid "Email address"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:683
+#: includes/class-lmsc-rsum-rule-resolver.php:684
 msgid "Enter the exact email address stored on the WordPress user account."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:684
+#: includes/class-lmsc-rsum-rule-resolver.php:685
 msgid "member@example.com"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:687
+#: includes/class-lmsc-rsum-rule-resolver.php:688
 msgid "The rule runs when WordPress reports that the user has a specific capability."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:688
+#: includes/class-lmsc-rsum-rule-resolver.php:689
 msgid "WordPress capability"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:689
+#: includes/class-lmsc-rsum-rule-resolver.php:690
 msgid "Enter an exact capability key. Use this advanced condition only when you know the capability name."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:690
+#: includes/class-lmsc-rsum-rule-resolver.php:691
 msgid "Example: manage_options"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:693
+#: includes/class-lmsc-rsum-rule-resolver.php:694
 msgid "Runs once, after the first successful login recorded by this plugin. It never runs on logout."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:695
+#: includes/class-lmsc-rsum-rule-resolver.php:696
 msgid "No selection needed. The plugin tracks whether this is the user’s first login."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:699
+#: includes/class-lmsc-rsum-rule-resolver.php:700
 msgid "The rule runs when WooCommerce confirms that the user purchased the selected product. An active subscription to the same product also counts when WooCommerce Subscriptions is active."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:700
+#: includes/class-lmsc-rsum-rule-resolver.php:701
 msgid "WooCommerce product"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:701
+#: includes/class-lmsc-rsum-rule-resolver.php:702
 msgid "Search for and select the product the user must have purchased."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:702
+#: includes/class-lmsc-rsum-rule-resolver.php:703
 msgid "Search WooCommerce products…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:705
+#: includes/class-lmsc-rsum-rule-resolver.php:706
 msgid "The rule runs when LearnDash grants the user access to the selected course. Open courses and group-based access can also count."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:706
+#: includes/class-lmsc-rsum-rule-resolver.php:707
 msgid "LearnDash course"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:707
+#: includes/class-lmsc-rsum-rule-resolver.php:708
 msgid "Search for and select the course the user must be able to access."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:708
+#: includes/class-lmsc-rsum-rule-resolver.php:709
 msgid "Search LearnDash courses…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:711
+#: includes/class-lmsc-rsum-rule-resolver.php:712
 msgid "The rule runs when LearnDash reports that the user belongs to the selected group."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:712
+#: includes/class-lmsc-rsum-rule-resolver.php:713
 msgid "LearnDash group"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:713
+#: includes/class-lmsc-rsum-rule-resolver.php:714
 msgid "Search for and select the group the user must belong to."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:714
+#: includes/class-lmsc-rsum-rule-resolver.php:715
 msgid "Search LearnDash groups…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:717
+#: includes/class-lmsc-rsum-rule-resolver.php:718
 msgid "The rule runs when LifterLMS reports that the user is enrolled in the selected course."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:718
+#: includes/class-lmsc-rsum-rule-resolver.php:719
 msgid "LifterLMS course"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:719
-#: includes/class-lmsc-rsum-rule-resolver.php:725
+#: includes/class-lmsc-rsum-rule-resolver.php:720
+#: includes/class-lmsc-rsum-rule-resolver.php:726
 msgid "Search for and select the course the user must be enrolled in."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:720
+#: includes/class-lmsc-rsum-rule-resolver.php:721
 msgid "Search LifterLMS courses…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:723
+#: includes/class-lmsc-rsum-rule-resolver.php:724
 msgid "The rule runs when Tutor LMS reports that the user is enrolled in the selected course."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:724
+#: includes/class-lmsc-rsum-rule-resolver.php:725
 msgid "Tutor LMS course"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:726
+#: includes/class-lmsc-rsum-rule-resolver.php:727
 msgid "Search Tutor LMS courses…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:729
+#: includes/class-lmsc-rsum-rule-resolver.php:730
 msgid "The rule runs when the user has an active membership for the selected MemberPress product."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:730
+#: includes/class-lmsc-rsum-rule-resolver.php:731
 msgid "MemberPress membership"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:731
+#: includes/class-lmsc-rsum-rule-resolver.php:732
 msgid "Choose the membership that must be active for the user."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:732
+#: includes/class-lmsc-rsum-rule-resolver.php:733
 msgid "Choose a MemberPress membership…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:735
+#: includes/class-lmsc-rsum-rule-resolver.php:736
 msgid "The rule runs when the user has the selected Paid Memberships Pro level."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:736
+#: includes/class-lmsc-rsum-rule-resolver.php:737
 msgid "Membership level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:737
+#: includes/class-lmsc-rsum-rule-resolver.php:738
 msgid "Choose the Paid Memberships Pro level the user must have."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:738
-#: includes/class-lmsc-rsum-rule-resolver.php:774
-#: includes/class-lmsc-rsum-rule-resolver.php:780
+#: includes/class-lmsc-rsum-rule-resolver.php:739
+#: includes/class-lmsc-rsum-rule-resolver.php:775
+#: includes/class-lmsc-rsum-rule-resolver.php:781
 msgid "Choose a membership level…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:741
+#: includes/class-lmsc-rsum-rule-resolver.php:742
 msgid "The rule runs when WooCommerce Memberships reports that the user belongs to the selected plan."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:742
+#: includes/class-lmsc-rsum-rule-resolver.php:743
 msgid "Membership plan"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:743
+#: includes/class-lmsc-rsum-rule-resolver.php:744
 msgid "Choose the WooCommerce Memberships plan the user must belong to."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:744
-#: includes/class-lmsc-rsum-rule-resolver.php:786
+#: includes/class-lmsc-rsum-rule-resolver.php:745
+#: includes/class-lmsc-rsum-rule-resolver.php:787
 msgid "Choose a membership plan…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:747
+#: includes/class-lmsc-rsum-rule-resolver.php:748
 msgid "The rule runs when the user has an active membership for the selected subscription level."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:748
+#: includes/class-lmsc-rsum-rule-resolver.php:749
 msgid "Subscription level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:749
+#: includes/class-lmsc-rsum-rule-resolver.php:750
 msgid "Choose the Restrict Content Pro subscription level the user must have."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:750
+#: includes/class-lmsc-rsum-rule-resolver.php:751
 msgid "Choose a subscription level…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:753
+#: includes/class-lmsc-rsum-rule-resolver.php:754
 msgid "The rule runs when Easy Digital Downloads confirms that the user purchased the selected download."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:754
+#: includes/class-lmsc-rsum-rule-resolver.php:755
 msgid "EDD download"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:755
+#: includes/class-lmsc-rsum-rule-resolver.php:756
 msgid "Search for and select the download the user must have purchased."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:756
+#: includes/class-lmsc-rsum-rule-resolver.php:757
 msgid "Search EDD downloads…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:759
+#: includes/class-lmsc-rsum-rule-resolver.php:760
 msgid "The rule runs when LearnPress reports that the user is enrolled in or has finished the selected course."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:760
+#: includes/class-lmsc-rsum-rule-resolver.php:761
 msgid "LearnPress course"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:761
+#: includes/class-lmsc-rsum-rule-resolver.php:762
 msgid "Search for and select the course the user must be enrolled in or have finished."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:762
+#: includes/class-lmsc-rsum-rule-resolver.php:763
 msgid "Search LearnPress courses…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:765
+#: includes/class-lmsc-rsum-rule-resolver.php:766
 msgid "The rule runs when the user’s Ultimate Member role matches the selected role."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:766
+#: includes/class-lmsc-rsum-rule-resolver.php:767
 msgid "Ultimate Member role"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:767
+#: includes/class-lmsc-rsum-rule-resolver.php:768
 msgid "Choose the Ultimate Member role this rule is for."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:768
+#: includes/class-lmsc-rsum-rule-resolver.php:769
 msgid "Choose an Ultimate Member role…"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:771
+#: includes/class-lmsc-rsum-rule-resolver.php:772
 msgid "The rule runs when the user belongs to the selected WishList Member level."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:772
+#: includes/class-lmsc-rsum-rule-resolver.php:773
 msgid "WishList Member level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:773
+#: includes/class-lmsc-rsum-rule-resolver.php:774
 msgid "Choose the WishList Member level the user must belong to."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:777
+#: includes/class-lmsc-rsum-rule-resolver.php:778
 msgid "The rule runs when MemberMouse reports that the user has the selected membership level."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:778
+#: includes/class-lmsc-rsum-rule-resolver.php:779
 msgid "MemberMouse level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:779
+#: includes/class-lmsc-rsum-rule-resolver.php:780
 msgid "Choose the MemberMouse membership level the user must have."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:783
+#: includes/class-lmsc-rsum-rule-resolver.php:784
 msgid "The rule runs when the user has an active subscription to the selected ProfilePress plan."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:784
+#: includes/class-lmsc-rsum-rule-resolver.php:785
 msgid "ProfilePress plan"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:785
+#: includes/class-lmsc-rsum-rule-resolver.php:786
 msgid "Choose the ProfilePress membership plan the user must have."
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:803
+#: includes/class-lmsc-rsum-rule-resolver.php:804
 msgid "Always (fallback)"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:811
+#: includes/class-lmsc-rsum-rule-resolver.php:812
 msgid "User Role"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:827
+#: includes/class-lmsc-rsum-rule-resolver.php:828
 msgid "Specific User"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:839
+#: includes/class-lmsc-rsum-rule-resolver.php:840
 msgid "User Email"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:847
+#: includes/class-lmsc-rsum-rule-resolver.php:848
 msgid "Capability (advanced)"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:855
+#: includes/class-lmsc-rsum-rule-resolver.php:856
 msgid "First Login Only"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:866
+#: includes/class-lmsc-rsum-rule-resolver.php:867
 msgid "WooCommerce: Product Purchased"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:888
+#: includes/class-lmsc-rsum-rule-resolver.php:889
 msgid "LearnDash: Course Access"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:904
+#: includes/class-lmsc-rsum-rule-resolver.php:905
 msgid "LearnDash: Group Member"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:920
+#: includes/class-lmsc-rsum-rule-resolver.php:921
 msgid "LifterLMS: Course Enrolled"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:931
+#: includes/class-lmsc-rsum-rule-resolver.php:932
 msgid "TutorLMS: Course Enrolled"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:943
+#: includes/class-lmsc-rsum-rule-resolver.php:944
 msgid "MemberPress: Membership Active"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:965
+#: includes/class-lmsc-rsum-rule-resolver.php:966
 msgid "Paid Memberships Pro: Level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:985
+#: includes/class-lmsc-rsum-rule-resolver.php:986
 msgid "WooCommerce Memberships: Plan"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1006
+#: includes/class-lmsc-rsum-rule-resolver.php:1007
 msgid "Restrict Content Pro: Subscription Level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1063
+#: includes/class-lmsc-rsum-rule-resolver.php:1064
 msgid "Easy Digital Downloads: Download Purchased"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1087
+#: includes/class-lmsc-rsum-rule-resolver.php:1088
 msgid "LearnPress: Course Enrolled"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1121
+#: includes/class-lmsc-rsum-rule-resolver.php:1122
 msgid "Ultimate Member: Role"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1185
+#: includes/class-lmsc-rsum-rule-resolver.php:1192
 msgid "WishList Member: Level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1237
+#: includes/class-lmsc-rsum-rule-resolver.php:1244
 msgid "MemberMouse: Membership Level"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1291
+#: includes/class-lmsc-rsum-rule-resolver.php:1298
 msgid "ProfilePress: Membership Plan"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1346
+#: includes/class-lmsc-rsum-rule-resolver.php:1353
 msgid "Gravity Forms: Login form bridge"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1354
+#: includes/class-lmsc-rsum-rule-resolver.php:1361
 msgid "WPForms: Login form bridge"
 msgstr ""
 
-#: includes/class-lmsc-rsum-rule-resolver.php:1362
+#: includes/class-lmsc-rsum-rule-resolver.php:1369
 msgid "Elementor Pro: Login widget bridge"
 msgstr ""
 
@@ -3571,28 +3646,28 @@ msgid "%1$s requires WordPress version %2$s or higher. Please upgrade WordPress 
 msgstr ""
 
 #. translators: %d: Navigation entity ID.
-#: public/class-lmsc-rsum-public.php:1207
+#: public/class-lmsc-rsum-public.php:1212
 #, php-format
 msgid "Navigation %d"
 msgstr ""
 
-#: public/class-lmsc-rsum-public.php:1212
+#: public/class-lmsc-rsum-public.php:1217
 msgid "Site Editor navigation"
 msgstr ""
 
-#: public/class-lmsc-rsum-public.php:1237
+#: public/class-lmsc-rsum-public.php:1242
 msgid "The selected Site Editor navigation no longer exists."
 msgstr ""
 
-#: public/class-lmsc-rsum-public.php:1240
+#: public/class-lmsc-rsum-public.php:1245
 msgid "You do not have permission to edit the selected navigation."
 msgstr ""
 
-#: public/class-lmsc-rsum-public.php:1284
+#: public/class-lmsc-rsum-public.php:1289
 msgid "WordPress updated the navigation but could not verify the smart item."
 msgstr ""
 
-#: public/class-lmsc-rsum-public.php:1289
+#: public/class-lmsc-rsum-public.php:1294
 msgid "Selected navigation"
 msgstr ""
 

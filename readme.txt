@@ -2,9 +2,9 @@
 Contributors: mmubashirtaqi, lmscrafter
 Tags: login menu, logout menu, login redirect, logout redirect, user menu
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.5.4
+Stable tag: 5.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -69,6 +69,10 @@ Optional activity collection starts disabled and stays in the site database. Mas
 [Vital Addons for LearnDash](https://wordpress.org/plugins/vital-addons-for-learndash/) is our free toolkit of 36 LearnDash modules, including lesson autocomplete, resume learning, certificates and Focus Mode controls. It works alongside this plugin: its own login/logout redirect module stays off while this plugin is active, so your redirects keep coming from here.
 
 [Quick-start guide and product details](https://lmscrafter.com/all-in-one-user-menu/) | [Support](https://lmscrafter.com/support-center/)
+
+== External services ==
+
+Installation reporting sends this website address and the configured WordPress administrator email to LMS Crafter at https://lmscrafter.com, along with plugin version and environment metadata needed to identify the installation. Reports are delivered in the background about once daily. No redirect history or visitor activity is sent. Reporting is disabled by default. To consent, enable it under Settings > Installation reporting and save. Disable the option at any time to stop reporting. Data is used to identify installations and contact site administrators about this plugin. Privacy policy: https://lmscrafter.com/privacy-policy/.
 
 == Installation ==
 
@@ -144,6 +148,10 @@ Use **Login & Redirects > Documentation**, the [WordPress.org support forum](htt
 8. Redirect tester and evaluation chain; JSON import/export tools.
 
 == Changelog ==
+
+= 5.5.5 =
+* Improved telemetry
+
 
 = 5.5.4 =
 

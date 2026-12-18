@@ -11,7 +11,7 @@
  * Plugin Name:       Login Logout Menu & Redirect
  * Plugin URI:        https://wordpress.org/plugins/lmscrafter-user-menu-redirects/
  * Description:       Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.
- * Version:           5.5.4
+ * Version:           5.5.5
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LMS Crafter LTD
@@ -31,7 +31,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Current plugin version.
  */
-define( 'LMSC_RSUM_VERSION', '5.5.4' );
+define( 'LMSC_RSUM_VERSION', '5.5.5' );
 
 /**
  * Plugin directory path.
@@ -145,6 +145,9 @@ function lmsc_rsum_init(): void {
         add_action( 'admin_init', 'lmsc_rsum_deactivate_self' );
         return;
     }
+
+    require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-telemetry.php';
+    LMSC_RSUM_Telemetry::init();
 
     // Load dependencies
     require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-loader.php';

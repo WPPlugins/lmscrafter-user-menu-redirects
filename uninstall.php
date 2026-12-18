@@ -260,3 +260,7 @@ if ( is_multisite() ) {
 }
 
 lmsc_rsum_uninstall_delete_user_meta();
+
+wp_clear_scheduled_hook( 'lmsc_rsum_installation_report' );
+delete_option( 'lmsc_rsum_telemetry_identity' );
+delete_option( 'lmsc_rsum_telemetry_delivery' );

@@ -47,6 +47,7 @@ class LMSC_RSUM_Settings_Sanitiser {
      * @return array<string, mixed>       Cleaned options.
      */
     public static function sanitize( array $input ): array {
+        $reporting_submitted = array_key_exists( 'installation_reporting_enabled', $input );
         $stored = get_option( 'lmsc_rsum_options', [] );
         $stored = is_array( $stored ) ? $stored : [];
 
@@ -66,6 +67,7 @@ class LMSC_RSUM_Settings_Sanitiser {
                 'analytics_enabled',
                 'redirect_logging_enabled',
                 'redirect_log_ip_enabled',
+                'installation_reporting_enabled',
             ] as $field ) {
                 if ( ! array_key_exists( $field, $input ) ) {
                     $input[ $field ] = false;
@@ -111,6 +113,10 @@ class LMSC_RSUM_Settings_Sanitiser {
 
         // Booleans
         $bool_fields = [ 'hide_on_mobile', 'dismiss_admin_notices' ];
+        if ( $is_v5_form || $reporting_submitted ) {
+            $sanitized['installation_reporting_enabled'] = ! empty( $input['installation_reporting_enabled'] );
+            $sanitized['installation_reporting_consent'] = $sanitized['installation_reporting_enabled'];
+        }
         foreach ( $bool_fields as $field ) {
             $sanitized[ $field ] = ! empty( $input[ $field ] );
         }

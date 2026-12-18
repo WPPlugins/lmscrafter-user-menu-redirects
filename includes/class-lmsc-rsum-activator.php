@@ -61,6 +61,7 @@ class LMSC_RSUM_Activator {
         'hide_admin_bar_enabled' => false,
         'hide_admin_bar_roles'   => [],
         'analytics_enabled'      => false,
+        'installation_reporting_enabled' => false,
         'redirect_logging_enabled' => false,
         'redirect_log_ip_enabled'  => false,
         'redirect_log_retention_days' => 30,
@@ -143,6 +144,7 @@ class LMSC_RSUM_Activator {
      * @return void
      */
     public static function deactivate(): void {
+        wp_clear_scheduled_hook( 'lmsc_rsum_installation_report' );
         // Clear transients
         delete_transient( 'lmsc_rsum_activation_redirect' );
 

@@ -1,44 +1,35 @@
-/**
- * Login Logout Menu & Redirect - Nav Menus JavaScript
- *
- * Handles visibility controls on the nav-menus.php page.
- *
- * @package LMSCRSUMRedirection
- * @since   4.0.0
+/*!
+ * Appearance > Menus: icon preview and the fields each visibility choice needs.
  */
-
 (function ($) {
     'use strict';
 
-    $(document).ready(function () {
-        // Visibility mode change handler
-        $(document).on('change', '.lmsc-rsum-visibility-mode', function () {
-            var itemId = $(this).data('item-id');
-            var mode = $(this).val();
+    var icons = window.lmscRsumIcons || {};
+    var wrappers = {
+        roles: '.lmsc-rsum-roles-wrapper',
+        membership: '.lmsc-rsum-memberships-wrapper',
+        capability: '.lmsc-rsum-capability-wrapper'
+    };
 
-            // All conditional field wrappers
-            var $rolesWrapper = $('.lmsc-rsum-roles-wrapper[data-item-id="' + itemId + '"]');
-            var $membershipsWrapper = $('.lmsc-rsum-memberships-wrapper[data-item-id="' + itemId + '"]');
-            var $capabilityWrapper = $('.lmsc-rsum-capability-wrapper[data-item-id="' + itemId + '"]');
-            var $scheduleWrapper = $('.lmsc-rsum-schedule-wrapper[data-item-id="' + itemId + '"]');
+    function showIcon(select) {
+        // The SVG comes from this plugin's own icon set, never from user input.
+        $(select).siblings('.lmsc-rsum-icon-preview').html(icons[select.value] || '');
+    }
 
-            // Hide all conditional wrappers first
-            $rolesWrapper.slideUp(200);
-            $membershipsWrapper.slideUp(200);
-            $capabilityWrapper.slideUp(200);
-            $scheduleWrapper.slideUp(200);
-
-            // Show the relevant wrapper
-            if (mode === 'roles') {
-                $rolesWrapper.slideDown(200);
-            } else if (mode === 'membership') {
-                $membershipsWrapper.slideDown(200);
-            } else if (mode === 'capability') {
-                $capabilityWrapper.slideDown(200);
-            } else if (mode === 'schedule') {
-                $scheduleWrapper.slideDown(200);
-            }
+    function showFields(select) {
+        var $settings = $(select).closest('.menu-item-settings');
+        $.each(wrappers, function (mode, selector) {
+            $settings.find(selector).toggle(select.value === mode);
         });
-    });
+    }
 
+    // Items added while the screen is open need the same handling, so listen on the document.
+    $(document).on('change', '.lmsc-rsum-icon-select', function () { showIcon(this); });
+    $(document).on('change', '.lmsc-rsum-visibility-mode', function () { showFields(this); });
+    $(document).on('menu-item-added', function (event, $item) {
+        $item.find('.lmsc-rsum-icon-select').each(function () { showIcon(this); });
+    });
+    $(function () {
+        $('.lmsc-rsum-icon-select').each(function () { showIcon(this); });
+    });
 })(jQuery);

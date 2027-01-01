@@ -22,6 +22,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class LMSC_RSUM_Menu_Visibility {
 
+    /** Menu item meta that stores the chosen icon. */
+    const ICON_META = '_lmsc_rsum_icon';
+
+    /** Navigation blocks that carry the icon and visibility settings. */
+    const BLOCKS = [ 'core/navigation-link', 'core/navigation-submenu', 'core/home-link' ];
+
+    /** Attribute that stores both settings on those blocks. */
+    const BLOCK_ATTRIBUTE = 'lmscRsum';
+
     /**
      * Constructor.
      *
@@ -36,9 +45,147 @@ class LMSC_RSUM_Menu_Visibility {
         
         // Filter menu items based on visibility rules
         add_filter( 'wp_nav_menu_objects', [ $this, 'filter_menu_items_by_role' ], 10, 2 );
-        
-        // Add custom CSS for the visibility field
-        add_action( 'admin_head-nav-menus.php', [ $this, 'add_admin_styles' ] );
+
+        // The same two settings for the links of a Navigation block.
+        add_filter( 'register_block_type_args', [ $this, 'register_block_attribute' ], 10, 2 );
+        foreach ( self::BLOCKS as $name ) {
+            add_filter( 'render_block_' . $name, [ $this, 'filter_navigation_block' ], 10, 2 );
+        }
+    }
+
+    /**
+     * Choices of "Who can see this item".
+     *
+     * @since 5.7.0
+     * @return array<string,string> Mode => label.
+     */
+    public static function modes(): array {
+        return [
+            'all'            => __( 'Everyone (default)', 'lmscrafter-user-menu-redirects' ),
+            'logged_in'      => __( 'Logged in users only', 'lmscrafter-user-menu-redirects' ),
+            'logged_out'     => __( 'Logged out users only', 'lmscrafter-user-menu-redirects' ),
+            'roles'          => __( 'Specific roles only', 'lmscrafter-user-menu-redirects' ),
+            'capability'     => __( 'Users with capability', 'lmscrafter-user-menu-redirects' ),
+            'membership'     => __( 'Membership levels only', 'lmscrafter-user-menu-redirects' ),
+            'device_mobile'  => __( 'Mobile devices only', 'lmscrafter-user-menu-redirects' ),
+            'device_desktop' => __( 'Desktop only', 'lmscrafter-user-menu-redirects' ),
+        ];
+    }
+
+    /**
+     * Everything the block editor needs to show both settings.
+     *
+     * @since 5.7.0
+     * @return array<string,mixed>
+     */
+    public static function get_editor_data(): array {
+        return [
+            'icons'       => LMSC_RSUM_Icons::choices(),
+            'modes'       => self::modes(),
+            'roles'       => array_map( 'translate_user_role', wp_roles()->get_names() ),
+            'memberships' => self::get_available_membership_levels(),
+            // WordPress 7.0 opens menu links on a new Content tab.
+            'panelGroup'  => is_wp_version_compatible( '7.0' ) ? 'content' : 'default',
+        ];
+    }
+
+    /**
+     * Declare the attribute, so WordPress keeps it when a menu is saved.
+     *
+     * @since 5.7.0
+     * @param mixed $args Block type arguments.
+     * @param mixed $name Block type name.
+     * @return mixed
+     */
+    public function register_block_attribute( $args, $name ) {
+        if ( is_array( $args ) && in_array( $name, self::BLOCKS, true ) ) {
+            $args['attributes'] = (array) ( $args['attributes'] ?? [] );
+            $args['attributes'][ self::BLOCK_ATTRIBUTE ] = [ 'type' => 'object' ];
+        }
+        return $args;
+    }
+
+    /**
+     * Apply the icon and visibility settings to one link of a Navigation block.
+     *
+     * @since 5.7.0
+     * @param mixed $html  Rendered block. A submenu includes its children.
+     * @param mixed $block Parsed block.
+     * @return mixed
+     */
+    public function filter_navigation_block( $html, $block ) {
+        $attributes = $block['attrs'] ?? [];
+        $settings   = $attributes[ self::BLOCK_ATTRIBUTE ] ?? null;
+        if ( ! is_string( $html ) || '' === $html || ! is_array( $settings ) ) {
+            return $html;
+        }
+
+        $attributes = array_filter( $attributes, 'is_string' );
+        $settings = wp_parse_args( $settings, [ 'who' => '', 'icon' => '' ] );
+        $mode     = is_string( $settings['who'] ) ? $settings['who'] : '';
+        $item     = (object) [
+            'ID'      => 0,
+            'url'     => (string) ( $attributes['url'] ?? '' ),
+            'title'   => wp_strip_all_tags( (string) ( $attributes['label'] ?? '' ) ),
+            'classes' => [],
+        ];
+        if ( $this->is_item_hidden( $item, $mode, $settings ) ) {
+            return '';
+        }
+
+        // A submenu prints its children inside itself. Change only its own link.
+        $children = '';
+        $split    = 'core/navigation-submenu' === $block['blockName'] ? stripos( $html, '<ul' ) : false;
+        if ( false !== $split ) {
+            $children = substr( $html, $split );
+            $html     = substr( $html, 0, $split );
+        }
+
+        $html = LMSC_RSUM_Public::merge_navigation_block_item_classes( $html, $item->classes );
+        $icon = is_string( $settings['icon'] ) ? LMSC_RSUM_Icons::svg( $settings['icon'] ) : '';
+
+        // The member's photo takes the place of the label, as in classic menus.
+        if ( '' !== $icon && false === strpos( $html, 'rsum-avatar-item' ) ) {
+            $label = false !== strpos( $html, 'wp-block-navigation-item__label' )
+                ? '/<span class="wp-block-navigation-item__label">/'
+                : '/<a\b[^>]*>/i';
+            $html  = preg_replace_callback( $label, static fn( array $match ): string => $match[0] . $icon, $html, 1 ) ?? $html;
+        }
+
+        return $html . $children;
+    }
+
+    /**
+     * Remove menu items together with everything nested under them.
+     *
+     * WordPress prints a child whose parent is missing as a top-level item, so
+     * removing only the parent would expose the links it was hiding.
+     *
+     * @since 5.6.0
+     * @param array<int|string,object> $items  Menu items.
+     * @param array<int,int|string>    $hidden Keys of the items to remove.
+     * @return array<int,object>
+     */
+    public static function remove_items_with_children( array $items, array $hidden ): array {
+        while ( ! empty( $hidden ) ) {
+            $parent_ids = [];
+            foreach ( $hidden as $key ) {
+                $id = (string) ( $items[ $key ]->ID ?? '' );
+                if ( '' !== $id && '0' !== $id ) {
+                    $parent_ids[ $id ] = true;
+                }
+                unset( $items[ $key ] );
+            }
+
+            $hidden = [];
+            foreach ( $items as $key => $item ) {
+                if ( isset( $parent_ids[ (string) ( $item->menu_item_parent ?? '' ) ] ) ) {
+                    $hidden[] = $key;
+                }
+            }
+        }
+
+        return array_values( $items );
     }
 
     /**
@@ -70,14 +217,26 @@ class LMSC_RSUM_Menu_Visibility {
      * Add visibility field to menu item edit form.
      *
      * @since 3.3.0
-     * @param int      $item_id Menu item ID.
-     * @param \WP_Post $item    Menu item data object.
-     * @param int      $depth   Depth of menu item.
-     * @param array    $args    Menu item args.
-     * @param int      $id      Nav menu ID.
+     * @param int|string $item_id Menu item ID. WordPress passes it as a string.
      * @return void
      */
-    public function add_visibility_field( int $item_id, \WP_Post $item, int $depth, $args = null, int $id = 0 ): void {
+    public function add_visibility_field( $item_id ): void {
+        $item_id = absint( $item_id );
+        $icon    = (string) get_post_meta( $item_id, self::ICON_META, true );
+        ?>
+        <p class="field-lmsc-rsum-icon description description-wide">
+            <label for="lmsc-rsum-icon-<?php echo (int) $item_id; ?>"><?php esc_html_e( 'Icon', 'lmscrafter-user-menu-redirects' ); ?></label>
+            <span class="lmsc-rsum-icon-field">
+                <span class="lmsc-rsum-icon-preview" aria-hidden="true"></span>
+                <select id="lmsc-rsum-icon-<?php echo (int) $item_id; ?>" name="menu-item-lmsc-rsum-icon[<?php echo (int) $item_id; ?>]" class="lmsc-rsum-icon-select">
+                    <option value=""><?php esc_html_e( 'No icon', 'lmscrafter-user-menu-redirects' ); ?></option>
+                    <?php foreach ( LMSC_RSUM_Icons::choices() as $icon_name => $icon_label ) : ?>
+                        <option value="<?php echo esc_attr( $icon_name ); ?>" <?php selected( $icon, $icon_name ); ?>><?php echo esc_html( $icon_label ); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </span>
+        </p>
+        <?php
         $saved_roles = $this->get_visibility_meta( $item_id, 'roles' );
         $visibility_mode = $this->get_visibility_meta( $item_id, 'mode' );
         
@@ -93,40 +252,19 @@ class LMSC_RSUM_Menu_Visibility {
         $roles = $wp_roles->get_names();
         ?>
         <p class="field-lmsc-rsum-visibility description description-wide">
-            <label><?php esc_html_e( 'Visibility', 'lmscrafter-user-menu-redirects' ); ?></label>
+            <label><?php esc_html_e( 'Who can see this item', 'lmscrafter-user-menu-redirects' ); ?></label>
             <select name="menu-item-lmsc-rsum-visibility-mode[<?php echo esc_attr( $item_id ); ?>]" 
                     class="lmsc-rsum-visibility-mode widefat"
                     data-item-id="<?php echo esc_attr( $item_id ); ?>">
-                <option value="all" <?php selected( $visibility_mode, 'all' ); ?>>
-                    <?php esc_html_e( 'Everyone (default)', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="logged_in" <?php selected( $visibility_mode, 'logged_in' ); ?>>
-                    <?php esc_html_e( 'Logged in users only', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="logged_out" <?php selected( $visibility_mode, 'logged_out' ); ?>>
-                    <?php esc_html_e( 'Logged out users only', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="roles" <?php selected( $visibility_mode, 'roles' ); ?>>
-                    <?php esc_html_e( 'Specific roles only', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="capability" <?php selected( $visibility_mode, 'capability' ); ?>>
-                    <?php esc_html_e( 'Users with capability', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="membership" <?php selected( $visibility_mode, 'membership' ); ?>>
-                    <?php esc_html_e( 'Membership levels only', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="device_mobile" <?php selected( $visibility_mode, 'device_mobile' ); ?>>
-                    <?php esc_html_e( 'Mobile devices only', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
-                <option value="device_desktop" <?php selected( $visibility_mode, 'device_desktop' ); ?>>
-                    <?php esc_html_e( 'Desktop only', 'lmscrafter-user-menu-redirects' ); ?>
-                </option>
+                <?php foreach ( self::modes() as $mode => $mode_label ) : ?>
+                    <option value="<?php echo esc_attr( $mode ); ?>" <?php selected( $visibility_mode, $mode ); ?>><?php echo esc_html( $mode_label ); ?></option>
+                <?php endforeach; ?>
             </select>
         </p>
         <p class="field-lmsc-rsum-roles description description-wide lmsc-rsum-roles-wrapper" 
            style="<?php echo 'roles' === $visibility_mode ? '' : 'display:none;'; ?>"
            data-item-id="<?php echo esc_attr( $item_id ); ?>">
-            <label><?php esc_html_e( 'Select Roles:', 'lmscrafter-user-menu-redirects' ); ?></label>
+            <label><?php esc_html_e( 'Roles (none ticked = any logged-in user)', 'lmscrafter-user-menu-redirects' ); ?></label>
             <span class="lmsc-rsum-role-checkboxes">
                 <?php foreach ( $roles as $role_key => $role_name ) : ?>
                     <label class="lmsc-rsum-role-label">
@@ -152,13 +290,13 @@ class LMSC_RSUM_Menu_Visibility {
                    value="<?php echo esc_attr( $saved_capability ); ?>"
                    class="widefat"
                    placeholder="<?php esc_attr_e( 'e.g. edit_posts, manage_woocommerce', 'lmscrafter-user-menu-redirects' ); ?>" />
-            <span class="description" style="color: #999; font-size: 11px;">
+            <span class="description">
                 <?php esc_html_e( 'Enter a WordPress capability. Only logged-in users with this capability will see this item.', 'lmscrafter-user-menu-redirects' ); ?>
             </span>
         </p>
         <?php
         // Membership levels section
-        $membership_levels = $this->get_available_membership_levels();
+        $membership_levels = self::get_available_membership_levels();
         $saved_memberships = $this->get_visibility_meta( $item_id, 'memberships' );
         if ( ! is_array( $saved_memberships ) ) {
             $saved_memberships = [];
@@ -169,7 +307,7 @@ class LMSC_RSUM_Menu_Visibility {
         <p class="field-lmsc-rsum-memberships description description-wide lmsc-rsum-memberships-wrapper" 
            style="<?php echo 'membership' === $visibility_mode ? '' : 'display:none;'; ?>"
            data-item-id="<?php echo esc_attr( $item_id ); ?>">
-            <label><?php esc_html_e( 'Select Membership Levels:', 'lmscrafter-user-menu-redirects' ); ?></label>
+            <label><?php esc_html_e( 'Membership levels (none ticked = any logged-in user)', 'lmscrafter-user-menu-redirects' ); ?></label>
             <span class="lmsc-rsum-role-checkboxes">
                 <?php foreach ( $membership_levels as $level_key => $level_name ) : ?>
                     <label class="lmsc-rsum-role-label">
@@ -186,8 +324,8 @@ class LMSC_RSUM_Menu_Visibility {
         <p class="field-lmsc-rsum-memberships description description-wide lmsc-rsum-memberships-wrapper" 
            style="<?php echo 'membership' === $visibility_mode ? '' : 'display:none;'; ?>"
            data-item-id="<?php echo esc_attr( $item_id ); ?>">
-            <span class="description" style="color: #999;">
-                <?php esc_html_e( 'No membership plugins detected. Install MemberPress, Paid Memberships Pro, or WooCommerce Memberships.', 'lmscrafter-user-menu-redirects' ); ?>
+            <span class="description">
+                <?php esc_html_e( 'No membership levels found. This option works with MemberPress, Paid Memberships Pro, and WooCommerce Memberships.', 'lmscrafter-user-menu-redirects' ); ?>
             </span>
         </p>
         <?php endif;
@@ -216,11 +354,20 @@ class LMSC_RSUM_Menu_Visibility {
         }
 
         $mode = sanitize_text_field( wp_unslash( $_POST['menu-item-lmsc-rsum-visibility-mode'][ $menu_item_db_id ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-        $allowed_modes = [ 'all', 'logged_in', 'logged_out', 'roles', 'capability', 'membership', 'device_mobile', 'device_desktop' ];
-        if ( ! in_array( $mode, $allowed_modes, true ) ) {
+        if ( ! array_key_exists( $mode, self::modes() ) ) {
             return;
         }
         update_post_meta( $menu_item_db_id, '_lmsc_rsum_visibility_mode', $mode );
+
+        // Save icon
+        $icon = isset( $_POST['menu-item-lmsc-rsum-icon'][ $menu_item_db_id ] ) // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            ? LMSC_RSUM_Icons::name( sanitize_key( wp_unslash( $_POST['menu-item-lmsc-rsum-icon'][ $menu_item_db_id ] ) ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing
+            : '';
+        if ( '' !== $icon ) {
+            update_post_meta( $menu_item_db_id, self::ICON_META, $icon );
+        } else {
+            delete_post_meta( $menu_item_db_id, self::ICON_META );
+        }
 
         // Save roles
         if ( isset( $_POST['menu-item-lmsc-rsum-roles'][ $menu_item_db_id ] ) && is_array( $_POST['menu-item-lmsc-rsum-roles'][ $menu_item_db_id ] ) ) { // phpcs:ignore
@@ -251,125 +398,107 @@ class LMSC_RSUM_Menu_Visibility {
      * Filter menu items based on role visibility.
      *
      * @since 3.3.0
-     * @param array $items Menu items.
-     * @param array $args  Menu arguments.
-     * @return array Filtered menu items.
+     * @param mixed $items Menu items.
+     * @return mixed Filtered menu items.
      */
-    public function filter_menu_items_by_role( array $items, $args ): array {
+    public function filter_menu_items_by_role( $items ) {
         // Don't filter in admin
-        if ( is_admin() ) {
+        if ( is_admin() || ! is_array( $items ) ) {
             return $items;
         }
 
+        $hidden = [];
         foreach ( $items as $key => $item ) {
-            $visibility_mode = $this->get_visibility_meta( $item->ID, 'mode' );
-            
-            // Default to 'all' if not set
-            if ( empty( $visibility_mode ) || 'all' === $visibility_mode ) {
+            // Items added by other plugins, such as WPML's language switcher,
+            // are not posts and have text IDs. They carry no visibility rules.
+            if ( ! is_object( $item ) || ! is_numeric( $item->ID ?? null ) ) {
                 continue;
             }
 
-            $should_hide = false;
-
-            switch ( $visibility_mode ) {
-                case 'logged_in':
-                    if ( ! is_user_logged_in() ) {
-                        $should_hide = true;
-                    }
-                    break;
-
-                case 'logged_out':
-                    if ( is_user_logged_in() ) {
-                        $should_hide = true;
-                    }
-                    break;
-
-                case 'roles':
-                    $allowed_roles = $this->get_visibility_meta( $item->ID, 'roles' );
-                    if ( ! is_array( $allowed_roles ) || empty( $allowed_roles ) ) {
-                        continue 2;
-                    }
-
-                    if ( ! is_user_logged_in() ) {
-                        $should_hide = true;
-                    } else {
-                        $user = wp_get_current_user();
-                        $user_roles = $user->roles;
-                        $has_role = ! empty( array_intersect( $user_roles, $allowed_roles ) );
-                        if ( ! $has_role ) {
-                            $should_hide = true;
-                        }
-                    }
-                    break;
-
-                case 'capability':
-                    $required_cap = $this->get_visibility_meta( $item->ID, 'capability' );
-                    if ( empty( $required_cap ) ) {
-                        continue 2;
-                    }
-                    if ( ! is_user_logged_in() || ! current_user_can( $required_cap ) ) {
-                        $should_hide = true;
-                    }
-                    break;
-
-                case 'membership':
-                    $allowed_memberships = $this->get_visibility_meta( $item->ID, 'memberships' );
-                    if ( ! is_array( $allowed_memberships ) || empty( $allowed_memberships ) ) {
-                        continue 2;
-                    }
-
-                    if ( ! is_user_logged_in() ) {
-                        $should_hide = true;
-                    } else {
-                        $user_memberships = $this->get_user_membership_levels( get_current_user_id() );
-                        $has_membership = ! empty( array_intersect( $user_memberships, $allowed_memberships ) );
-                        if ( ! $has_membership ) {
-                            $should_hide = true;
-                        }
-                    }
-                    break;
-
-                case 'device_mobile':
-                    // Device visibility is presentation, not authorization.
-                    // Keep both variants in cached HTML and let CSS choose at
-                    // the client instead of varying server output on a user
-                    // agent heuristic that page caches commonly ignore.
-                    $item->classes = array_merge( (array) $item->classes, [ 'lmsc-rsum-only-mobile' ] );
-                    break;
-
-                case 'device_desktop':
-                    $item->classes = array_merge( (array) $item->classes, [ 'lmsc-rsum-only-desktop' ] );
-                    break;
-
+            $mode = (string) $this->get_visibility_meta( $item->ID, 'mode' );
+            if ( '' === $mode || 'all' === $mode ) {
+                continue;
             }
 
-            /**
-             * Filter whether to hide a menu item based on visibility rules.
-             *
-             * @since 3.3.0
-             * @param bool   $should_hide     Whether to hide the item.
-             * @param object $item            Menu item object.
-             * @param string $visibility_mode Visibility mode setting.
-             */
-            if ( apply_filters( 'lmsc_rsum_hide_menu_item', $should_hide, $item, $visibility_mode ) ) {
-                unset( $items[ $key ] );
+            $settings = [
+                'roles'       => $this->get_visibility_meta( $item->ID, 'roles' ),
+                'capability'  => $this->get_visibility_meta( $item->ID, 'capability' ),
+                'memberships' => $this->get_visibility_meta( $item->ID, 'memberships' ),
+            ];
+            if ( $this->is_item_hidden( $item, $mode, $settings ) ) {
+                $hidden[] = $key;
             }
         }
 
-        return array_values( $items );
+        return self::remove_items_with_children( $items, $hidden );
     }
 
     /**
-     * Add admin styles for the visibility fields.
+     * Decide whether the current visitor may see an item.
      *
-     * Note: Styles and scripts are now enqueued via class-lmsc-rsum-admin.php
-     * using lmsc-rsum-nav-menus.css and lmsc-rsum-nav-menus.js files.
+     * Role, capability, and membership limits never include guests, even while
+     * no choice has been made yet.
      *
-     * @since 3.3.0
-     * @return void
+     * @since 5.7.0
+     * @param object              $item     Menu item. Device limits are added to its classes.
+     * @param string              $mode     One of the keys of modes().
+     * @param array<string,mixed> $settings Roles, capability, and memberships chosen for the item.
+     * @return bool
      */
-    public function add_admin_styles(): void {
-        // Styles and scripts are enqueued in LMSC_RSUM_Admin::enqueue_styles() and enqueue_scripts()
+    private function is_item_hidden( object $item, string $mode, array $settings ): bool {
+        if ( '' === $mode || 'all' === $mode ) {
+            return false;
+        }
+
+        $chosen      = static fn( string $key ): array => array_filter( array_map( 'strval', (array) ( $settings[ $key ] ?? [] ) ) );
+        $should_hide = false;
+
+        switch ( $mode ) {
+            case 'logged_in':
+                $should_hide = ! is_user_logged_in();
+                break;
+
+            case 'logged_out':
+                $should_hide = is_user_logged_in();
+                break;
+
+            case 'roles':
+                $roles       = $chosen( 'roles' );
+                $should_hide = ! is_user_logged_in()
+                    || ( ! empty( $roles ) && ! array_intersect( (array) wp_get_current_user()->roles, $roles ) );
+                break;
+
+            case 'capability':
+                $capability  = implode( '', $chosen( 'capability' ) );
+                $should_hide = ! is_user_logged_in()
+                    || ( '' !== $capability && ! current_user_can( $capability ) );
+                break;
+
+            case 'membership':
+                $memberships = $chosen( 'memberships' );
+                $should_hide = ! is_user_logged_in()
+                    || ( ! empty( $memberships ) && ! array_intersect( $this->get_user_membership_levels( get_current_user_id() ), $memberships ) );
+                break;
+
+            case 'device_mobile':
+            case 'device_desktop':
+                // Device visibility is presentation, not authorization. Both
+                // versions stay in the HTML, so a cached page is right on
+                // every screen, and CSS decides which one shows.
+                $item->classes = array_merge( (array) $item->classes, [ 'device_mobile' === $mode ? 'lmsc-rsum-only-mobile' : 'lmsc-rsum-only-desktop' ] );
+                break;
+        }
+
+        /**
+         * Filter whether to hide a menu item based on visibility rules.
+         *
+         * @since 3.3.0
+         * @since 5.7.0 Also runs for Navigation block links, whose item has the ID 0.
+         * @param bool   $should_hide Whether to hide the item.
+         * @param object $item        Menu item object.
+         * @param string $mode        Visibility mode setting.
+         */
+        return (bool) apply_filters( 'lmsc_rsum_hide_menu_item', $should_hide, $item, $mode );
     }
 
     /**
@@ -379,15 +508,12 @@ class LMSC_RSUM_Menu_Visibility {
      * @access private
      * @return array<string, string> Array of level_key => level_name.
      */
-    private function get_available_membership_levels(): array {
+    private static function get_available_membership_levels(): array {
         $levels = [];
 
         // MemberPress
-        if ( class_exists( 'MeprProduct' ) ) {
-            $products = \MeprProduct::get_all();
-            foreach ( $products as $product ) {
-                $levels[ 'mepr_' . $product->ID ] = '[MemberPress] ' . $product->post_title;
-            }
+        foreach ( LMSC_RSUM_Rule_Resolver::get_memberpress_memberships() as $membership_id => $title ) {
+            $levels[ 'mepr_' . $membership_id ] = '[MemberPress] ' . $title;
         }
 
         // Paid Memberships Pro
@@ -430,10 +556,12 @@ class LMSC_RSUM_Menu_Visibility {
         }
 
         // Paid Memberships Pro
-        if ( function_exists( 'pmpro_getMembershipLevelForUser' ) ) {
-            $level = pmpro_getMembershipLevelForUser( $user_id );
-            if ( $level ) {
-                $levels[] = 'pmpro_' . $level->id;
+        if ( function_exists( 'pmpro_getMembershipLevelsForUser' ) ) {
+            // A member can hold several levels at once since PMPro 3.0.
+            foreach ( (array) pmpro_getMembershipLevelsForUser( $user_id ) as $level ) {
+                if ( is_object( $level ) && isset( $level->id ) ) {
+                    $levels[] = 'pmpro_' . $level->id;
+                }
             }
         }
 

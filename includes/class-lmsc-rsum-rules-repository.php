@@ -41,10 +41,12 @@ class LMSC_RSUM_Rules_Repository {
     public static function all(): array {
         if ( self::$cache === null ) {
             $stored = get_option( self::OPTION_KEY, [] );
-            if ( ! is_array( $stored ) ) {
-                $stored = [];
-            }
-            self::$cache = $stored;
+            // Fill in fields that a damaged or hand-edited entry lacks.
+            $blank       = [ 'id' => 0, 'order' => 0, 'enabled' => false, 'condition_type' => '', 'condition_value' => '', 'login_url' => '', 'logout_url' => '' ];
+            self::$cache = array_map(
+                static fn( array $rule ): array => $rule + $blank,
+                array_filter( is_array( $stored ) ? $stored : [], 'is_array' )
+            );
         }
         return self::$cache;
     }
@@ -208,6 +210,34 @@ class LMSC_RSUM_Rules_Repository {
         update_option( self::OPTION_KEY, $rules, false );
         self::$cache = $rules;
         return true;
+    }
+
+    /**
+     * Return the order value for a new rule and renumber the others around it.
+     *
+     * New rules run after existing ones but before a trailing "Always"
+     * fallback, so adding a rule never leaves it unreachable.
+     *
+     * @since 5.6.0
+     */
+    public static function claim_order_for_new_rule( string $condition_type ): int {
+        $rules = array_values( self::all() );
+        usort( $rules, static fn( $a, $b ) => [ (int) ( $a['order'] ?? 0 ), (int) ( $a['id'] ?? 0 ) ] <=> [ (int) ( $b['order'] ?? 0 ), (int) ( $b['id'] ?? 0 ) ] );
+
+        $position = count( $rules );
+        while ( 'always' !== $condition_type && $position > 0 && 'always' === ( $rules[ $position - 1 ]['condition_type'] ?? '' ) ) {
+            $position--;
+        }
+
+        $map = [];
+        foreach ( $rules as $index => $rule ) {
+            $map[ (int) $rule['id'] ] = ( $index + ( $index >= $position ? 2 : 1 ) ) * 10;
+        }
+        if ( ! empty( $map ) ) {
+            self::reorder( $map );
+        }
+
+        return ( $position + 1 ) * 10;
     }
 
     /**

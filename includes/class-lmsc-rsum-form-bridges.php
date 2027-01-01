@@ -1,19 +1,15 @@
 <?php
 /**
- * Form-login bridges.
+ * Login forms of other plugins.
  *
- * Some form plugins perform a login through their own controller and apply
- * their own "redirect after login" URL — bypassing the standard
- * `login_redirect` filter. This class re-routes that URL through the
- * existing v5 rule resolver so unified rules apply to supported login forms.
+ * Some plugins sign people in through their own form and never run the
+ * standard `login_redirect` filter. This class lists those forms in one place,
+ * so redirect rules, the first-login page, and the activity log treat every
+ * form the same way.
  *
- * Plugins covered (all detection is non-loading and every hook is gated
- * on the plugin actually being present):
- *
- *   • Gravity Forms + User Registration add-on
- *   • WPForms + User Registration add-on
- *   • Elementor Pro Login widget uses standard wp_signon and is already
- *     covered by the canonical WordPress `login_redirect` filter.
+ * Forms that post to wp-login.php or run `login_redirect` themselves need no
+ * entry here: LearnDash, Paid Memberships Pro, ProfilePress, and the Elementor
+ * Pro Login widget.
  *
  * @package LMSCRSUMRedirection
  * @since   5.0.0
@@ -25,24 +21,88 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class LMSC_RSUM_Form_Bridges {
 
-    private LMSC_RSUM_Rule_Resolver $resolver;
+    /**
+     * Filters that receive a form's destination after login:
+     * hook => [ source, position of the user (object or ID) in its arguments ].
+     *
+     * @since 5.6.1
+     */
+    public const LOGIN_FILTERS = [
+        'woocommerce_login_redirect'                       => [ 'woocommerce', 1 ],
+        'mepr_process_login_redirect_url'                  => [ 'memberpress', 1 ],
+        'lifterlms_login_redirect'                         => [ 'lifterlms', 1 ],
+        'learn-press/login-redirect'                       => [ 'learnpress', 1 ],
+        'rcp_login_redirect_url'                           => [ 'restrict-content', 1 ],
+        'edd_login_redirect'                               => [ 'edd', 1 ],
+        'gform_user_registration_login_redirect_url'       => [ 'gravity-forms', 1 ],
+        'wpforms_user_registration_process_login_redirect' => [ 'wpforms', 2 ],
+        'user_registration_login_redirect'                 => [ 'user-registration', 1 ],
+        'wpum_redirect_after_login'                        => [ 'wp-user-manager', 1 ],
+        'wpuf_login_redirect'                              => [ 'wp-user-frontend', 1 ],
+        'lmsc_rsum_tutor_login_redirect'                   => [ 'tutorlms', 1 ],
+        'lmsc_rsum_um_login_redirect'                      => [ 'ultimate-member', 1 ],
+    ];
 
-    public function __construct( LMSC_RSUM_Rule_Resolver $resolver ) {
-        $this->resolver = $resolver;
-    }
+    /**
+     * Forms that redirect without a filter. Each of these actions runs right
+     * before the redirect and passes the user ID first. The value is the
+     * filter from the list above that this class runs in their place.
+     *
+     * @since 5.6.1
+     */
+    private const LOGIN_ACTIONS = [
+        'tutor_after_login_success'   => 'lmsc_rsum_tutor_login_redirect',
+        'um_on_login_before_redirect' => 'lmsc_rsum_um_login_redirect',
+    ];
 
     public function init(): void {
-        // Register unconditionally so plugin load order cannot suppress a
-        // bridge. These callbacks are inert unless the other plugin fires its
-        // documented filter.
-        add_filter( 'gform_user_registration_login_redirect_url', [ $this, 'gf_login_redirect' ], LMSC_RSUM_Rule_Resolver::RUNTIME_PRIORITY, 2 );
-        add_filter( 'gform_user_registration_login_redirect_url', [ $this, 'gf_finalize_login_redirect' ], PHP_INT_MAX, 2 );
+        foreach ( array_keys( self::LOGIN_ACTIONS ) as $action ) {
+            add_action( $action, [ $this, 'filter_next_redirect' ] );
+        }
 
-        add_filter( 'wpforms_user_registration_process_login_redirect', [ $this, 'wpforms_login_redirect' ], LMSC_RSUM_Rule_Resolver::RUNTIME_PRIORITY, 3 );
-        add_filter( 'wpforms_user_registration_process_login_redirect', [ $this, 'wpforms_finalize_login_redirect' ], PHP_INT_MAX, 3 );
+        // Easy Digital Downloads stops checking the submitted address as soon
+        // as this filter is used, so the check is done here instead.
+        add_filter( 'edd_login_redirect', [ $this, 'validate_destination' ], PHP_INT_MAX );
+    }
 
-        // Elementor Pro Login uses wp_signon() and WordPress's standard
-        // login_redirect filter, already covered by the canonical resolver.
+    /**
+     * Run the missing login filter on the redirect that follows.
+     *
+     * @since 5.6.1
+     * @param int $user_id Signed-in user.
+     */
+    public function filter_next_redirect( $user_id ): void {
+        $hook   = self::LOGIN_ACTIONS[ current_action() ];
+        $filter = static function ( $location ) use ( &$filter, $hook, $user_id ) {
+            remove_filter( 'wp_redirect', $filter );
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Prefixed in LOGIN_ACTIONS.
+            return apply_filters( $hook, $location, $user_id );
+        };
+        add_filter( 'wp_redirect', $filter );
+    }
+
+    /** Keep a submitted address on an allowed domain. */
+    public function validate_destination( $url ): string {
+        return wp_validate_redirect( (string) $url, home_url( '/' ) );
+    }
+
+    /** Name of the login form whose filter is running, or an empty string. */
+    public static function get_current_source(): string {
+        return self::LOGIN_FILTERS[ (string) current_filter() ][0] ?? '';
+    }
+
+    /**
+     * The user who signed in, read from the arguments of the running filter.
+     *
+     * @param array<int,mixed> $args Every argument of the filter, destination first.
+     */
+    public static function get_current_user( array $args ): ?WP_User {
+        $position = self::LOGIN_FILTERS[ (string) current_filter() ][1] ?? 1;
+        $user     = $args[ $position ] ?? null;
+        if ( is_numeric( $user ) && (int) $user > 0 ) {
+            $user = get_user_by( 'id', (int) $user );
+        }
+        return $user instanceof WP_User && $user->ID > 0 ? $user : null;
     }
 
     /* ── Detection helpers (non-loading) ─────────────────────────────── */
@@ -68,70 +128,26 @@ class LMSC_RSUM_Form_Bridges {
             || defined( 'WPFORMS_USER_REGISTRATION_VERSION' );
     }
 
+    /** User Registration & Membership by WPEverest. */
+    public static function has_user_registration(): bool {
+        return defined( 'UR_VERSION' );
+    }
+
+    public static function has_wp_user_manager(): bool {
+        return defined( 'WPUM_VERSION' );
+    }
+
+    public static function has_wp_user_frontend(): bool {
+        return defined( 'WPUF_VERSION' );
+    }
+
+    /** Runs the standard login filter, so it needs no hook of its own. */
+    public static function has_theme_my_login(): bool {
+        return defined( 'THEME_MY_LOGIN_VERSION' );
+    }
+
     public static function has_elementor_pro(): bool {
         return defined( 'ELEMENTOR_PRO_VERSION' )
             || class_exists( '\\ElementorPro\\Plugin' );
     }
-
-    /* ── Bridge callbacks ─────────────────────────────────────────────── */
-
-    /**
-     * Gravity Forms login feed redirect.
-     * Signature: ($login_redirect, $sign_on_user).
-     */
-    public function gf_login_redirect( $redirect_url, $sign_on = null ): string {
-        return $this->apply_v5_resolver( (string) $redirect_url, $sign_on, 'gravity-forms' );
-    }
-
-    /**
-     * WPForms User Registration login redirect.
-     * Signature: ($redirect_url, $form_data, $user_id).
-     */
-    public function wpforms_login_redirect( $redirect_url, $form_data = null, $user_id = 0 ): string {
-        $user = $user_id > 0 ? get_user_by( 'id', (int) $user_id ) : null;
-        return $this->apply_v5_resolver( (string) $redirect_url, $user, 'wpforms' );
-    }
-
-    /** Commit a Gravity Forms decision only after the final URL is known. */
-    public function gf_finalize_login_redirect( $redirect_url, $sign_on = null ): string {
-        return $this->finalize_v5_resolver( (string) $redirect_url, $sign_on, 'gravity-forms' );
-    }
-
-    /** Commit a WPForms decision only after the final URL is known. */
-    public function wpforms_finalize_login_redirect( $redirect_url, $form_data = null, $user_id = 0 ): string {
-        $user = $user_id > 0 ? get_user_by( 'id', (int) $user_id ) : null;
-        return $this->finalize_v5_resolver( (string) $redirect_url, $user, 'wpforms' );
-    }
-
-    /* ── Core: run the URL through v5 resolver ─────────────────────────── */
-
-    /**
-     * @param string         $current_url
-     * @param mixed          $user
-     * @param string         $source
-     */
-    private function apply_v5_resolver( string $current_url, $user, string $source ): string {
-        if ( ! ( $user instanceof WP_User ) || $user->ID <= 0 ) {
-            return $current_url;
-        }
-        try {
-            $resolved = $this->resolver->resolve_deferred( 'login', $current_url, $user, $source );
-            return is_string( $resolved ) && $resolved !== '' ? $resolved : $current_url;
-        } catch ( \Throwable $e ) {
-            return $current_url;
-        }
-    }
-
-    /** Commit a deferred form decision when its URL survived later filters. */
-    private function finalize_v5_resolver( string $current_url, $user, string $source ): string {
-        if ( ! ( $user instanceof WP_User ) || $user->ID <= 0 ) {
-            return $current_url;
-        }
-        try {
-            return $this->resolver->finalize_deferred( 'login', $current_url, $user, $source );
-        } catch ( \Throwable $e ) {
-            return $current_url;
-        }
-    }
-
 }

@@ -1,6 +1,11 @@
-=== Login Logout Menu & Redirect: Historical Changelog ===
+=== LoginRoute: Historical Changelog ===
 
 This file preserves earlier release history. See readme.txt for the current release notes and upgrade notice.
+
+== 5.5.4 ==
+
+* Clarified smart-menu setup, block navigation, URL destinations, shortcodes, caching, and migration guidance.
+* Added optional feedback links in documentation without recurring admin notices.
 
 == 5.5.3 ==
 

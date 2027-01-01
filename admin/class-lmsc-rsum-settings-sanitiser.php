@@ -28,7 +28,7 @@ require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-security.php';
 class LMSC_RSUM_Settings_Sanitiser {
 
     /**
-     * Marker added by the v5 Settings form.
+     * Hidden field that names the screen being saved.
      *
      * A marker is needed because unchecked HTML checkboxes are not submitted.
      * Programmatic callers (the wizard and importer) do not send this marker,
@@ -38,6 +38,27 @@ class LMSC_RSUM_Settings_Sanitiser {
      * @var string
      */
     const V5_FORM_MARKER = '_lmsc_rsum_v5_form';
+
+    /**
+     * Switches and lists printed on each screen.
+     *
+     * @since 6.0.0
+     * @var array<string,array{switches:string[],lists:string[]}>
+     */
+    const SCREENS = [
+        'redirects' => [
+            'switches' => [],
+            'lists'    => [],
+        ],
+        'menu'      => [
+            'switches' => [ 'hide_on_mobile', 'avatar_enabled', 'dropdown_menu_enabled', 'avatar_shadow', 'avatar_glow', 'avatar_show_name' ],
+            'lists'    => [ 'custom_menu_items' ],
+        ],
+        'settings'  => [
+            'switches' => [ 'hide_admin_bar_enabled', 'restrict_admin_enabled', 'analytics_enabled', 'redirect_logging_enabled', 'redirect_log_ip_enabled', 'installation_reporting_enabled' ],
+            'lists'    => [ 'hide_admin_bar_roles', 'restrict_admin_roles' ],
+        ],
+    ];
 
     /**
      * Sanitise the options array.
@@ -51,50 +72,28 @@ class LMSC_RSUM_Settings_Sanitiser {
         $stored = get_option( 'lmsc_rsum_options', [] );
         $stored = is_array( $stored ) ? $stored : [];
 
-        $is_v5_form = ! empty( $input[ self::V5_FORM_MARKER ] );
+        $screen = (string) ( $input[ self::V5_FORM_MARKER ] ?? '' );
         unset( $input[ self::V5_FORM_MARKER ] );
 
-        if ( $is_v5_form ) {
-            // Unchecked v5 checkboxes are intentionally false.
-            foreach ( [
-                'hide_on_mobile',
-                'avatar_enabled',
-                'avatar_shadow',
-                'avatar_glow',
-                'avatar_show_name',
-                'hide_admin_bar_enabled',
-                'restrict_admin_enabled',
-                'analytics_enabled',
-                'redirect_logging_enabled',
-                'redirect_log_ip_enabled',
-                'installation_reporting_enabled',
-            ] as $field ) {
-                if ( ! array_key_exists( $field, $input ) ) {
-                    $input[ $field ] = false;
-                }
-            }
-
-            // An unselected multi-select represents an explicitly empty list.
-            foreach ( [ 'hide_admin_bar_roles', 'restrict_admin_roles' ] as $field ) {
-                if ( ! array_key_exists( $field, $input ) ) {
-                    $input[ $field ] = [];
-                }
-            }
-        }
+        // On the saved screen, a switch that is missing was turned off and a
+        // missing list was emptied. Every other screen keeps what it had.
+        $fields = self::SCREENS[ $screen ] ?? [ 'switches' => [], 'lists' => [] ];
+        $input += array_fill_keys( $fields['switches'], false ) + array_fill_keys( $fields['lists'], [] );
 
         /*
-         * The v5 form deliberately exposes only a subset of the historical
-         * options. Seed omitted values from storage so saving Appearance or
-         * Access settings cannot erase redirect rules, integrations, custom
-         * menu items, privacy preferences, or future extension-owned values.
-         * Unknown submitted keys are still ignored because only stored keys
-         * are seeded and only known fields below are accepted from input.
+         * Each screen holds only some of the options, so the rest comes from
+         * storage and then from the defaults. Unknown submitted keys are
+         * ignored because only the known fields below are read from input.
          */
-        foreach ( $stored as $field => $value ) {
+        $input += $stored;
+        $filled = LMSC_RSUM_Activator::with_defaults( $input );
+        foreach ( [ 'analytics_enabled', 'redirect_logging_enabled' ] as $field ) {
+            // A missing key means an upgraded site that is already recording.
             if ( ! array_key_exists( $field, $input ) ) {
-                $input[ $field ] = $value;
+                unset( $filled[ $field ] );
             }
         }
+        $input = $filled;
 
         $sanitized = $stored;
         unset( $sanitized[ self::V5_FORM_MARKER ] );
@@ -106,14 +105,15 @@ class LMSC_RSUM_Settings_Sanitiser {
                 $sanitized[ $field ] = '';
                 continue;
             }
+            $url                 = LMSC_RSUM_Security::complete_site_path( trim( (string) $input[ $field ] ) );
             $sanitized[ $field ] = in_array( $field, [ 'login_redirect', 'logout_redirect', 'register_redirect' ], true )
-                ? LMSC_RSUM_Security::sanitize_redirect_template( (string) $input[ $field ] )
-                : esc_url_raw( $input[ $field ], [ 'http', 'https' ] );
+                ? LMSC_RSUM_Security::sanitize_redirect_template( $url )
+                : esc_url_raw( $url, [ 'http', 'https' ] );
         }
 
         // Booleans
         $bool_fields = [ 'hide_on_mobile', 'dismiss_admin_notices' ];
-        if ( $is_v5_form || $reporting_submitted ) {
+        if ( 'settings' === $screen || $reporting_submitted ) {
             $sanitized['installation_reporting_enabled'] = ! empty( $input['installation_reporting_enabled'] );
             $sanitized['installation_reporting_consent'] = $sanitized['installation_reporting_enabled'];
         }
@@ -128,14 +128,14 @@ class LMSC_RSUM_Settings_Sanitiser {
             : 'custom';
 
         // Logout redirect type
-        $allowed_logout_types = [ 'custom', 'home', 'login' ];
+        $allowed_logout_types = [ 'default', 'custom', 'home', 'login' ];
         $sanitized['logout_redirect_type'] = isset( $input['logout_redirect_type'] ) && in_array( $input['logout_redirect_type'], $allowed_logout_types, true )
             ? $input['logout_redirect_type']
             : 'custom';
 
         // First login redirect URL
         $sanitized['first_login_redirect'] = isset( $input['first_login_redirect'] )
-            ? LMSC_RSUM_Security::sanitize_redirect_template( (string) $input['first_login_redirect'] )
+            ? LMSC_RSUM_Security::sanitize_redirect_template( LMSC_RSUM_Security::complete_site_path( trim( (string) $input['first_login_redirect'] ) ) )
             : '';
 
         // Role redirects
@@ -274,10 +274,11 @@ class LMSC_RSUM_Settings_Sanitiser {
             foreach ( $input['custom_menu_items'] as $item ) {
                 if ( ! empty( $item['label'] ) ) { // require at least a label
                     $sanitized['custom_menu_items'][] = [
-                        'type'   => sanitize_text_field( $item['type'] ?? 'custom' ),
+                        'type'   => sanitize_key( $item['type'] ?? 'custom' ),
                         'label'  => sanitize_text_field( $item['label'] ),
-                        'url'    => esc_url_raw( $item['url'] ?? '' ),
-                        'icon'   => sanitize_html_class( $item['icon'] ?? '' ), // Icons are often classes
+                        'url'    => esc_url_raw( LMSC_RSUM_Security::complete_site_path( trim( (string) ( $item['url'] ?? '' ) ) ) ),
+                        // Older versions stored one or more icon-font classes.
+                        'icon'   => implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', (string) ( $item['icon'] ?? '' ) ) ) ) ),
                         'role'   => sanitize_text_field( $item['role'] ?? 'all' ),
                         'newtab' => ! empty( $item['newtab'] ),
                     ];
@@ -392,7 +393,7 @@ class LMSC_RSUM_Settings_Sanitiser {
 
         // Restrict WP Admin Access settings
         $sanitized['restrict_admin_enabled'] = ! empty( $input['restrict_admin_enabled'] );
-        $sanitized['restrict_admin_redirect'] = isset( $input['restrict_admin_redirect'] ) ? esc_url_raw( $input['restrict_admin_redirect'] ) : '';
+        $sanitized['restrict_admin_redirect'] = LMSC_RSUM_Security::sanitize_redirect_template( LMSC_RSUM_Security::complete_site_path( trim( (string) ( $input['restrict_admin_redirect'] ?? '' ) ) ) );
 
         $sanitized['restrict_admin_roles'] = [];
         if ( ! empty( $input['restrict_admin_roles'] ) && is_array( $input['restrict_admin_roles'] ) ) {
@@ -422,6 +423,9 @@ class LMSC_RSUM_Settings_Sanitiser {
         if ( array_key_exists( 'redirect_log_retention_days', $input ) ) {
             $sanitized['redirect_log_retention_days'] = min( 365, max( 1, absint( $input['redirect_log_retention_days'] ) ) );
         }
+
+        // Design saved on the Login form screen
+        $sanitized['login_form'] = is_array( $input['login_form'] ) ? LMSC_RSUM_Login_Form::clean_for_saving( $input['login_form'] ) : [];
 
         // Preserve version
         $sanitized['version'] = LMSC_RSUM_VERSION;

@@ -100,7 +100,7 @@ class LMSC_RSUM_Admin {
 
         $format = isset( $payload['format'] ) ? sanitize_key( (string) $payload['format'] ) : '';
         if ( $format !== '' && $format !== self::EXPORT_FORMAT ) {
-            return new WP_Error( 'lmsc_rsum_import_format', __( 'This JSON file is not a Login Logout Menu & Redirect export.', 'lmscrafter-user-menu-redirects' ) );
+            return new WP_Error( 'lmsc_rsum_import_format', __( 'This JSON file is not a LoginRoute export.', 'lmscrafter-user-menu-redirects' ) );
         }
 
         $schema = isset( $payload['schema_version'] ) ? absint( $payload['schema_version'] ) : self::EXPORT_SCHEMA_VERSION;
@@ -308,24 +308,10 @@ class LMSC_RSUM_Admin {
             return;
         }
 
-        // Use minified CSS in production for better performance
-        $suffix = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? '' : '.min';
-
-        // Note: External Google Fonts CDN removed per WordPress.org guidelines.
-        // The admin CSS uses a system-font stack as fallback when 'Outfit' is unavailable.
         wp_enqueue_style(
             'lmsc-rsum-admin',
-            LMSC_RSUM_PLUGIN_URL . 'admin/css/lmsc-rsum-admin' . $suffix . '.css',
+            LMSC_RSUM_PLUGIN_URL . 'admin/css/lmsc-rsum-admin.css',
             [],
-            LMSC_RSUM_VERSION
-        );
-
-        // v5 polished UI (Phase 7) — loaded on top of admin.css (still needed for
-        // .rsum-card styles inside the embedded Redirect Activity Log).
-        wp_enqueue_style(
-            'lmsc-rsum-v5',
-            LMSC_RSUM_PLUGIN_URL . 'admin/css/lmsc-rsum-v5.css',
-            [ 'lmsc-rsum-admin', 'dashicons' ],
             LMSC_RSUM_VERSION
         );
     }
@@ -344,11 +330,8 @@ class LMSC_RSUM_Admin {
             || 'admin_page_lmsc-rsum-setup' === $hook_suffix;
 
         // Check if welcome notice should show
-        if ( ! $is_plugin_screen && empty( $this->options['dismiss_admin_notices'] ) ) {
-            $screen = get_current_screen();
-            if ( ! $screen || strpos( $screen->id, 'rsum-settings' ) === false ) {
-                $has_notices = true;
-            }
+        if ( ! $is_plugin_screen && empty( $this->options['dismiss_admin_notices'] ) && $this->is_welcome_notice_screen() ) {
+            $has_notices = true;
         }
 
         if ( $has_notices ) {
@@ -366,16 +349,8 @@ class LMSC_RSUM_Admin {
             ] );
         }
 
-        // Load icon picker and nav-menus JS on nav-menus page
+        // Icon and visibility fields in the menu editor.
         if ( $hook_suffix === 'nav-menus.php' ) {
-            wp_enqueue_script(
-                'lmsc-rsum-icon-picker',
-                LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-icon-picker.js',
-                [ 'jquery' ],
-                LMSC_RSUM_VERSION,
-                true
-            );
-
             wp_enqueue_script(
                 'lmsc-rsum-nav-menus',
                 LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-nav-menus.js',
@@ -383,52 +358,62 @@ class LMSC_RSUM_Admin {
                 LMSC_RSUM_VERSION,
                 true
             );
+            wp_localize_script( 'lmsc-rsum-nav-menus', 'lmscRsumIcons', LMSC_RSUM_Icons::all() );
         }
 
-        // Only load v5 scripts on our settings page
-        if ( strpos( $hook_suffix, 'rsum-settings' ) === false ) {
+        if ( false === strpos( $hook_suffix, 'rsum-settings' ) ) {
             return;
         }
 
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only screen routing.
-        $active_tab = sanitize_key( wp_unslash( (string) ( $_GET['tab'] ?? 'rules' ) ) );
-        if ( 'tools' !== $active_tab ) {
-            return;
-        }
-
-        // v5 Tools JS — handles the Tools tab buttons (test redirect, export, import, reset).
-        // Replaces the old admin.js + settings.js bundles (~46 KB) which targeted v4-only selectors.
-        wp_enqueue_script(
-            'lmsc-rsum-tools',
-            LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-tools.js',
-            [ 'jquery' ],
-            LMSC_RSUM_VERSION,
-            true
-        );
-
-        wp_localize_script( 'lmsc-rsum-tools', 'lmscRsumTools', [
-            'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
-            'adminNonce'  => wp_create_nonce( 'lmsc_rsum_admin_nonce' ),
-            'importNonce' => wp_create_nonce( 'lmsc_rsum_import_settings' ),
-            'resetNonce'  => wp_create_nonce( 'lmsc_rsum_reset_settings' ),
-            'i18n'        => [
-                'enterUsername'   => __( 'Enter a username or email first.', 'lmscrafter-user-menu-redirects' ),
-                'testing'         => __( 'Testing…', 'lmscrafter-user-menu-redirects' ),
-                'testError'       => __( 'Could not test redirect.', 'lmscrafter-user-menu-redirects' ),
-                'wouldRedirect'   => __( 'Would redirect to', 'lmscrafter-user-menu-redirects' ),
-                'evaluationChain' => __( 'Evaluation chain', 'lmscrafter-user-menu-redirects' ),
-                'copied'          => __( 'Copied', 'lmscrafter-user-menu-redirects' ),
-                'invalidJson'     => __( 'Invalid JSON format.', 'lmscrafter-user-menu-redirects' ),
-                'confirmImport'   => __( 'Import this configuration? Full exports replace settings and unified rules; older settings-only files rebuild only migrated rules.', 'lmscrafter-user-menu-redirects' ),
-                'importing'       => __( 'Importing…', 'lmscrafter-user-menu-redirects' ),
-                'importSuccess'   => __( 'Configuration imported.', 'lmscrafter-user-menu-redirects' ),
-                'importFailed'    => __( 'Import failed.', 'lmscrafter-user-menu-redirects' ),
-                'confirmReset'    => __( 'Type RESET to confirm. This restores all settings to defaults.', 'lmscrafter-user-menu-redirects' ),
-                'resetting'       => __( 'Resetting…', 'lmscrafter-user-menu-redirects' ),
-                'resetSuccess'    => __( 'Settings reset to defaults.', 'lmscrafter-user-menu-redirects' ),
-                'resetFailed'     => __( 'Reset failed.', 'lmscrafter-user-menu-redirects' ),
+        // Shared by every screen: dependent fields, unsaved changes, and the confirmation dialog.
+        wp_enqueue_script( 'lmsc-rsum-admin', LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-admin.js', [ 'jquery' ], LMSC_RSUM_VERSION, true );
+        wp_localize_script( 'lmsc-rsum-admin', 'lmscRsumAdmin', [
+            'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+            'nonce'   => wp_create_nonce( 'lmsc_rsum_admin_nonce' ),
+            'i18n'    => [
+                'cancel'  => __( 'Cancel', 'lmscrafter-user-menu-redirects' ),
+                'working' => __( 'Working…', 'lmscrafter-user-menu-redirects' ),
+                'copied'  => __( 'Copied', 'lmscrafter-user-menu-redirects' ),
+                'failed'  => __( 'That did not work. Reload the page and try again.', 'lmscrafter-user-menu-redirects' ),
             ],
         ] );
+
+        $tab = LMSC_RSUM_Settings::get_current_tab();
+        if ( 'login-form' === $tab ) {
+            LMSC_RSUM_Form_Designer::enqueue();
+        } elseif ( 'menu' === $tab ) {
+            wp_enqueue_script( 'lmsc-rsum-menu', LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-menu.js', [ 'lmsc-rsum-admin' ], LMSC_RSUM_VERSION, true );
+            wp_localize_script( 'lmsc-rsum-menu', 'lmscRsumIcons', LMSC_RSUM_Icons::all() );
+        } elseif ( 'tools' === $tab ) {
+            wp_enqueue_script( 'lmsc-rsum-tools', LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-tools.js', [ 'lmsc-rsum-admin' ], LMSC_RSUM_VERSION, true );
+            wp_localize_script( 'lmsc-rsum-tools', 'lmscRsumTools', [
+                'importNonce'  => wp_create_nonce( 'lmsc_rsum_import_settings' ),
+                'resetNonce'   => wp_create_nonce( 'lmsc_rsum_reset_settings' ),
+                'restoreNonce' => wp_create_nonce( LMSC_RSUM_Migration::NONCE_ACTION ),
+                'i18n'         => [
+                    'invalidJson'    => __( 'This file is not a LoginRoute copy.', 'lmscrafter-user-menu-redirects' ),
+                    'importTitle'    => __( 'Replace the setup on this site?', 'lmscrafter-user-menu-redirects' ),
+                    'confirmImport'  => __( 'Your settings, rules, and form design are replaced with the ones in this file. A file from before version 5.5 replaces only rules that came from version 4.', 'lmscrafter-user-menu-redirects' ),
+                    'import'         => __( 'Replace', 'lmscrafter-user-menu-redirects' ),
+                    'resetTitle'     => __( 'Start again?', 'lmscrafter-user-menu-redirects' ),
+                    'confirmReset'   => __( 'Every setting and your form design go back to the default. Your rules stay. This cannot be undone.', 'lmscrafter-user-menu-redirects' ),
+                    'reset'          => __( 'Reset LoginRoute', 'lmscrafter-user-menu-redirects' ),
+                    'restoreTitle'   => __( 'Restore the version 4 backup?', 'lmscrafter-user-menu-redirects' ),
+                    'confirmRestore' => __( 'Your current settings are replaced with the backup and migrated rules are removed. Rules you created yourself stay. This cannot be undone.', 'lmscrafter-user-menu-redirects' ),
+                    'restore'        => __( 'Restore backup', 'lmscrafter-user-menu-redirects' ),
+                    'clearTitle'     => __( 'Clear the redirect history?', 'lmscrafter-user-menu-redirects' ),
+                    'confirmClear'   => __( 'All recorded redirects are deleted. This cannot be undone.', 'lmscrafter-user-menu-redirects' ),
+                    'clear'          => __( 'Clear history', 'lmscrafter-user-menu-redirects' ),
+                    'noEntries'      => __( 'Nothing here yet.', 'lmscrafter-user-menu-redirects' ),
+                    /* translators: 1: first row number, 2: last row number, 3: total rows. */
+                    'showing'        => __( '%1$d to %2$d of %3$d', 'lmscrafter-user-menu-redirects' ),
+                    'login'          => __( 'Login', 'lmscrafter-user-menu-redirects' ),
+                    'logout'         => __( 'Logout', 'lmscrafter-user-menu-redirects' ),
+                ],
+            ] );
+        } elseif ( 'docs' === $tab ) {
+            wp_enqueue_script( 'lmsc-rsum-help', LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-help.js', [], LMSC_RSUM_VERSION, true );
+        }
     }
 
     /**
@@ -468,15 +453,24 @@ class LMSC_RSUM_Admin {
     }
 
     /**
+     * The welcome notice appears only where a new plugin is expected to say
+     * hello: the Dashboard and the Plugins screen.
+     *
+     * @since 5.6.0
+     */
+    private function is_welcome_notice_screen(): bool {
+        $screen = get_current_screen();
+        return $screen && in_array( $screen->id, [ 'dashboard', 'plugins' ], true );
+    }
+
+    /**
      * Display admin notice.
      *
      * @since 3.0.0
      * @return void
      */
     public function display_admin_notice(): void {
-        // Don't show on our settings page
-        $screen = get_current_screen();
-        if ( $screen && strpos( $screen->id, 'rsum-settings' ) !== false ) {
+        if ( ! $this->is_welcome_notice_screen() ) {
             return;
         }
 
@@ -495,7 +489,7 @@ class LMSC_RSUM_Admin {
             sprintf(
                 wp_kses(
                     /* translators: 1: Settings page URL, 2: Contact page URL */
-                    __( 'Thank you for installing <strong>Login Logout Menu & Redirect</strong>! Open <a href="%1$s">Login &amp; Redirects</a> to get started, or <a href="%2$s" target="_blank">contact us</a> for help.', 'lmscrafter-user-menu-redirects' ),
+                    __( 'Thank you for installing <strong>LoginRoute</strong>! Open <a href="%1$s">its settings</a> to get started, or <a href="%2$s" target="_blank">contact us</a> for help.', 'lmscrafter-user-menu-redirects' ),
                     [
                         'strong' => [],
                         'a'      => [
@@ -529,40 +523,6 @@ class LMSC_RSUM_Admin {
         update_option( 'lmsc_rsum_options', $options );
 
         wp_send_json_success();
-    }
-
-    /**
-     * AJAX handler for saving settings.
-     *
-     * @since 3.4.0
-     * @return void
-     */
-    public function ajax_save_settings(): void {
-        check_ajax_referer( 'lmsc_rsum_admin_nonce', '_ajax_nonce' );
-
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( __( 'Unauthorized', 'lmscrafter-user-menu-redirects' ), 403 );
-        }
-
-        // Get the lmsc_rsum_options from POST data
-        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized via sanitize_options callback
-        $input = isset( $_POST['lmsc_rsum_options'] ) ? wp_unslash( $_POST['lmsc_rsum_options'] ) : [];
-        
-        if ( ! is_array( $input ) ) {
-            wp_send_json_error( __( 'Invalid data', 'lmscrafter-user-menu-redirects' ) );
-        }
-
-        // Use the settings sanitize callback
-        $settings = new LMSC_RSUM_Settings( get_option( 'lmsc_rsum_options', [] ) );
-        $sanitized = $settings->sanitize_options( $input );
-        
-        // Save options
-        $result = update_option( 'lmsc_rsum_options', $sanitized );
-
-        wp_send_json_success( [
-            'message' => __( 'Settings saved successfully!', 'lmscrafter-user-menu-redirects' ),
-            'saved'   => $result,
-        ] );
     }
 
     /**
@@ -675,8 +635,13 @@ class LMSC_RSUM_Admin {
             wp_send_json_error( __( 'Unauthorized', 'lmscrafter-user-menu-redirects' ), 403 );
         }
 
-        // Delete option to reset to defaults
-        delete_option( 'lmsc_rsum_options' );
+        // Store the defaults instead of deleting the option. A missing privacy
+        // key means "upgraded site that was already tracking", so an empty
+        // option would switch activity recording on.
+        update_option(
+            'lmsc_rsum_options',
+            array_merge( LMSC_RSUM_Activator::get_defaults(), [ 'dismiss_admin_notices' => true ] )
+        );
 
         wp_send_json_success( __( 'Settings reset successfully!', 'lmscrafter-user-menu-redirects' ) );
     }
@@ -690,7 +655,7 @@ class LMSC_RSUM_Admin {
     public function add_nav_menu_metabox(): void {
         add_meta_box(
             'rsum-nav-menu-links',
-            __( 'User Menu Links', 'lmscrafter-user-menu-redirects' ),
+            __( 'LoginRoute Links', 'lmscrafter-user-menu-redirects' ),
             [ $this, 'render_nav_menu_metabox' ],
             'nav-menus',
             'side',
@@ -711,7 +676,7 @@ class LMSC_RSUM_Admin {
         $login_destination       = $navigation_destinations->login();
         $register_destination    = $navigation_destinations->registration();
         $profile_destination     = $navigation_destinations->profile();
-        $destination_settings    = admin_url( 'admin.php?page=rsum-settings&tab=settings' );
+        $destination_settings    = LMSC_RSUM_Settings::url( 'menu' );
 
         $menu_items = [
             '#rsumlogin#'       => __( 'Log In', 'lmscrafter-user-menu-redirects' ),
@@ -744,9 +709,8 @@ class LMSC_RSUM_Admin {
         ?>
         <div id="rsum-menu-links" class="posttypediv">
             <div class="rsum-metabox-destinations">
-                <p><strong><?php esc_html_e( 'Check destinations before adding links', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
-                <p><?php esc_html_e( 'Use the smart items in this box—not a normal Page or Custom Link. They update automatically when these settings change.', 'lmscrafter-user-menu-redirects' ); ?></p>
-                <ul>
+                <p><strong><?php esc_html_e( 'These links open', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
+                                <ul>
                     <li>
                         <strong><?php esc_html_e( 'Login:', 'lmscrafter-user-menu-redirects' ); ?></strong>
                         <?php echo esc_html( $login_destination['label'] ); ?>
@@ -775,7 +739,7 @@ class LMSC_RSUM_Admin {
                 </ul>
                 <p>
                     <a href="<?php echo esc_url( $destination_settings ); ?>">
-                        <?php esc_html_e( 'Configure default navigation URLs', 'lmscrafter-user-menu-redirects' ); ?>
+                        <?php esc_html_e( 'Change these pages', 'lmscrafter-user-menu-redirects' ); ?>
                     </a>
                 </p>
             </div>
@@ -802,15 +766,16 @@ class LMSC_RSUM_Admin {
                 </span>
             </p>
 
-            <div class="rsum-metabox-help">
-                <p><strong><?php esc_html_e( 'Optional per-link redirect', 'lmscrafter-user-menu-redirects' ); ?></strong></p>
-                <p class="description"><?php esc_html_e( 'Most sites should use Default navigation URLs and fallback redirects. Use these token suffixes only when this one Login item needs a different after-login destination.', 'lmscrafter-user-menu-redirects' ); ?></p>
+            <details class="rsum-metabox-help">
+                <summary><?php esc_html_e( 'Send one link somewhere else', 'lmscrafter-user-menu-redirects' ); ?></summary>
+                <p class="description"><?php esc_html_e( 'Add a path to the item URL. Start it with a slash.', 'lmscrafter-user-menu-redirects' ); ?></p>
                 <ul>
-                    <li><?php esc_html_e( 'Open a specific page after login:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#/dashboard</code></li>
+                    <li><?php esc_html_e( 'Open a page after login:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#/dashboard</code></li>
+                    <li><?php esc_html_e( 'Different pages after login and logout:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumloginlogout#/dashboard|/goodbye</code></li>
                     <?php /* translators: %currentpage% is a placeholder keyword that users type literally */ ?>
                     <li><?php esc_html_e( 'Return to the page the visitor was viewing:', 'lmscrafter-user-menu-redirects' ); ?> <code>#rsumlogin#%currentpage%</code></li>
                 </ul>
-            </div>
+            </details>
         </div>
         <?php
     }
@@ -898,7 +863,7 @@ class LMSC_RSUM_Admin {
                 $query->the_post();
                 $products[] = [
                     'id'    => get_the_ID(),
-                    'label' => get_the_title(),
+                    'label' => self::get_plain_title( get_the_ID() ),
                 ];
             }
             wp_reset_postdata();
@@ -948,13 +913,18 @@ class LMSC_RSUM_Admin {
                 $query->the_post();
                 $courses[] = [
                     'id'    => get_the_ID(),
-                    'label' => get_the_title(),
+                    'label' => self::get_plain_title( get_the_ID() ),
                 ];
             }
             wp_reset_postdata();
         }
 
         wp_send_json_success( $courses );
+    }
+
+    /** Title without HTML entities, for lists that print it as plain text. */
+    private static function get_plain_title( int $post_id ): string {
+        return html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES, get_bloginfo( 'charset' ) );
     }
 
     /** Limit course/group autocomplete to supported LMS post types. */
@@ -1006,7 +976,7 @@ class LMSC_RSUM_Admin {
                     $query->the_post();
                     $downloads[] = [
                         'id'    => get_the_ID(),
-                        'label' => get_the_title(),
+                        'label' => self::get_plain_title( get_the_ID() ),
                     ];
                 }
                 wp_reset_postdata();
@@ -1025,7 +995,9 @@ class LMSC_RSUM_Admin {
      * @return void
      */
     public function maybe_redirect_to_settings(): void {
-        if ( ! get_transient( 'lmsc_rsum_activation_redirect' ) ) {
+        // Another user's wp-admin request must not consume or follow the
+        // redirect meant for the administrator who activated the plugin.
+        if ( ! current_user_can( 'manage_options' ) || wp_doing_ajax() || ! get_transient( 'lmsc_rsum_activation_redirect' ) ) {
             return;
         }
 
@@ -1076,10 +1048,7 @@ class LMSC_RSUM_Admin {
         }
 
         $mode    = isset( $_POST['mode'] ) && 'logout' === sanitize_key( wp_unslash( $_POST['mode'] ) ) ? 'logout' : 'login';
-        $options = get_option( 'lmsc_rsum_options', [] );
-        if ( ! is_array( $options ) ) {
-            $options = [];
-        }
+        $options = LMSC_RSUM_Activator::with_defaults( get_option( 'lmsc_rsum_options', [] ) );
 
         if ( ! class_exists( 'LMSC_RSUM_Rule_Resolver' ) ) {
             require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rule-resolver.php';
@@ -1094,11 +1063,12 @@ class LMSC_RSUM_Admin {
                 $fallback_url   = home_url();
                 $fallback_label = __( 'Global fallback: home page', 'lmscrafter-user-menu-redirects' );
             } elseif ( 'login' === $fallback_type ) {
-                $fallback_url   = wp_login_url();
+                $fallback_url   = ( new LMSC_RSUM_Navigation_Destinations( $options ) )->login()['url'];
                 $fallback_label = __( 'Global fallback: login page', 'lmscrafter-user-menu-redirects' );
             } elseif ( 'custom' === $fallback_type && ! empty( $options['logout_redirect'] ) ) {
+                LMSC_RSUM_Security::trust_configured_host( (string) $options['logout_redirect'] );
                 $expanded       = $resolver->expand_redirect_template( (string) $options['logout_redirect'], $user );
-                $fallback_url   = wp_validate_redirect( esc_url_raw( $expanded ), wp_login_url() );
+                $fallback_url   = wp_validate_redirect( LMSC_RSUM_Security::prepare_redirect_url( $expanded ), wp_login_url() );
                 $fallback_label = __( 'Global fallback: custom logout URL', 'lmscrafter-user-menu-redirects' );
             } else {
                 $fallback_url   = wp_login_url();
@@ -1106,15 +1076,21 @@ class LMSC_RSUM_Admin {
             }
         } else {
             $fallback_type = $options['login_redirect_type'] ?? 'custom';
-            if ( 'home' === $fallback_type ) {
+            if ( ! empty( $options['first_login_redirect'] ) && empty( get_user_meta( $user->ID, 'lmsc_rsum_first_login', true ) ) ) {
+                LMSC_RSUM_Security::trust_configured_host( (string) $options['first_login_redirect'] );
+                $expanded       = $resolver->expand_redirect_template( (string) $options['first_login_redirect'], $user );
+                $fallback_url   = wp_validate_redirect( LMSC_RSUM_Security::prepare_redirect_url( $expanded ), home_url() );
+                $fallback_label = __( 'First login page from Settings', 'lmscrafter-user-menu-redirects' );
+            } elseif ( 'home' === $fallback_type ) {
                 $fallback_url   = home_url();
                 $fallback_label = __( 'Global fallback: home page', 'lmscrafter-user-menu-redirects' );
             } elseif ( 'referrer' === $fallback_type ) {
                 $fallback_url   = home_url();
                 $fallback_label = __( 'Referrer is request-specific; dry-run uses its home fallback', 'lmscrafter-user-menu-redirects' );
             } elseif ( 'custom' === $fallback_type && ! empty( $options['login_redirect'] ) ) {
+                LMSC_RSUM_Security::trust_configured_host( (string) $options['login_redirect'] );
                 $expanded       = $resolver->expand_redirect_template( (string) $options['login_redirect'], $user );
-                $fallback_url   = wp_validate_redirect( esc_url_raw( $expanded ), home_url() );
+                $fallback_url   = wp_validate_redirect( LMSC_RSUM_Security::prepare_redirect_url( $expanded ), home_url() );
                 $fallback_label = __( 'Global fallback: custom login URL', 'lmscrafter-user-menu-redirects' );
             } else {
                 $fallback_url   = admin_url();

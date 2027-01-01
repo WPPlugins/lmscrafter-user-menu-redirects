@@ -1,6 +1,7 @@
 <?php
 /** Minimal installation reporting: site address and site administrator contact. */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A database lock, and an option read past the cache. A cached answer would be wrong.
 class LMSC_RSUM_Telemetry {
     const HOOK = 'lmsc_rsum_installation_report';
     public static function enabled() {
@@ -23,7 +24,9 @@ class LMSC_RSUM_Telemetry {
         if($name!=='lmsc_rsum_options'){return;}
         if(!self::enabled()){wp_clear_scheduled_hook(self::HOOK);delete_option('lmsc_rsum_telemetry_delivery');}else{self::schedule();}
     }
+    /** LMS Crafter verifies reports through these addresses, so they exist only while reporting is on. */
     public static function routes() {
+        if(!self::enabled()){return;}
         register_rest_route('lmsc-rsum/v2','/identity',array('methods'=>'GET','permission_callback'=>'__return_true','callback'=>array(__CLASS__,'proof')));
         register_rest_route('lmsc-rsum/v1','/ping',array('methods'=>'GET','permission_callback'=>'__return_true','callback'=>static function(){return new WP_REST_Response(array('plugin'=>'user-menu-redirects','version'=>LMSC_RSUM_VERSION,'license_status'=>'not_required'));}));
     }

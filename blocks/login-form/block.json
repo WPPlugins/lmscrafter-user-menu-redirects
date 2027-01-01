@@ -1,0 +1,20 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "loginroute/login-form",
+	"title": "Login Form",
+	"category": "widgets",
+	"description": "A login form in 10 designs that follows your LoginRoute redirects.",
+	"keywords": [ "login", "sign in", "loginroute", "members" ],
+	"textdomain": "lmscrafter-user-menu-redirects",
+	"supports": {
+		"align": [ "wide", "full" ],
+		"anchor": true,
+		"html": false,
+		"spacing": {
+			"margin": true
+		}
+	},
+	"editorScript": "lmsc-rsum-login-form-block",
+	"style": "lmsc-rsum-login-form"
+}

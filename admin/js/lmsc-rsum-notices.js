@@ -1,5 +1,5 @@
 /**
- * Login Logout Menu & Redirect - Admin Notices
+ * LoginRoute - Admin Notices
  *
  * Handle admin notice dismissal.
  *

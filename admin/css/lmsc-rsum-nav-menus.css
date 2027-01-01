@@ -1,81 +1,20 @@
-/**
- * Login Logout Menu & Redirect - Nav Menus Styles
- *
- * Styles for visibility controls on the nav-menus.php page.
- *
- * @package LMSCRSUMRedirection
- * @since   3.4.2
+/*!
+ * Appearance > Menus: "User Menu Links" box and the fields on each menu item.
  */
 
-.rsum-metabox-destinations {
-    margin: 10px 0 12px;
-    padding: 10px 12px;
-    border-left: 3px solid #2271b1;
-    background: #f6f7f7;
-}
+.rsum-metabox-destinations { margin: 10px 0 12px; }
+.rsum-metabox-destinations p { margin: 0 0 6px; }
+.rsum-metabox-destinations li { margin-bottom: 4px; overflow-wrap: anywhere; }
 
-.rsum-metabox-destinations p {
-    margin: 0 0 8px;
-}
+.menu-item-settings .field-lmsc-rsum-icon,
+.menu-item-settings .field-lmsc-rsum-visibility,
+.menu-item-settings .field-lmsc-rsum-roles,
+.menu-item-settings .field-lmsc-rsum-memberships,
+.menu-item-settings .field-lmsc-rsum-capability { margin: 8px 0; }
 
-.rsum-metabox-destinations p:last-child {
-    margin-bottom: 0;
-}
+.lmsc-rsum-icon-field { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.lmsc-rsum-icon-field select { flex: 1; min-width: 0; }
+.lmsc-rsum-icon-preview { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 1px solid #c3c4c7; border-radius: 4px; background: #fff; color: #1d2327; }
 
-.rsum-metabox-destinations ul {
-    margin: 0 0 8px 18px;
-    list-style: disc;
-}
-
-.rsum-metabox-destinations li {
-    margin-bottom: 5px;
-    overflow-wrap: anywhere;
-}
-
-.field-lmsc-rsum-visibility label,
-.field-lmsc-rsum-roles label:first-child {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 5px;
-}
-
-.lmsc-rsum-role-checkboxes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 5px;
-}
-
-.lmsc-rsum-role-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 8px;
-    background: #f0f0f1;
-    border-radius: 3px;
-    font-weight: normal !important;
-}
-
-.lmsc-rsum-role-label:hover {
-    background: #e0e0e1;
-}
-
-.field-lmsc-rsum-visibility,
-.field-lmsc-rsum-roles,
-.field-lmsc-rsum-memberships,
-.field-lmsc-rsum-capability,
-.field-lmsc-rsum-schedule {
-    margin: 10px 0;
-    padding: 10px;
-    background: #f9f9f9;
-    border-left: 3px solid #2271b1;
-}
-
-.field-lmsc-rsum-capability input[type="text"] {
-    margin-top: 4px;
-}
-
-.field-lmsc-rsum-schedule input[type="datetime-local"] {
-    margin-top: 4px;
-    max-width: 100%;
-}
+.lmsc-rsum-role-checkboxes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin-top: 4px; }
+.lmsc-rsum-role-label { display: flex; align-items: center; gap: 4px; }

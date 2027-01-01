@@ -73,13 +73,21 @@ class LMSC_RSUM_Analytics {
      * Called on wp_login hook to record login data.
      *
      * @since 3.5.0
-     * @param string   $user_login Username.
-     * @param \WP_User $user       User object.
+     * @param string        $user_login Username.
+     * @param \WP_User|null $user       User object, when the caller supplies it.
      * @return void
      */
-    public function track_user_login( string $user_login, \WP_User $user ): void {
+    public function track_user_login( $user_login = '', $user = null ): void {
         if ( ! self::is_tracking_enabled() ) {
             return;
+        }
+
+        // Some social-login plugins fire wp_login with the username only.
+        if ( ! ( $user instanceof \WP_User ) ) {
+            $user = get_user_by( 'login', (string) $user_login );
+            if ( ! ( $user instanceof \WP_User ) ) {
+                return;
+            }
         }
 
         $user_id = $user->ID;
@@ -185,42 +193,6 @@ class LMSC_RSUM_Analytics {
     }
 
     /**
-     * Get the total number of users who have login tracking data.
-     *
-     * @since 3.8.2
-     * @return int
-     */
-    public function get_tracked_users_count(): int {
-        global $wpdb;
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-        return (int) $wpdb->get_var(
-            "SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} WHERE meta_key = 'lmsc_rsum_login_count'"
-        );
-    }
-
-    /**
-     * Get paginated user stats with total count.
-     *
-     * @since 3.8.2
-     * @param int    $page     Current page (1-indexed).
-     * @param int    $per_page Items per page.
-     * @param string $orderby  Order by field.
-     * @return array{users: array, total: int, pages: int}
-     */
-    public function get_users_stats_paged( int $page = 1, int $per_page = 20, string $orderby = 'last_login' ): array {
-        $total  = $this->get_tracked_users_count();
-        $pages  = (int) ceil( $total / $per_page );
-        $offset = ( $page - 1 ) * $per_page;
-
-        return [
-            'users' => $this->get_all_users_stats( $per_page, $orderby, $offset ),
-            'total' => $total,
-            'pages' => max( 1, $pages ),
-        ];
-    }
-
-    /**
      * Get dashboard statistics.
      *
      * @since 3.5.0
@@ -229,9 +201,9 @@ class LMSC_RSUM_Analytics {
     public function get_dashboard_stats(): array {
         global $wpdb;
 
-        $now = time();
-        $today_start = strtotime( 'today midnight', $now );
-        $week_start = strtotime( '-7 days', $now );
+        // "Today" follows the site timezone, not the server's.
+        $today_start = current_datetime()->setTime( 0, 0 )->getTimestamp();
+        $week_start  = time() - WEEK_IN_SECONDS;
 
         // Total users
         $total_users = count_users();
@@ -306,7 +278,7 @@ class LMSC_RSUM_Analytics {
 
             <?php if ( ! empty( $stats['top_users'] ) ) : ?>
             <div class="lmsc-rsum-top-users">
-                <h4>🏆 <?php esc_html_e( 'Most Active Users', 'lmscrafter-user-menu-redirects' ); ?></h4>
+                <h4><?php esc_html_e( 'Most Active Users', 'lmscrafter-user-menu-redirects' ); ?></h4>
                 <?php foreach ( $stats['top_users'] as $user ) : ?>
                     <?php if ( $user['login_count'] > 0 ) : ?>
                     <div class="lmsc-rsum-user-row">
@@ -334,7 +306,7 @@ class LMSC_RSUM_Analytics {
 
         wp_add_dashboard_widget(
             'lmsc_rsum_analytics_widget',
-            __( '👤 User Login Analytics', 'lmscrafter-user-menu-redirects' ),
+            __( 'LoginRoute: User Logins', 'lmscrafter-user-menu-redirects' ),
             [ $this, 'render_dashboard_widget' ]
         );
     }
@@ -363,109 +335,5 @@ class LMSC_RSUM_Analytics {
             __( '%s ago', 'lmscrafter-user-menu-redirects' ),
             human_time_diff( $timestamp, $now )
         );
-    }
-
-    /**
-     * AJAX handler for lazy loading analytics data.
-     *
-     * Returns analytics data via AJAX for better initial page load performance.
-     *
-     * @since 3.4.0
-     * @return void
-     */
-    public function ajax_load_analytics(): void {
-        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
-
-        if ( ! current_user_can( self::get_analytics_capability() ) ) {
-            wp_send_json_error( 'Unauthorized', 403 );
-        }
-
-        $type = isset( $_POST['type'] ) ? sanitize_text_field( wp_unslash( $_POST['type'] ) ) : 'stats';
-
-        if ( $type === 'stats' ) {
-            $stats = $this->get_dashboard_stats();
-            wp_send_json_success( $stats );
-        } elseif ( $type === 'users' ) {
-            $page     = isset( $_POST['page'] ) ? absint( $_POST['page'] ) : 1;
-            $per_page = 20;
-            $offset   = ( $page - 1 ) * $per_page;
-
-            $users = $this->get_all_users_stats( $per_page, 'last_login', $offset );
-            wp_send_json_success( [
-                'users'    => $users,
-                'page'     => $page,
-                'per_page' => $per_page,
-            ] );
-        } else {
-            wp_send_json_error( 'Invalid type' );
-        }
-    }
-
-    /**
-     * AJAX handler to clear all analytics data.
-     *
-     * Deletes all login tracking user meta from the database.
-     *
-     * @since 3.8.1
-     * @return void
-     */
-    public function ajax_clear_logs(): void {
-        check_ajax_referer( 'lmsc_rsum_admin_nonce', 'nonce' );
-
-        if ( ! current_user_can( self::get_analytics_capability() ) ) {
-            wp_send_json_error( 'Unauthorized', 403 );
-        }
-
-        self::clear_tracking_data();
-
-        wp_send_json_success( [ 'message' => __( 'All analytics data has been cleared.', 'lmscrafter-user-menu-redirects' ) ] );
-    }
-
-    /**
-     * Clear login analytics without touching first-login routing state.
-     *
-     * The migration marker is deliberately retained so clearing current data
-     * cannot cause legacy data to be imported again on a later login.
-     *
-     * @since 5.5.0
-     * @return int Number of user-meta rows deleted.
-     */
-    public static function clear_tracking_data(): int {
-        global $wpdb;
-
-        $meta_keys = [
-            'lmsc_rsum_login_count',
-            'lmsc_rsum_last_login',
-            'rsum_login_count',
-            'rsum_last_login',
-        ];
-        // Capture affected users before deletion so only their meta caches are invalidated.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $user_ids = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE meta_key IN (%s, %s, %s, %s)",
-                $meta_keys[0],
-                $meta_keys[1],
-                $meta_keys[2],
-                $meta_keys[3]
-            )
-        );
-
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-        $deleted = $wpdb->query(
-            $wpdb->prepare(
-                "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN (%s, %s, %s, %s)",
-                $meta_keys[0],
-                $meta_keys[1],
-                $meta_keys[2],
-                $meta_keys[3]
-            )
-        );
-
-        foreach ( $user_ids as $user_id ) {
-            wp_cache_delete( (int) $user_id, 'user_meta' );
-        }
-
-        return false === $deleted ? 0 : (int) $deleted;
     }
 }

@@ -1,198 +1,145 @@
 /*!
- * Tools tab — focused wiring for the v5 Tools card buttons.
- * Replaces the old lmsc-rsum-admin.js + lmsc-rsum-settings.js bundles
- * (~46KB total) which targeted v4 selectors that no longer exist.
- *
- * Buttons wired here:
- *   #rsum-test-redirect-btn   – redirect simulator
- *   #rsum-download-settings   – download JSON (client-side blob)
- *   #rsum-copy-settings       – copy JSON to clipboard
- *   #rsum-import-file         – file → textarea
- *   #rsum-import-settings     – POST import
- *   #rsum-reset-settings      – POST reset (with type-RESET confirmation)
+ * Tools screen: import from another plugin, the redirect history, and copies
+ * of the setup.
  */
-(function ($) {
+(function (LR) {
     'use strict';
-    var T = window.lmscRsumTools || {};
-    if (!T.ajaxUrl) { return; }
 
-    /* ── Redirect tester ─────────────────────────────────────────── */
-    $(document).on('click', '#rsum-test-redirect-btn', function () {
-        var $btn      = $(this);
-        var username  = ($('#rsum-test-username').val() || '').trim();
-        var mode      = $('input[name="rsum-test-mode"]:checked').val() || 'login';
-        var $result   = $('#rsum-test-results');
+    var T = window.lmscRsumTools;
+    function byId(id) { return document.getElementById(id); }
 
-        if (!username) {
-            $result.show().html('<div class="notice notice-warning inline" style="margin:0;padding:10px 14px;"><p>' + T.i18n.enterUsername + '</p></div>');
-            return;
-        }
-
-        var origLabel = $btn.text();
-        $btn.prop('disabled', true).text(T.i18n.testing);
-        $result.hide().empty();
-
-        $.ajax({
-            url: T.ajaxUrl,
-            type: 'POST',
-            dataType: 'json',
-            data: {
-                action: 'lmsc_rsum_test_redirect',
-                nonce: T.adminNonce,
-                username: username,
-                mode: mode
-            }
-        }).done(function (resp) {
-            $btn.prop('disabled', false).text(origLabel);
-            if (!resp || !resp.success) {
-                $result.show().html('<div class="notice notice-error inline" style="margin:0;padding:10px 14px;"><p>' + ((resp && resp.data && resp.data.message) || T.i18n.testError) + '</p></div>');
-                return;
-            }
-            renderTestResult(resp.data);
-        }).fail(function () {
-            $btn.prop('disabled', false).text(origLabel);
-            $result.show().html('<div class="notice notice-error inline" style="margin:0;padding:10px 14px;"><p>' + T.i18n.testError + '</p></div>');
-        });
-    });
-
-    function renderTestResult(data) {
-        var $r = $('#rsum-test-results');
-        var html = '<div style="padding:14px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;">';
-        if (data.matched) {
-            html += '<p style="margin:0 0 6px;font-weight:600;">' + T.i18n.wouldRedirect + ':</p>';
-            html += '<p style="margin:0 0 10px;font-family:monospace;font-size:13px;color:#2563eb;word-break:break-all;">' + escapeHtml(data.matched.detail || '') + '</p>';
-        }
-        html += '<p style="margin:8px 0 4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#64748b;">' + T.i18n.evaluationChain + '</p>';
-        html += '<ul style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;">';
-        (data.steps || []).forEach(function (s) {
-            var isMatch = s.status === 'match';
-            var isInvalid = s.status === 'invalid';
-            var color = isMatch ? '#047857' : (isInvalid ? '#b45309' : '#64748b');
-            var weight = (isMatch || isInvalid) ? '600' : '400';
-            var prefix = isMatch ? '✓ ' : (isInvalid ? '! ' : '— ');
-            html += '<li style="color:' + color + ';font-weight:' + weight + ';">' + prefix + escapeHtml(s.label) + ': ' + escapeHtml(s.detail || '') + '</li>';
-        });
-        html += '</ul></div>';
-        $r.show().html(html);
+    function download(content, filename, type) {
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([content], { type: type }));
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
     }
 
-    /* ── Export / copy ───────────────────────────────────────────── */
-    $(document).on('click', '#rsum-download-settings', function () {
-        var data = $('#rsum-export-data').val();
-        var blob = new Blob([data], { type: 'application/json' });
-        var url  = URL.createObjectURL(blob);
-        var a    = document.createElement('a');
-        a.href     = url;
-        a.download = 'lmsc-rsum-settings-' + new Date().toISOString().slice(0, 10) + '.json';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    });
+    function today() { return new Date().toISOString().slice(0, 10); }
 
-    $(document).on('click', '#rsum-copy-settings', function () {
-        var $btn = $(this);
-        var orig = $btn.text();
-        var text = $('#rsum-export-data').val();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function () {
-                $btn.text(T.i18n.copied);
-                setTimeout(function () { $btn.text(orig); }, 1500);
+    /* Import from another plugin */
+    var importForm = byId('lmsc-import-form');
+    if (importForm && importForm.querySelector('[data-import-count]')) {
+        var count = function () {
+            var ticked = importForm.querySelectorAll('[name="rows[]"]:checked').length;
+            importForm.querySelector('[data-import-count]').textContent = ticked;
+            importForm.querySelector('[value="import"]').disabled = ticked < 1;
+        };
+        importForm.addEventListener('change', count);
+        count();
+    }
+
+    /* Redirect history. It is not printed while nothing was ever recorded. */
+    var filter = byId('lmsc-log-filter');
+    if (filter) {
+        var log = byId('history');
+        var rows = log.querySelector('tbody');
+        var page = 1;
+        var perPage = 20;
+        var timer;
+
+        var filters = function () {
+            return {
+                search: byId('lmsc-log-search').value,
+                redirect_type: byId('lmsc-log-type').value,
+                date_from: byId('lmsc-log-from').value,
+                date_to: byId('lmsc-log-to').value
+            };
+        };
+        var showMessage = function (message) {
+            var row = LR.make('tr');
+            var cell = LR.make('td', message, 'lra-table-empty');
+            cell.colSpan = 5;
+            row.appendChild(cell);
+            rows.replaceChildren(row);
+        };
+        var load = function () {
+            rows.setAttribute('aria-busy', 'true');
+            LR.post('lmsc_rsum_get_redirect_log', Object.assign({ log_page: page }, filters()), function (data) {
+                var total = Number(data.total);
+                var back = log.querySelector('[data-log-step="-1"]');
+                var next = log.querySelector('[data-log-step="1"]');
+                byId('lmsc-log-export').disabled = byId('lmsc-log-clear').hidden = data.stats.total_entries < 1;
+                back.hidden = next.hidden = total <= perPage;
+                back.disabled = page <= 1;
+                next.disabled = page >= data.pages;
+                log.querySelector('[data-log-range]').textContent = total ? T.i18n.showing
+                    .replace('%1$d', (page - 1) * perPage + 1)
+                    .replace('%2$d', Math.min(page * perPage, total))
+                    .replace('%3$d', total) : '';
+                if (!total) { showMessage(T.i18n.noEntries); return; }
+
+                rows.replaceChildren.apply(rows, data.items.map(function (entry) {
+                    var row = LR.make('tr');
+                    var who = LR.make('th');
+                    who.scope = 'row';
+                    who.appendChild(LR.make('strong', entry.username));
+                    row.append(
+                        LR.make('td', entry.when, 'lra-muted'),
+                        who,
+                        LR.make('td', entry.redirect_type === 'logout' ? T.i18n.logout : T.i18n.login),
+                        LR.make('td', entry.rule_detail || entry.rule_type),
+                        LR.make('td', entry.destination_url.replace(window.location.origin, '') || '/')
+                    );
+                    row.lastChild.title = entry.destination_url;
+                    return row;
+                }));
+            }, showMessage).always(function () { rows.removeAttribute('aria-busy'); });
+        };
+        var reload = function () {
+            clearTimeout(timer);
+            timer = setTimeout(function () { page = 1; load(); }, 250);
+        };
+
+        filter.addEventListener('submit', function (event) { event.preventDefault(); reload(); });
+        ['lmsc-log-search', 'lmsc-log-type', 'lmsc-log-from', 'lmsc-log-to'].forEach(function (id) { byId(id).addEventListener('input', reload); });
+        log.addEventListener('click', function (event) {
+            var step = event.target.closest('[data-log-step]');
+            if (step) {
+                page += Number(step.dataset.logStep);
+                load();
+            }
+        });
+        byId('lmsc-log-export').addEventListener('click', function () {
+            LR.post('lmsc_rsum_export_redirect_log', filters(), function (data) {
+                // The byte order mark makes Excel read accented names correctly.
+                download('\ufeff' + data.csv, 'redirect-history-' + today() + '.csv', 'text/csv;charset=utf-8');
+            }, function (message) { LR.notice(log, message); });
+        });
+        byId('lmsc-log-clear').addEventListener('click', function () {
+            LR.askAndRun(this, { title: T.i18n.clearTitle, message: T.i18n.confirmClear, confirm: T.i18n.clear }, 'lmsc_rsum_clear_redirect_log');
+        });
+        load();
+    }
+
+    /* Copies of the setup */
+    byId('lmsc-export-download').addEventListener('click', function () {
+        download(JSON.stringify(JSON.parse(this.dataset.export), null, 4), 'loginroute-' + today() + '.json', 'application/json');
+    });
+    byId('lmsc-import-file').addEventListener('change', function () {
+        var input = this;
+        var label = input.closest('label');
+        if (!input.files[0]) { return; }
+        input.files[0].text().then(function (text) {
+            input.value = '';
+            try { JSON.parse(text); } catch (error) { LR.notice(label.closest('.lra-card'), T.i18n.invalidJson); return; }
+            LR.ask({ title: T.i18n.importTitle, message: T.i18n.confirmImport, confirm: T.i18n.import }).then(function (confirmed) {
+                if (!confirmed) { return; }
+                LR.post('lmsc_rsum_import_settings', { _ajax_nonce: T.importNonce, settings: text }, function () {
+                    window.location.reload();
+                }, function (message) { LR.notice(label.closest('.lra-card'), message); });
             });
-        } else {
-            $('#rsum-export-data').select();
-            try { document.execCommand('copy'); $btn.text(T.i18n.copied); }
-            catch (e) { /* noop */ }
-            setTimeout(function () { $btn.text(orig); }, 1500);
-        }
-    });
-
-    /* ── Import: file → textarea ─────────────────────────────────── */
-    $(document).on('change', '#rsum-import-file', function (e) {
-        var file = e.target.files && e.target.files[0];
-        if (!file) { return; }
-        var reader = new FileReader();
-        reader.onload = function (ev) { $('#rsum-import-data').val(ev.target.result); };
-        reader.readAsText(file);
-    });
-
-    /* ── Import via AJAX ─────────────────────────────────────────── */
-    $(document).on('click', '#rsum-import-settings', function () {
-        var $btn = $(this);
-        var raw  = $('#rsum-import-data').val();
-        if (!raw) { return; }
-
-        try { JSON.parse(raw); }
-        catch (e) {
-            alert(T.i18n.invalidJson);
-            return;
-        }
-
-        if (!confirm(T.i18n.confirmImport)) { return; }
-
-        var orig = $btn.text();
-        $btn.prop('disabled', true).text(T.i18n.importing);
-        $.ajax({
-            url: T.ajaxUrl,
-            type: 'POST',
-            data: {
-                action: 'lmsc_rsum_import_settings',
-                _ajax_nonce: T.importNonce,
-                settings: raw
-            }
-        }).done(function (resp) {
-            $btn.prop('disabled', false).text(orig);
-            if (resp && resp.success) {
-                var successData = resp.data;
-                var successMessage = successData && successData.message
-                    ? successData.message
-                    : (typeof successData === 'string' ? successData : T.i18n.importSuccess);
-                alert(successMessage);
-                location.reload();
-            } else {
-                var errorData = resp && resp.data;
-                var errorMessage = errorData && errorData.message
-                    ? errorData.message
-                    : (typeof errorData === 'string' ? errorData : T.i18n.importFailed);
-                alert(errorMessage);
-            }
-        }).fail(function () {
-            $btn.prop('disabled', false).text(orig);
-            alert(T.i18n.importFailed);
         });
     });
-
-    /* ── Reset via AJAX (type-RESET confirmation) ────────────────── */
-    $(document).on('click', '#rsum-reset-settings', function () {
-        var $btn = $(this);
-        var typed = prompt(T.i18n.confirmReset);
-        if (typed !== 'RESET') { return; }
-        var orig = $btn.text();
-        $btn.prop('disabled', true).text(T.i18n.resetting);
-        $.ajax({
-            url: T.ajaxUrl,
-            type: 'POST',
-            data: {
-                action: 'lmsc_rsum_reset_settings',
-                _ajax_nonce: T.resetNonce
-            }
-        }).done(function (resp) {
-            $btn.prop('disabled', false).text(orig);
-            if (resp && resp.success) {
-                alert(T.i18n.resetSuccess);
-                location.reload();
-            } else {
-                alert(T.i18n.resetFailed);
-            }
-        }).fail(function () {
-            $btn.prop('disabled', false).text(orig);
-            alert(T.i18n.resetFailed);
-        });
+    byId('lmsc-reset').addEventListener('click', function () {
+        LR.askAndRun(this, { title: T.i18n.resetTitle, message: T.i18n.confirmReset, confirm: T.i18n.reset }, 'lmsc_rsum_reset_settings', { _ajax_nonce: T.resetNonce });
     });
-
-    function escapeHtml(s) {
-        return String(s).replace(/[&<>"']/g, function (c) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    if (byId('lmsc-restore')) {
+        byId('lmsc-restore').addEventListener('click', function () {
+            LR.askAndRun(this, { title: T.i18n.restoreTitle, message: T.i18n.confirmRestore, confirm: T.i18n.restore }, 'lmsc_rsum_migration_restore', { nonce: T.restoreNonce });
         });
     }
-})(jQuery);
+}(window.LoginRoute));

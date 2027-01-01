@@ -43,7 +43,6 @@ class LMSC_RSUM_Migration {
         add_action( 'admin_notices',                                    [ $this, 'maybe_show_notice' ] );
         add_action( 'wp_ajax_lmsc_rsum_migration_dismiss',              [ $this, 'ajax_dismiss_notice' ] );
         add_action( 'wp_ajax_lmsc_rsum_migration_restore',              [ $this, 'ajax_restore' ] );
-        add_action( 'wp_ajax_lmsc_rsum_migration_compare',              [ $this, 'ajax_compare' ] );
     }
 
     /* ── Trigger ─────────────────────────────────────────────────────── */
@@ -155,7 +154,7 @@ class LMSC_RSUM_Migration {
             || get_option( 'lmsc_rsum_options', null ) !== $settings
             || get_option( self::BACKUP_OPTION, null ) !== $settings
             || ! get_option( self::FLAG_OPTION )
-            || ( $result['created'] > 0 && 1 !== get_option( self::NOTICE_OPTION ) ) ) {
+            || ( $result['created'] > 0 && ! get_option( self::NOTICE_OPTION ) ) ) {
             return new WP_Error(
                 'lmsc_rsum_migration_write_failed',
                 __( 'The legacy settings were not fully migrated. No import changes were kept.', 'lmscrafter-user-menu-redirects' )
@@ -240,7 +239,9 @@ class LMSC_RSUM_Migration {
         }
 
         $missing = new stdClass();
-        return get_option( $option_name, $missing ) === $value;
+        $stored  = get_option( $option_name, $missing );
+        // An unchanged number comes back from the database as text.
+        return $stored === $value || ( is_int( $value ) && (string) $value === $stored );
     }
 
     /** Verify that an option is absent after deletion. */
@@ -595,9 +596,9 @@ class LMSC_RSUM_Migration {
         ?>
         <div class="notice notice-success is-dismissible" id="lmsc-rsum-migration-notice">
             <p>
-                <strong><?php esc_html_e( 'Your redirect rules have been upgraded into the new Rules list.', 'lmscrafter-user-menu-redirects' ); ?></strong>
+                <strong><?php esc_html_e( 'Your redirect rules are now on the Redirects screen.', 'lmscrafter-user-menu-redirects' ); ?></strong>
                 <?php esc_html_e( 'Everything still works.', 'lmscrafter-user-menu-redirects' ); ?>
-                <a href="<?php echo esc_url( $rules_url ); ?>" style="margin-left:6px;"><?php esc_html_e( 'View Rules →', 'lmscrafter-user-menu-redirects' ); ?></a>
+                <a href="<?php echo esc_url( $rules_url ); ?>" style="margin-left:6px;"><?php esc_html_e( 'See your redirects', 'lmscrafter-user-menu-redirects' ); ?></a>
             </p>
         </div>
         <script>
@@ -704,61 +705,43 @@ class LMSC_RSUM_Migration {
 
     /* ── Compare helper (admin-only, hidden) ──────────────────────────── */
 
-    /**
-     * AJAX: compare which v5 rule (if any) would fire for a user, versus
-     * the relevant v4 settings that would have matched. Useful for QA.
-     */
-    public function ajax_compare(): void {
-        check_ajax_referer( self::NONCE_ACTION, 'nonce' );
-        if ( ! current_user_can( 'manage_options' ) ) {
-            wp_send_json_error( [ 'message' => 'Unauthorized' ], 403 );
-        }
-        $username = sanitize_text_field( wp_unslash( $_POST['username'] ?? '' ) );
-        $user     = get_user_by( 'login', $username );
-        if ( ! $user ) {
-            $user = get_user_by( 'email', $username );
-        }
-        if ( ! ( $user instanceof WP_User ) ) {
-            wp_send_json_error( [ 'message' => __( 'User not found.', 'lmscrafter-user-menu-redirects' ) ] );
-        }
-
-        // v5 — use the same pure decision API as runtime and the Tools tester.
-        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rule-resolver.php';
-        $resolver = new LMSC_RSUM_Rule_Resolver();
-        $v5_login  = $resolver->resolve_decision( 'login', '', $user, [ 'source' => 'migration_compare' ] );
-        $v5_logout = $resolver->resolve_decision( 'logout', '', $user, [ 'source' => 'migration_compare' ] );
-
-        // v4 — list the legacy settings the user would have triggered, for context.
-        $v4_opts = get_option( 'lmsc_rsum_options', [] );
-        $v4_matches = [];
-        foreach ( (array) ( $v4_opts['user_redirects'] ?? [] ) as $r ) {
-            if ( ! empty( $r['enabled'] ) && (int) ( $r['user_id'] ?? 0 ) === $user->ID ) {
-                $v4_matches[] = [ 'kind' => 'user_redirects',  'url' => $r['url'] ?? '' ];
-            }
-        }
-        foreach ( (array) ( $v4_opts['role_redirects'] ?? [] ) as $r ) {
-            if ( ! empty( $r['enabled'] ) && in_array( $r['role'] ?? '', (array) $user->roles, true ) ) {
-                $v4_matches[] = [ 'kind' => 'role_redirects', 'role' => $r['role'], 'url' => $r['url'] ?? '' ];
-            }
-        }
-
-        wp_send_json_success( [
-            'user'           => [ 'login' => $user->user_login, 'id' => $user->ID, 'roles' => $user->roles ],
-            // Keep URL fields for compatibility with existing QA callers.
-            'v5_login_url'   => $v5_login['url'],
-            'v5_logout_url'  => $v5_logout['url'],
-            'v5_login'       => $v5_login,
-            'v5_logout'      => $v5_logout,
-            'v4_matches'     => $v4_matches,
-            'rules_count'    => count( LMSC_RSUM_Rules_Repository::all() ),
-            'migration_flag' => (int) ( get_option( self::FLAG_OPTION ) ?: 0 ),
-        ] );
-    }
-
     /* ── Public introspection (used by Tools tab) ─────────────────────── */
 
     public static function get_backup_exists(): bool {
         return get_option( self::BACKUP_OPTION ) !== false;
+    }
+
+    /**
+     * Whether the backup holds redirects from version 4 that can be restored.
+     *
+     * Every install stores a snapshot, including sites that never ran version
+     * 4. Restoring that one would only discard the current settings.
+     *
+     * @since 5.6.0
+     */
+    public static function has_v4_redirects(): bool {
+        $backup = get_option( self::BACKUP_OPTION );
+        if ( ! is_array( $backup ) || self::RESTORED_SENTINEL === get_option( self::FLAG_OPTION ) ) {
+            return false;
+        }
+        foreach ( [
+            'first_login_redirect',
+            'user_redirects',
+            'wc_product_redirects',
+            'learndash_redirects',
+            'learndash_group_redirects',
+            'lifterlms_redirects',
+            'tutorlms_redirects',
+            'membership_redirects',
+            'membership_logout_redirects',
+            'role_redirects',
+            'role_logout_redirects',
+        ] as $key ) {
+            if ( ! empty( $backup[ $key ] ) ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function get_migration_timestamp(): int {

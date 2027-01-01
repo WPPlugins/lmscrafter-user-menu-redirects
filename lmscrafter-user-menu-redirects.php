@@ -1,6 +1,6 @@
 <?php
 /**
- * Login Logout Menu & Redirect
+ * LoginRoute
  *
  * @package           RSUMRedirections
  * @author            LMS Crafter LTD
@@ -8,10 +8,10 @@
  * @license           GPL-2.0-or-later
  *
  * @wordpress-plugin
- * Plugin Name:       Login Logout Menu & Redirect
+ * Plugin Name:       LoginRoute – Login Form, Login Logout Menu & Redirect by Role, Course & Membership
  * Plugin URI:        https://wordpress.org/plugins/lmscrafter-user-menu-redirects/
- * Description:       Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.
- * Version:           5.5.5
+ * Description:       Design a login form, add a login/logout link to your menu, and redirect users by role, course, membership, or purchase.
+ * Version:           6.0.2
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            LMS Crafter LTD
@@ -31,7 +31,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Current plugin version.
  */
-define( 'LMSC_RSUM_VERSION', '5.5.5' );
+define( 'LMSC_RSUM_VERSION', '6.0.2' );
 
 /**
  * Plugin directory path.
@@ -88,7 +88,7 @@ function lmsc_rsum_php_version_notice(): void {
     $message = sprintf(
         /* translators: 1: Plugin name, 2: Required PHP version, 3: Current PHP version */
         esc_html__( '%1$s requires PHP version %2$s or higher. You are running version %3$s. Please upgrade PHP to use this plugin.', 'lmscrafter-user-menu-redirects' ),
-        '<strong>Login Logout Menu & Redirect</strong>',
+        '<strong>LoginRoute</strong>',
         LMSC_RSUM_MIN_PHP_VERSION,
         PHP_VERSION
     );
@@ -105,7 +105,7 @@ function lmsc_rsum_wp_version_notice(): void {
     $message = sprintf(
         /* translators: 1: Plugin name, 2: Required WordPress version */
         esc_html__( '%1$s requires WordPress version %2$s or higher. Please upgrade WordPress to use this plugin.', 'lmscrafter-user-menu-redirects' ),
-        '<strong>Login Logout Menu & Redirect</strong>',
+        '<strong>LoginRoute</strong>',
         LMSC_RSUM_MIN_WP_VERSION
     );
     printf( '<div class="notice notice-error"><p>%s</p></div>', wp_kses_post( $message ) );

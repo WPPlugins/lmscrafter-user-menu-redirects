@@ -259,7 +259,8 @@ class LMSC_RSUM_Redirect_Log {
                 'username'        => sanitize_user( $data['username'] ?? '' ),
                 'redirect_type'   => sanitize_key( $data['redirect_type'] ?? 'login' ),
                 'rule_type'       => sanitize_text_field( $data['rule_type'] ?? '' ),
-                'rule_detail'     => sanitize_text_field( $data['rule_detail'] ?? '' ),
+                // $wpdb rejects the whole row when a value is longer than its column.
+                'rule_detail'     => mb_substr( sanitize_text_field( $data['rule_detail'] ?? '' ), 0, 255 ),
                 'destination_url' => esc_url_raw( $data['destination_url'] ?? '' ),
                 'source'          => sanitize_key( $data['source'] ?? 'wp-login' ),
                 'ip_address'      => $ip,
@@ -325,12 +326,18 @@ class LMSC_RSUM_Redirect_Log {
             'search'         => '',
             'date_from'      => '',
             'date_to'        => '',
+            'user_id'        => 0,
         ];
 
         $args = wp_parse_args( $args, $defaults );
 
         $where    = [];
         $values   = [];
+
+        if ( ! empty( $args['user_id'] ) ) {
+            $where[]  = 'user_id = %d';
+            $values[] = (int) $args['user_id'];
+        }
 
         if ( ! empty( $args['redirect_type'] ) ) {
             $where[]  = 'redirect_type = %s';
@@ -375,7 +382,7 @@ class LMSC_RSUM_Redirect_Log {
 
         // Fetch items
         $query_values   = array_merge( $values, [ $per_page, $offset ] );
-        $select_sql     = "SELECT * FROM {$table_name} {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d";
+        $select_sql     = "SELECT * FROM {$table_name} {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d";
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $prepared_sql   = $wpdb->prepare( $select_sql, $query_values );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
@@ -436,7 +443,7 @@ class LMSC_RSUM_Redirect_Log {
             "SELECT rule_type FROM {$table_name} GROUP BY rule_type ORDER BY COUNT(*) DESC LIMIT 1"
         );
 
-        $week_ago = gmdate( 'Y-m-d', strtotime( '-7 days' ) );
+        $week_ago = current_datetime()->modify( '-7 days' )->format( 'Y-m-d' );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $unique_users_7d = (int) $wpdb->get_var( $wpdb->prepare(
             "SELECT COUNT(DISTINCT user_id) FROM {$table_name} WHERE created_at >= %s",
@@ -485,7 +492,8 @@ class LMSC_RSUM_Redirect_Log {
         $retention_days = (int) apply_filters( 'lmsc_rsum_redirect_log_retention_days', $configured_retention );
         $retention_days = min( 365, max( 1, $retention_days ) );
 
-        $cutoff = gmdate( 'Y-m-d H:i:s', strtotime( "-{$retention_days} days" ) );
+        // Rows are stored in site time, so the cutoff must use it too.
+        $cutoff = current_datetime()->modify( "-{$retention_days} days" )->format( 'Y-m-d H:i:s' );
 
         // The table identifier is the trusted WordPress prefix plus a fixed suffix.
         // phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -518,6 +526,24 @@ class LMSC_RSUM_Redirect_Log {
     }
 
     /**
+     * Delete every record of one user.
+     *
+     * @since 5.7.0
+     * @param int $user_id User ID.
+     * @return int|false Number of records deleted, or false when the database refused.
+     */
+    public static function delete_for_user( $user_id ) {
+        global $wpdb;
+
+        if ( (int) $user_id <= 0 || ! self::table_exists() ) {
+            return 0;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        return $wpdb->delete( self::get_table_name(), [ 'user_id' => (int) $user_id ], [ '%d' ] );
+    }
+
+    /**
      * Generate CSV content from log entries.
      *
      * @since 4.0.0
@@ -533,21 +559,29 @@ class LMSC_RSUM_Redirect_Log {
         $csv = "ID,Date/Time,User ID,Username,Type,Rule,Detail,Destination,Source,IP\n";
 
         foreach ( $result['items'] as $entry ) {
-            $csv .= sprintf(
-                "%d,%s,%d,%s,%s,%s,%s,%s,%s,%s\n",
-                $entry['id'],
+            $csv .= implode( ',', [
+                (int) $entry['id'],
                 $entry['created_at'],
-                $entry['user_id'],
-                '"' . str_replace( '"', '""', $entry['username'] ) . '"',
+                (int) $entry['user_id'],
+                self::csv_cell( $entry['username'] ),
                 $entry['redirect_type'],
-                '"' . str_replace( '"', '""', $entry['rule_type'] ) . '"',
-                '"' . str_replace( '"', '""', $entry['rule_detail'] ) . '"',
-                '"' . str_replace( '"', '""', $entry['destination_url'] ) . '"',
+                self::csv_cell( $entry['rule_type'] ),
+                self::csv_cell( $entry['rule_detail'] ),
+                self::csv_cell( $entry['destination_url'] ),
                 $entry['source'],
-                $entry['ip_address']
-            );
+                $entry['ip_address'],
+            ] ) . "\n";
         }
 
         return $csv;
+    }
+
+    /** Quote a CSV value and stop spreadsheets from running it as a formula. */
+    private static function csv_cell( $value ): string {
+        $value = (string) $value;
+        if ( '' !== $value && false !== strpos( "=+-@\t\r", $value[0] ) ) {
+            $value = "'" . $value;
+        }
+        return '"' . str_replace( '"', '""', $value ) . '"';
     }
 }

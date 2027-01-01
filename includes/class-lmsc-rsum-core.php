@@ -112,9 +112,8 @@ class LMSC_RSUM_Core {
 
         // Merge with defaults
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-activator.php';
-        $defaults = LMSC_RSUM_Activator::get_defaults();
-        
-        return wp_parse_args( $saved_options, $defaults );
+
+        return LMSC_RSUM_Activator::with_defaults( $saved_options );
     }
 
     /**
@@ -129,6 +128,9 @@ class LMSC_RSUM_Core {
         require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-admin.php';
         require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-settings.php';
 
+        // SVG icons shared by menu items and the account dropdown.
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-icons.php';
+
         // Public functionality
         require_once LMSC_RSUM_PLUGIN_DIR . 'public/class-lmsc-rsum-public.php';
 
@@ -142,32 +144,55 @@ class LMSC_RSUM_Core {
         // Redirect Activity Log - Added in 4.0.0
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-redirect-log.php';
 
+        // WordPress's personal data tools - Added in 5.7.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-privacy.php';
+        LMSC_RSUM_Privacy::init();
+
         // Security utilities - Added in 3.4.0
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-security.php';
 
+        // Login form with ready designs - Added in 6.0.0
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-login-form.php';
+        LMSC_RSUM_Login_Form::init();
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-login-form-block.php';
+        LMSC_RSUM_Login_Form_Block::init();
+        add_action(
+            'elementor/widgets/register',
+            static function ( $widgets ): void {
+                require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-login-form-elementor.php';
+                $widgets->register( new LMSC_RSUM_Login_Form_Elementor() );
+            }
+        );
+
         // Unified Rules system - Added in 4.2.0 (Phase 4)
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rules-repository.php';
+        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-form-bridges.php';
+        ( new LMSC_RSUM_Form_Bridges() )->init();
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-rule-resolver.php';
         $this->rule_resolver = new LMSC_RSUM_Rule_Resolver();
 
         // Setup Wizard - Added in 4.1.0. It receives the same read-only
         // resolver used at runtime so integration detection cannot drift.
         require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-setup-wizard.php';
-        ( new LMSC_RSUM_Setup_Wizard( $this->rule_resolver ) )->init();
+        ( new LMSC_RSUM_Setup_Wizard() )->init();
 
-        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-rules-table.php';
         require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-rules-controller.php';
         $this->rule_resolver->init();
         $this->rules_controller  = new LMSC_RSUM_Rules_Controller( $this->rule_resolver );
         $this->rules_controller->init();
 
+        // Import from LoginWP and LoginPress - Added in 6.0.0
+        if ( is_admin() ) {
+            require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-importer.php';
+            ( new LMSC_RSUM_Importer( $this->rule_resolver ) )->init();
+            LMSC_RSUM_Menu_Links::init();
+        }
+        require_once LMSC_RSUM_PLUGIN_DIR . 'admin/class-lmsc-rsum-form-designer.php';
+        LMSC_RSUM_Form_Designer::init();
+
         // v4 → v5 Migration - Added in 4.2.0 (Phase 5)
         require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-migration.php';
         ( new LMSC_RSUM_Migration() )->init();
-
-        // Form-login bridges - Added in 5.0.0 (Integration Batch 2)
-        require_once LMSC_RSUM_PLUGIN_DIR . 'includes/class-lmsc-rsum-form-bridges.php';
-        ( new LMSC_RSUM_Form_Bridges( $this->rule_resolver ) )->init();
 
         $this->loader = new LMSC_RSUM_Loader();
     }
@@ -213,7 +238,6 @@ class LMSC_RSUM_Core {
 
         // AJAX handlers
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_dismiss_notice', $admin, 'ajax_dismiss_notice' );
-        $this->loader->add_action( 'wp_ajax_lmsc_rsum_save_settings', $admin, 'ajax_save_settings' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_import_settings', $admin, 'ajax_import_settings' );
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_reset_settings', $admin, 'ajax_reset_settings' );
         
@@ -235,12 +259,6 @@ class LMSC_RSUM_Core {
         // Use direct add_action for wp_login to ensure it fires on wp-login.php
         add_action( 'wp_login', [ $analytics, 'track_user_login' ], 10, 2 );
         $this->loader->add_action( 'wp_dashboard_setup', $analytics, 'add_dashboard_widget' );
-        
-        // Lazy loading for analytics data (performance optimization)
-        $this->loader->add_action( 'wp_ajax_lmsc_rsum_load_analytics', $analytics, 'ajax_load_analytics' );
-
-        // Clear analytics data (Added in 3.8.1)
-        $this->loader->add_action( 'wp_ajax_lmsc_rsum_clear_analytics', $analytics, 'ajax_clear_logs' );
 
         // Redirect Activity Log AJAX handlers (Added in 4.0.0)
         $this->loader->add_action( 'wp_ajax_lmsc_rsum_get_redirect_log', $this, 'ajax_get_redirect_log' );
@@ -275,15 +293,30 @@ class LMSC_RSUM_Core {
 
         // Nav menu processing
         $this->loader->add_filter( 'wp_setup_nav_menu_item', $public, 'setup_nav_menu_item' );
+        $this->loader->add_filter( 'wp_get_nav_menu_items', $public, 'filter_nav_menu_objects' );
         $this->loader->add_filter( 'wp_nav_menu_objects', $public, 'filter_nav_menu_objects' );
         
         // Avatar and Username rendering in menu walker (fixes HTML escaping)
         $this->loader->add_filter( 'walker_nav_menu_start_el', $public, 'render_avatar_in_menu', 10, 4 );
         $this->loader->add_filter( 'walker_nav_menu_start_el', $public, 'render_username_in_menu', 10, 4 );
 
+        // Icons chosen in the menu editor.
+        $this->loader->add_filter( 'nav_menu_item_title', $public, 'add_menu_item_icon', 10, 2 );
+
+        // WordPress can copy a classic menu into a Navigation block during a
+        // visitor's request. Keep the smart markers in that copy.
+        $this->loader->add_filter( 'wp_navigation_should_create_fallback', $public, 'pause_for_menu_conversion' );
+        $this->loader->add_action( 'save_post_wp_navigation', $public, 'resume_after_menu_conversion' );
+        $this->loader->add_filter( 'wp_nav_menu_args', $public, 'resume_after_menu_conversion' );
+
+        // Remember the page a visitor came from while they use wp-login.php.
+        $this->loader->add_action( 'login_form', $public, 'print_referrer_field' );
+        $this->loader->add_action( 'login_form_register', $public, 'trust_registration_destination' );
+
         // Block-theme Navigation Link support and editor inserter variations.
         $this->loader->add_filter( 'render_block', $public, 'render_navigation_link_block', 10, 2 );
         $this->loader->add_action( 'enqueue_block_editor_assets', $public, 'enqueue_navigation_block_editor_assets' );
+        $this->loader->add_filter( 'block_editor_settings_all', $public, 'add_navigation_block_editor_styles' );
         $this->loader->add_filter( 'lmsc_rsum_wizard_navigation_targets', $public, 'add_navigation_block_targets' );
         $this->loader->add_filter( 'lmsc_rsum_wizard_create_navigation_item', $public, 'create_navigation_block_item', 10, 3 );
 
@@ -309,19 +342,11 @@ class LMSC_RSUM_Core {
         $this->loader->add_filter( 'logout_redirect', $public, 'filter_logout_redirect', 99, 3 );
         $this->loader->add_filter( 'logout_redirect', $public, 'finalize_logout_redirect', PHP_INT_MAX, 3 );
 
-        // WooCommerce login redirect compatibility (Added in 3.7.2)
-        // WooCommerce uses its own 'woocommerce_login_redirect' filter instead of 'login_redirect'
-        $this->loader->add_filter( 'woocommerce_login_redirect', $public, 'filter_wc_login_redirect', 99, 2 );
-        $this->loader->add_filter( 'woocommerce_login_redirect', $public, 'finalize_integration_login_redirect', PHP_INT_MAX, 2 );
-
-        // MemberPress login redirect compatibility (Added in 3.7.2)
-        // MemberPress uses 'mepr_process_login_redirect_url' instead of 'login_redirect'
-        $this->loader->add_filter( 'mepr_process_login_redirect_url', $public, 'filter_mepr_login_redirect', 99, 2 );
-        $this->loader->add_filter( 'mepr_process_login_redirect_url', $public, 'finalize_integration_login_redirect', PHP_INT_MAX, 2 );
-
-        // LifterLMS passes a numeric user ID to its native login filter.
-        $this->loader->add_filter( 'lifterlms_login_redirect', $public, 'filter_lifterlms_login_redirect', 99, 2 );
-        $this->loader->add_filter( 'lifterlms_login_redirect', $public, 'finalize_lifterlms_login_redirect', PHP_INT_MAX, 2 );
+        // Login forms of other plugins, which skip the standard filter.
+        foreach ( LMSC_RSUM_Form_Bridges::LOGIN_FILTERS as $hook => $form ) {
+            $this->loader->add_filter( $hook, $public, 'filter_form_login_redirect', 99, $form[1] + 1 );
+            $this->loader->add_filter( $hook, $public, 'finalize_form_login_redirect', PHP_INT_MAX, $form[1] + 1 );
+        }
 
         // MemberPress can bypass the normal logout_redirect filter from a
         // late wp_logout callback, so preserve the user and bridge its URL.
@@ -338,16 +363,6 @@ class LMSC_RSUM_Core {
      */
     public function run(): void {
         $this->loader->run();
-    }
-
-    /**
-     * Get the loader instance.
-     *
-     * @since 3.0.0
-     * @return LMSC_RSUM_Loader
-     */
-    public function get_loader(): LMSC_RSUM_Loader {
-        return $this->loader;
     }
 
     /**
@@ -374,6 +389,11 @@ class LMSC_RSUM_Core {
 
         $result = LMSC_RSUM_Redirect_Log::get_entries( $args );
         $stats  = LMSC_RSUM_Redirect_Log::get_stats();
+        $format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+        foreach ( $result['items'] as &$item ) {
+            $item['when'] = mysql2date( $format, $item['created_at'] );
+        }
+        unset( $item );
 
         wp_send_json_success( [
             'items' => $result['items'],
@@ -420,6 +440,7 @@ class LMSC_RSUM_Core {
 
         $args = [
             'redirect_type' => isset( $_POST['redirect_type'] ) ? sanitize_key( wp_unslash( $_POST['redirect_type'] ) ) : '',
+            'search'        => isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '',
             'date_from'     => isset( $_POST['date_from'] ) ? sanitize_text_field( wp_unslash( $_POST['date_from'] ) ) : '',
             'date_to'       => isset( $_POST['date_to'] ) ? sanitize_text_field( wp_unslash( $_POST['date_to'] ) ) : '',
         ];

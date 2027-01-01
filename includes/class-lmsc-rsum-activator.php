@@ -53,32 +53,41 @@ class LMSC_RSUM_Activator {
         'avatar_gradient_end'    => '#764ba2',
         'avatar_gradient_angle'  => '135',
         'avatar_shadow'          => false,
-        'avatar_hover_effect'    => false,
+        'avatar_hover_effect'    => 'none',
+        'avatar_glow'            => false,
+        'avatar_show_name'       => false,
+        'avatar_online_indicator' => 'none',
+        'avatar_online_color'    => '#22c55e',
         'username_format'        => 'display_name',
         'username_prefix'        => '',
         'username_font_weight'   => '500',
         'username_color'         => '',
         'hide_admin_bar_enabled' => false,
         'hide_admin_bar_roles'   => [],
+        'restrict_admin_enabled' => false,
+        'restrict_admin_roles'   => [],
+        'restrict_admin_redirect' => '',
         'analytics_enabled'      => false,
         'installation_reporting_enabled' => false,
+        'installation_reporting_consent' => false,
         'redirect_logging_enabled' => false,
         'redirect_log_ip_enabled'  => false,
         'redirect_log_retention_days' => 30,
+        'login_form'             => [],
         'custom_menu_items'      => [
             [
                 'type'   => 'dashboard',
                 'label'  => 'Dashboard',
                 'url'    => '',
-                'icon'   => 'dashicons-dashboard',
-                'role'   => 'editor', // Only show to editors/admins
+                'icon'   => 'dashboard',
+                'role'   => 'edit_posts', // Anyone who can write posts
                 'newtab' => false,
             ],
             [
                 'type'   => 'profile',
                 'label'  => 'My Profile',
                 'url'    => '',
-                'icon'   => 'dashicons-admin-users',
+                'icon'   => 'user',
                 'role'   => 'all',
                 'newtab' => false,
             ],
@@ -86,7 +95,7 @@ class LMSC_RSUM_Activator {
                 'type'   => 'logout',
                 'label'  => 'Log Out',
                 'url'    => '',
-                'icon'   => 'dashicons-migrate',
+                'icon'   => 'logout',
                 'role'   => 'all',
                 'newtab' => false,
             ],
@@ -209,6 +218,13 @@ class LMSC_RSUM_Activator {
             }
         }
 
+        // The old plugin had no redirect type; a saved URL means "custom".
+        foreach ( [ 'login', 'logout' ] as $direction ) {
+            if ( ! empty( $new_options[ $direction . '_redirect' ] ) ) {
+                $new_options[ $direction . '_redirect_type' ] = 'custom';
+            }
+        }
+
         // Save migrated options
         update_option( 'lmsc_rsum_options', $new_options );
         update_option( 'lmsc_rsum_migrated_from_llrm', true );
@@ -223,5 +239,29 @@ class LMSC_RSUM_Activator {
      */
     public static function get_defaults(): array {
         return self::$default_options;
+    }
+
+    /**
+     * Fill missing settings with defaults.
+     *
+     * Runtime, Settings, and the redirect tester all read settings through
+     * this method, so a screen never shows a value the site does not use.
+     *
+     * @since 5.6.0
+     * @param mixed $saved Stored `lmsc_rsum_options` value.
+     * @return array<string, mixed>
+     */
+    public static function with_defaults( $saved ): array {
+        $saved = is_array( $saved ) ? $saved : [];
+
+        // Settings older than the redirect-type choice stored only a URL.
+        // Defaults must not replace that URL with the home page.
+        foreach ( [ 'login', 'logout' ] as $direction ) {
+            if ( ! isset( $saved[ $direction . '_redirect_type' ] ) && ! empty( $saved[ $direction . '_redirect' ] ) ) {
+                $saved[ $direction . '_redirect_type' ] = 'custom';
+            }
+        }
+
+        return wp_parse_args( $saved, self::$default_options );
     }
 }

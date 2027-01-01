@@ -25,6 +25,12 @@ require_once dirname( __DIR__ ) . '/includes/class-lmsc-rsum-navigation-destinat
  */
 class LMSC_RSUM_Public {
 
+    /** Marks a log-out link whose destination was set on that link. */
+    const EXPLICIT_LOGOUT_ARG = 'lmsc_rsum_to';
+
+    /** Login form field that remembers the page a visitor came from. */
+    const REFERRER_FIELD = 'lmsc_rsum_referrer';
+
     /**
      * Plugin options.
      *
@@ -46,6 +52,9 @@ class LMSC_RSUM_Public {
     /** @var WP_User|null User captured before a late integration handles logout. */
     private $logout_user = null;
 
+    /** Whether WordPress is copying a classic menu, so smart markers must stay. */
+    private bool $keep_markers = false;
+
     /**
      * Constructor.
      *
@@ -55,20 +64,6 @@ class LMSC_RSUM_Public {
     public function __construct( array $options ) {
         $this->options                 = $options;
         $this->navigation_destinations = new LMSC_RSUM_Navigation_Destinations( $options );
-    }
-
-    /**
-     * Setup caching compatibility for logged-in users.
-     *
-     * Tells caching plugins to exclude pages with user-specific content.
-     *
-     * @since 3.4.0
-     * @return void
-     */
-    public function setup_caching_compatibility(): void {
-        // Kept as a no-op for backward compatibility with sites that call this
-        // method directly. Core now registers add_cache_headers() on
-        // send_headers, which fires before template_redirect.
     }
 
     /**
@@ -103,19 +98,6 @@ class LMSC_RSUM_Public {
             $vary['cookie'] = 'Cookie';
             header( 'Vary: ' . implode( ', ', array_values( $vary ) ), true );
         }
-    }
-
-    /**
-     * Add URI patterns to exclude from WP Rocket cache.
-     *
-     * @since 3.4.0
-     * @param array<int, string> $uris URIs to reject.
-     * @return array<int, string>
-     */
-    public function cache_reject_uri( array $uris ): array {
-        // Only exclude pages that actually use our dynamic menu content.
-        // WP Rocket handles logged-in user caching separately via its own settings.
-        return $uris;
     }
 
     /**
@@ -219,17 +201,18 @@ class LMSC_RSUM_Public {
         }
 
         // Redirect to configured URL or homepage
-        $redirect_url = isset( $this->options['restrict_admin_redirect'] )
-            ? esc_url_raw( (string) $this->options['restrict_admin_redirect'] )
-            : '';
-        $redirect_url = wp_validate_redirect( $redirect_url, home_url( '/' ) );
+        $redirect_url = $this->resolve_configured_url( (string) ( $this->options['restrict_admin_redirect'] ?? '' ), $user, home_url( '/' ) );
 
-        // Redirecting a restricted user back into wp-admin creates a loop.
-        if ( strpos( trailingslashit( $redirect_url ), trailingslashit( admin_url() ) ) === 0 ) {
+        // Redirecting a restricted user back into wp-admin creates a loop. The
+        // saved destination can be a full URL or a path on this site.
+        $target     = wp_parse_url( $redirect_url );
+        $admin      = wp_parse_url( admin_url() );
+        $same_host  = empty( $target['host'] ) || 0 === strcasecmp( $target['host'], (string) ( $admin['host'] ?? '' ) );
+        if ( $same_host && 0 === strpos( trailingslashit( (string) ( $target['path'] ?? '/' ) ), (string) ( $admin['path'] ?? '/wp-admin/' ) ) ) {
             $redirect_url = home_url( '/' );
         }
 
-        wp_safe_redirect( $redirect_url, 302, 'Login Logout Menu & Redirect' );
+        wp_safe_redirect( $redirect_url, 302, 'LoginRoute' );
         exit;
     }
 
@@ -245,13 +228,11 @@ class LMSC_RSUM_Public {
         $avatar_enabled = $this->options['avatar_enabled'] ?? true;
         $hide_on_mobile = ! empty( $this->options['hide_on_mobile'] );
         
-        // Check if we need to load styles (has menu locations or avatar enabled)
-        if ( ! $avatar_enabled && ! $hide_on_mobile && ! has_nav_menu( 'primary' ) && ! has_nav_menu( 'secondary' ) ) {
-            // Still check for any registered menu location
-            $locations = get_nav_menu_locations();
-            if ( empty( $locations ) ) {
-                return; // No menus, no need for styles
-            }
+        // Without a menu there is nothing to style. Block themes keep their
+        // menus outside the theme's menu locations.
+        $is_block_theme = function_exists( 'wp_is_block_theme' ) && wp_is_block_theme();
+        if ( ! $avatar_enabled && ! $hide_on_mobile && ! $is_block_theme && empty( get_nav_menu_locations() ) ) {
+            return;
         }
 
         // Use minified CSS in production for better performance
@@ -265,15 +246,26 @@ class LMSC_RSUM_Public {
             'all'
         );
 
-        // Font Awesome: Check if enabled in settings
-        // Note: External CDN removed per WordPress.org guidelines
-        // Users can load Font Awesome via their theme or a dedicated plugin
-        $fontawesome_enabled = $this->options['fontawesome_enabled'] ?? true;
-        if ( $fontawesome_enabled ) {
-            // Check if Font Awesome is already registered by theme
-            if ( ! wp_style_is( 'font-awesome', 'registered' ) && ! wp_style_is( 'fontawesome', 'registered' ) ) {
-                // Font Awesome must be provided by theme or user
-                // We cannot load external CDN per WordPress.org guidelines
+        // Avatar, username, and dropdown items exist only for signed-in users,
+        // so guests never download their styles.
+        if ( ! is_user_logged_in() ) {
+            return;
+        }
+
+        if ( ! empty( $this->options['dropdown_menu_enabled'] ) ) {
+            wp_enqueue_script(
+                'lmsc-rsum-account-menu',
+                LMSC_RSUM_PLUGIN_URL . 'public/js/lmsc-rsum-account-menu.js',
+                [],
+                LMSC_RSUM_VERSION,
+                true
+            );
+            foreach ( $this->get_dropdown_items() as $item ) {
+                $icon = (string) ( $item['icon'] ?? '' );
+                if ( '' === LMSC_RSUM_Icons::name( $icon ) && false !== strpos( $icon, 'dashicons' ) ) {
+                    wp_enqueue_style( 'dashicons' );
+                    break;
+                }
             }
         }
 
@@ -287,317 +279,94 @@ class LMSC_RSUM_Public {
     /**
      * Generate dynamic CSS based on appearance settings.
      *
+     * The wrapper draws the ring, shadow, and shape; the image fills it. Every
+     * combination of shape and border therefore uses the same few rules.
+     *
      * @since  3.3.0
      * @access private
      * @return string CSS styles.
      */
     private function generate_dynamic_css(): string {
+        $o       = LMSC_RSUM_Activator::with_defaults( $this->options );
+        $size    = max( 16, absint( $o['avatar_size'] ) );
+        $type    = (string) $o['avatar_border_type'];
+        $width   = 'none' === $type ? 0 : min( 6, absint( $o['avatar_border_width'] ) );
+        $hexagon = 'hexagon' === $o['avatar_style'];
+        $radius  = [ 'rounded' => '8px', 'square' => '0', 'hexagon' => '0' ][ $o['avatar_style'] ] ?? '50%';
+        $clip    = $hexagon ? 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)' : 'none';
+        $color   = esc_attr( (string) ( 'gradient' === $type ? $o['avatar_gradient_start'] : $o['avatar_border_color'] ) );
+        $fill    = $width < 1 ? 'transparent' : $color;
+        if ( 'gradient' === $type && $width > 0 ) {
+            $fill = sprintf( 'linear-gradient(%ddeg, %s, %s)', (int) $o['avatar_gradient_angle'], $color, esc_attr( (string) $o['avatar_gradient_end'] ) );
+        }
+
+        $shadows = [];
+        if ( ! empty( $o['avatar_shadow'] ) ) {
+            $shadows[] = '0 2px 8px rgba(0, 0, 0, .18)';
+        }
+        if ( ! empty( $o['avatar_glow'] ) ) {
+            $shadows[] = "0 0 10px {$color}";
+        }
+
+        // Versions before 5.0 stored the hover effect as true or false.
+        $hover = $o['avatar_hover_effect'];
+        $hover = in_array( $hover, [ true, 1, '1' ], true ) ? 'scale' : (string) $hover;
+        $moves = [ 'scale' => 'scale(1.08)', 'lift' => 'translateY(-2px)', 'rotate' => 'rotate(5deg)' ];
+        $rules = [];
+
+        // Themes paint hover, active, and current-item boxes behind menu links.
+        // The repeated class outranks their selectors without listing them all.
+        $item = 'li' . str_repeat( '.rsum-avatar-item', 4 );
+        $rules["{$item}, {$item} > a"] = 'background: transparent !important; box-shadow: none !important; outline: 0 !important; border-color: transparent !important; text-decoration: none !important;';
+        $rules["{$item}::before, {$item}::after, {$item} > a::before, {$item} > a::after"] = 'display: none !important; content: none !important;';
+        $rules["{$item} > a"] = 'display: inline-flex !important; align-items: center !important; gap: 8px !important; width: -moz-fit-content !important; width: fit-content !important; min-width: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; font-size: 0 !important; line-height: 0 !important;';
+
+        $rules['.rsum-avatar-shell'] = 'position: relative; display: inline-block; line-height: 0; vertical-align: middle;'
+            // A clipped shape also clips its own shadow, so the parent casts it.
+            . ( $hexagon && $shadows ? ' filter: drop-shadow(' . implode( ') drop-shadow(', $shadows ) . ');' : '' );
+        $rules['.rsum-avatar-item .rsum-avatar-wrapper'] = sprintf(
+            'display: block !important; box-sizing: border-box !important; width: %1$dpx !important; height: %1$dpx !important; padding: %2$dpx !important; background: %3$s; border-radius: %4$s !important; clip-path: %5$s; box-shadow: %6$s; transition: transform .2s ease, box-shadow .2s ease;',
+            $size + $width * 2,
+            $width,
+            $fill,
+            $radius,
+            $clip,
+            $hexagon || ! $shadows ? 'none' : implode( ', ', $shadows )
+        );
+        $rules['.rsum-avatar-item .rsum-avatar'] = sprintf(
+            'display: block !important; box-sizing: border-box; width: %1$dpx !important; height: %1$dpx !important; min-width: %1$dpx; max-width: none; margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: %2$s !important; clip-path: %3$s; object-fit: cover;',
+            $size,
+            $radius,
+            $clip
+        );
+        if ( isset( $moves[ $hover ] ) ) {
+            $rules['.rsum-avatar-item > a:hover .rsum-avatar-wrapper'] = 'transform: ' . $moves[ $hover ] . ';';
+        } elseif ( 'glow' === $hover ) {
+            $rules['.rsum-avatar-item > a:hover .rsum-avatar-shell'] = 'filter: drop-shadow(0 0 6px ' . ( $width > 0 ? $color : 'currentColor' ) . ');';
+        }
+        // The link outline is removed above, so keyboard focus is shown on the avatar.
+        $rules['.rsum-avatar-item > a:focus-visible .rsum-avatar-shell'] = "outline: 2px solid currentColor !important; outline-offset: 3px; border-radius: {$radius};";
+
+        if ( 'dot' === $o['avatar_online_indicator'] ) {
+            $rules['.rsum-avatar-shell .rsum-avatar-dot'] = sprintf(
+                'position: absolute; right: 0; bottom: 0; box-sizing: content-box; width: %1$dpx; height: %1$dpx; border: 2px solid #fff; border-radius: 50%%; background: %2$s; pointer-events: none;',
+                max( 8, (int) round( $size * 0.22 ) ),
+                esc_attr( (string) $o['avatar_online_color'] )
+            );
+        }
+
+        $name = 'font-weight: ' . esc_attr( (string) $o['username_font_weight'] ) . ';'
+            . ( empty( $o['username_color'] ) ? '' : ' color: ' . esc_attr( (string) $o['username_color'] ) . ' !important;' );
+        $rules['.rsum-username-item > a, .rsum-avatar-item .rsum-avatar-name'] = $name;
+        if ( ! empty( $o['avatar_show_name'] ) ) {
+            // The link hides its own text size above, so the name needs one.
+            $rules['.rsum-avatar-item .rsum-avatar-name'] = 'font-size: 15px !important; line-height: 1.2 !important;';
+        }
+
         $css = '';
-
-        // Avatar shape
-        $avatar_style = $this->options['avatar_style'] ?? 'circle';
-        switch ( $avatar_style ) {
-            case 'circle':
-                $border_radius = '50%';
-                break;
-            case 'rounded':
-                $border_radius = '8px';
-                break;
-            case 'square':
-            case 'hexagon': // Hexagon uses clip-path
-                $border_radius = '0';
-                break;
-            default:
-                $border_radius = '50%';
-                break;
+        foreach ( $rules as $selector => $declarations ) {
+            $css .= $selector . ' { ' . $declarations . " }\n";
         }
-
-        // Avatar border. We cap the visible ring at 3px regardless of what's saved —
-        // anything thicker turns the avatar into a "thick frame" with a tiny picture inside,
-        // which is the BuddyBoss anti-pattern we're trying to avoid.
-        $border_width = min( 3, absint( $this->options['avatar_border_width'] ?? 2 ) );
-        $border_color = $this->options['avatar_border_color'] ?? '#ffffff';
-        $border_type  = $this->options['avatar_border_type'] ?? 'solid';
-
-        // Avatar shadow
-        $shadow = ! empty( $this->options['avatar_shadow'] ) 
-            ? '0 2px 8px rgba(0, 0, 0, 0.1)' 
-            : 'none';
-
-        // Glow effect — kept very restrained. Anything more turns it into a purple cloud.
-        $glow_enabled = ! empty( $this->options['avatar_glow'] );
-        $glow_shadow = '';
-        if ( $glow_enabled && $border_type === 'gradient' ) {
-            $gradient_start = $this->options['avatar_gradient_start'] ?? '#667eea';
-            $glow_shadow = ", 0 0 0 2px " . esc_attr( $gradient_start ) . "1f";
-        } elseif ( $glow_enabled ) {
-            $glow_shadow = ", 0 0 0 2px " . esc_attr( $border_color ) . "33";
-        }
-
-        // ── Kill the theme's hover/active "box" behind the circular avatar ──────
-        // Themes paint backgrounds on the <li>, <a>, shell, pseudo-elements,
-        // focus outlines, AND various active/open/expanded states for dropdowns.
-        // Each selector below is doubled (e.g. .rsum-avatar-item.rsum-avatar-item)
-        // to bump specificity above the theme's likely rule, while still being
-        // valid CSS that doesn't need !important alone to win.
-        $base   = 'li.rsum-avatar-item.rsum-avatar-item'; // doubled class = +1 specificity
-        $states = [
-            '',
-            ':hover',
-            ':focus',
-            ':focus-within',
-            ':active',
-            '.current-menu-item',
-            '.current-menu-item:hover',
-            '.current_page_item',
-            '.current-menu-ancestor',
-            '.current-menu-parent',
-            '.is-active',
-            '.is-open',
-            '.opened',
-            '[aria-expanded="true"]',
-            '[aria-current]',
-            '.elementor-item-active',
-            '.menu-item-has-children',
-        ];
-        $bg_targets = [];
-        foreach ( $states as $s ) {
-            $bg_targets[] = $base . $s;
-            $bg_targets[] = $base . $s . ' > a';
-            $bg_targets[] = $base . $s . ' > a:hover';
-            $bg_targets[] = $base . $s . ' > a:focus';
-            $bg_targets[] = $base . $s . ' > a:focus-visible';
-            $bg_targets[] = $base . $s . ' > a:active';
-            $bg_targets[] = $base . $s . ' > a[aria-expanded="true"]';
-        }
-        // Aria states often live ON the <a>, not the <li>.
-        $bg_targets[] = $base . ' > a[aria-expanded="true"]';
-        $bg_targets[] = $base . ' > a[aria-current]';
-        $css .= implode( ",\n", $bg_targets ) . " {\n";
-        $css .= "    background: transparent !important;\n";
-        $css .= "    background-color: transparent !important;\n";
-        $css .= "    background-image: none !important;\n";
-        $css .= "    box-shadow: none !important;\n";
-        $css .= "    outline: 0 !important;\n";
-        $css .= "    outline-offset: 0 !important;\n";
-        $css .= "    border-color: transparent !important;\n";
-        $css .= "    text-decoration: none !important;\n";
-        $css .= "}\n";
-        // Pseudo-elements many themes use to paint a fill / underline / pill / active bar.
-        $css .= "li.rsum-avatar-item > a::before,\n";
-        $css .= "li.rsum-avatar-item > a::after,\n";
-        $css .= "li.rsum-avatar-item::before,\n";
-        $css .= "li.rsum-avatar-item::after,\n";
-        $css .= "li.rsum-avatar-item.current-menu-item > a::before,\n";
-        $css .= "li.rsum-avatar-item.current-menu-item > a::after,\n";
-        $css .= "li.rsum-avatar-item.current-menu-item::before,\n";
-        $css .= "li.rsum-avatar-item.current-menu-item::after {\n";
-        $css .= "    display: none !important;\n";
-        $css .= "    background: transparent !important;\n";
-        $css .= "    background-image: none !important;\n";
-        $css .= "    content: none !important;\n";
-        $css .= "    border: 0 !important;\n";
-        $css .= "    opacity: 0 !important;\n";
-        $css .= "}\n";
-        // Shrink-wrap the link tight to the avatar — no padding rectangle to fill.
-        $css .= "li.rsum-avatar-item > a {\n";
-        $css .= "    padding: 0 !important;\n";
-        $css .= "    margin: 0 !important;\n";
-        $css .= "    line-height: 0 !important;\n";
-        $css .= "    font-size: 0 !important;\n";
-        $css .= "    border-radius: 999px !important;\n";
-        $css .= "    width: -moz-fit-content !important;\n";
-        $css .= "    width: fit-content !important;\n";
-        $css .= "    min-width: 0 !important;\n";
-        $css .= "    max-width: none !important;\n";
-        $css .= "}\n";
-
-        // Lock the avatar img to a perfect square (themes sometimes set width:auto or
-        // squash height in flex menu items — this is what was making the ring oval).
-        $av_size = absint( $this->options['avatar_size'] ?? 36 );
-        $css .= ".rsum-avatar-item .rsum-avatar {\n";
-        $css .= "    width: {$av_size}px !important;\n";
-        $css .= "    height: {$av_size}px !important;\n";
-        $css .= "    min-width: {$av_size}px;\n";
-        $css .= "    min-height: {$av_size}px;\n";
-        $css .= "    max-width: {$av_size}px;\n";
-        $css .= "    max-height: {$av_size}px;\n";
-        $css .= "    aspect-ratio: 1 / 1;\n";
-        $css .= "    object-fit: cover;\n";
-        $css .= "    box-sizing: border-box;\n";
-        $css .= "}\n";
-
-        // Hexagon shape CSS — grid centering is bulletproof against theme box-sizing resets.
-        if ( $avatar_style === 'hexagon' ) {
-            $ring_size = $av_size + ( $border_width > 0 ? $border_width * 2 : 0 );
-            $css .= ".rsum-avatar-item .rsum-avatar-wrapper {\n";
-            $css .= "    position: relative !important;\n";
-            $css .= "    display: grid !important;\n";
-            $css .= "    place-items: center !important;\n";
-            $css .= "    width: {$ring_size}px !important;\n";
-            $css .= "    height: {$ring_size}px !important;\n";
-            $css .= "    aspect-ratio: 1 / 1 !important;\n";
-            $css .= "    box-sizing: border-box !important;\n";
-            $css .= "    padding: 0 !important;\n";
-            $css .= "    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);\n";
-            if ( $border_type === 'gradient' && $border_width > 0 ) {
-                $gradient_start = $this->options['avatar_gradient_start'] ?? '#8b5cf6';
-                $gradient_end   = $this->options['avatar_gradient_end']   ?? '#06b6d4';
-                $css .= "    background: linear-gradient(135deg, " . esc_attr( $gradient_start ) . ", " . esc_attr( $gradient_end ) . ");\n";
-            }
-            $css .= "    box-shadow: {$shadow}{$glow_shadow};\n";
-            $css .= "}\n";
-
-            $css .= ".rsum-avatar-item .rsum-avatar {\n";
-            $css .= "    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);\n";
-            $css .= "    border-radius: 0 !important;\n";
-            $css .= "    display: block !important;\n";
-            $css .= "    border: 0 !important;\n";
-            $css .= "    margin: 0 !important;\n";
-            $css .= "}\n";
-        }
-        // Gradient ring (non-hexagon) — uses grid to perfectly center the avatar.
-        elseif ( $border_type === 'gradient' && $border_width > 0 ) {
-            $gradient_start = $this->options['avatar_gradient_start'] ?? '#667eea';
-            $gradient_end   = $this->options['avatar_gradient_end']   ?? '#764ba2';
-            $gradient_angle = $this->options['avatar_gradient_angle'] ?? '135';
-
-            $ring_size = $av_size + $border_width * 2;
-            $css .= ".rsum-avatar-item .rsum-avatar-wrapper {\n";
-            $css .= "    position: relative !important;\n";
-            $css .= "    display: grid !important;\n";
-            $css .= "    place-items: center !important;\n";
-            $css .= "    width: {$ring_size}px !important;\n";
-            $css .= "    height: {$ring_size}px !important;\n";
-            $css .= "    aspect-ratio: 1 / 1 !important;\n";
-            $css .= "    box-sizing: border-box !important;\n";
-            $css .= "    padding: 0 !important;\n";
-            $css .= "    background: linear-gradient({$gradient_angle}deg, " . esc_attr( $gradient_start ) . ", " . esc_attr( $gradient_end ) . ");\n";
-            $css .= "    border-radius: {$border_radius} !important;\n";
-            $css .= "    box-shadow: {$shadow}{$glow_shadow};\n";
-            $css .= "    flex: 0 0 auto;\n";
-            $css .= "}\n";
-
-            $css .= ".rsum-avatar-item .rsum-avatar {\n";
-            $css .= "    border-radius: {$border_radius} !important;\n";
-            $css .= "    display: block !important;\n";
-            $css .= "    border: 0 !important;\n";
-            $css .= "    margin: 0 !important;\n";
-            $css .= "}\n";
-        } else {
-            // Standard solid (or no) border. Same grid-centered wrapper for consistency.
-            $wrapper_size = $av_size + ( $border_width > 0 ? $border_width * 2 : 0 );
-            $css .= ".rsum-avatar-item .rsum-avatar-wrapper {\n";
-            $css .= "    display: grid !important;\n";
-            $css .= "    place-items: center !important;\n";
-            $css .= "    width: {$wrapper_size}px !important;\n";
-            $css .= "    height: {$wrapper_size}px !important;\n";
-            $css .= "    aspect-ratio: 1 / 1 !important;\n";
-            $css .= "    flex: 0 0 auto;\n";
-            $css .= "    box-sizing: border-box !important;\n";
-            $css .= "}\n";
-            $css .= ".rsum-avatar-item .rsum-avatar {\n";
-            $css .= "    border-radius: {$border_radius} !important;\n";
-            $css .= "    display: block !important;\n";
-            $css .= "    margin: 0 !important;\n";
-            if ( $border_width > 0 ) {
-                $css .= "    border: {$border_width}px solid " . esc_attr( $border_color ) . " !important;\n";
-            } else {
-                $css .= "    border: 0 !important;\n";
-            }
-            $shadow_with_glow = $shadow . $glow_shadow;
-            $css .= "    box-shadow: {$shadow_with_glow};\n";
-            $css .= "}\n";
-        }
-
-        // Avatar hover effect — v5 supports a string picker (none/scale/lift/glow/rotate).
-        // Back-compat: v4 stored this as a boolean; truthy → "scale".
-        $hover_raw = $this->options['avatar_hover_effect'] ?? 'none';
-        if ( $hover_raw === true || $hover_raw === 1 || $hover_raw === '1' ) {
-            $hover_raw = 'scale';
-        }
-        if ( ! in_array( $hover_raw, [ 'none', 'scale', 'lift', 'glow', 'rotate' ], true ) ) {
-            $hover_raw = 'none';
-        }
-        if ( $hover_raw !== 'none' ) {
-            $css .= ".rsum-avatar-item .rsum-avatar,\n";
-            $css .= ".rsum-avatar-item .rsum-avatar-wrapper { transition: transform .25s ease, box-shadow .25s ease, filter .25s ease; }\n";
-            $css .= ".rsum-avatar-item:hover .rsum-avatar,\n";
-            $css .= ".rsum-avatar-item:hover .rsum-avatar-wrapper {\n";
-            switch ( $hover_raw ) {
-                case 'scale':
-                    $css .= "    transform: scale(1.08);\n";
-                    break;
-                case 'lift':
-                    $css .= "    transform: translateY(-2px);\n";
-                    $css .= "    box-shadow: 0 8px 18px rgba(15, 23, 42, .18);\n";
-                    break;
-                case 'glow':
-                    $glow_c = $border_type === 'gradient' ? ( $this->options['avatar_gradient_start'] ?? '#667eea' ) : $border_color;
-                    $css .= "    box-shadow: 0 0 0 4px " . esc_attr( $glow_c ) . "33, 0 0 18px " . esc_attr( $glow_c ) . "66;\n";
-                    break;
-                case 'rotate':
-                    $css .= "    transform: rotate(-3deg) scale(1.04);\n";
-                    break;
-            }
-            $css .= "}\n";
-        }
-
-        // Shell — un-clipped positioning context.
-        $css .= ".rsum-avatar-shell { position: relative; display: inline-block; line-height: 0; vertical-align: middle; }\n";
-        $css .= ".rsum-avatar-shell .rsum-avatar-wrapper { display: inline-block; line-height: 0; }\n";
-
-        // Signed-in status dot — anchored to the shell. The offset is calculated so the dot
-        // sits at the avatar's bottom-right corner (not the gradient-ring's corner),
-        // which is what BuddyBoss / Discord / Facebook all do.
-        $online_mode = $this->options['avatar_online_indicator'] ?? 'none';
-        if ( $online_mode === 'dot' && is_user_logged_in() ) {
-            $online_c    = $this->options['avatar_online_color'] ?? '#22c55e';
-            $avatar_size = absint( $this->options['avatar_size'] ?? 36 );
-            $dot_size    = max( 8, (int) round( $avatar_size * 0.22 ) );
-            // If there's a gradient ring, the wrapper has padding = border_width.
-            // Push the dot inward by that much so it lands on the avatar edge.
-            $inset = ( $border_type === 'gradient' && $border_width > 0 ) ? $border_width : 0;
-            // Standard circle geometry: bottom-right point of inscribed square inside circle.
-            // We approximate with an offset of ~12% of avatar size from the visual corner.
-            $corner_offset = max( 0, (int) round( $avatar_size * 0.05 ) ) - 1;
-            $css .= ".rsum-avatar-shell .rsum-avatar-dot {\n";
-            $css .= "    position: absolute;\n";
-            $css .= "    right: " . ( $inset + $corner_offset ) . "px;\n";
-            $css .= "    bottom: " . ( $inset + $corner_offset ) . "px;\n";
-            $css .= "    width: {$dot_size}px; height: {$dot_size}px; border-radius: 50%;\n";
-            $css .= "    background: " . esc_attr( $online_c ) . ";\n";
-            $css .= "    border: 2px solid #ffffff;\n";
-            $css .= "    box-shadow: 0 1px 3px rgba(0,0,0,.18);\n";
-            $css .= "    pointer-events: none;\n";
-            $css .= "    z-index: 2;\n";
-            $css .= "    box-sizing: border-box;\n";
-            $css .= "}\n";
-        }
-
-        // Inline username beside the avatar — restore readable font-size since the
-        // link's font-size was zeroed out to kill phantom whitespace boxes.
-        if ( ! empty( $this->options['avatar_show_name'] ) ) {
-            $css .= ".rsum-avatar-item > a { display: inline-flex !important; align-items: center !important; gap: 8px !important; }\n";
-            $css .= ".rsum-avatar-name {\n";
-            $css .= "    font-size: 14px !important;\n";
-            $css .= "    line-height: 1 !important;\n";
-            $css .= "    font-weight: 500;\n";
-            $css .= "    color: inherit;\n";
-            $css .= "}\n";
-        }
-
-        // Username styling
-        $font_weight = $this->options['username_font_weight'] ?? '500';
-        $username_color = $this->options['username_color'] ?? '';
-
-        $css .= ".rsum-username-item a {\n";
-        $css .= "    font-weight: {$font_weight};\n";
-        if ( ! empty( $username_color ) ) {
-            $css .= "    color: " . esc_attr( $username_color ) . " !important;\n";
-        }
-        $css .= "}\n";
-
         return $css;
     }
 
@@ -606,15 +375,22 @@ class LMSC_RSUM_Public {
      *
      * Process special menu item URLs with our keywords.
      *
+     * Only a page a visitor sees gets real links. Everywhere an item is read to
+     * be edited or copied (Menus, Customizer, AJAX, REST, WP-CLI) the marker
+     * must stay, or saving would replace it with one user's log-out link.
+     *
      * @since 3.0.0
-     * @param object $item Menu item object.
-     * @return object
+     * @param mixed $item Menu item object.
+     * @return mixed
      */
-    public function setup_nav_menu_item( object $item ): object {
-        global $pagenow;
-
-        // Don't process on nav-menus.php or during AJAX
-        if ( 'nav-menus.php' === $pagenow || ( defined( 'DOING_AJAX' ) && DOING_AJAX ) ) {
+    public function setup_nav_menu_item( $item ) {
+        if (
+            ! is_object( $item )
+            || $this->keep_markers
+            || is_admin()
+            || ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+            || ( defined( 'WP_CLI' ) && WP_CLI )
+        ) {
             return $item;
         }
 
@@ -661,7 +437,7 @@ class LMSC_RSUM_Public {
 
             case '#rsumlogin#':
                 if ( is_user_logged_in() ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
                 $item->url = $this->get_login_url( $redirect_url );
@@ -669,7 +445,7 @@ class LMSC_RSUM_Public {
 
             case '#rsumlogout#':
                 if ( ! is_user_logged_in() ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
                 $item->url = $this->get_logout_url( $redirect_url );
@@ -677,42 +453,34 @@ class LMSC_RSUM_Public {
 
             case '#rsumregister#':
                 if ( is_user_logged_in() ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
                 $item->url = $this->get_register_url();
                 if ( '' === $item->url ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
                 break;
 
             case '#rsumprofile#':
                 if ( ! is_user_logged_in() ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
-                $item->url = $this->get_profile_url();
-                if ( '' === $item->url ) {
-                    $item->_invalid = true;
-                    return $item;
-                }
+                $item = $this->apply_profile_destination( $item );
                 break;
 
             case '#rsumavatar#':
                 if ( ! is_user_logged_in() ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
                 if ( empty( $this->options['avatar_enabled'] ?? true ) ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
-                $item->url     = $this->get_profile_url();
-                if ( '' === $item->url ) {
-                    $item->_invalid = true;
-                    return $item;
-                }
+                $item          = $this->apply_profile_destination( $item, ! empty( $this->options['dropdown_menu_enabled'] ) );
                 $item->title   = $this->get_user_avatar();
                 $avatar_classes = [ 'rsum-avatar-item' ];
                 // Add dropdown class if enabled
@@ -724,14 +492,10 @@ class LMSC_RSUM_Public {
 
             case '#rsumusername#':
                 if ( ! is_user_logged_in() ) {
-                    $item->_invalid = true;
+                    $item->_lmsc_rsum_hidden = true;
                     return $item;
                 }
-                $item->url     = $this->get_profile_url();
-                if ( '' === $item->url ) {
-                    $item->_invalid = true;
-                    return $item;
-                }
+                $item          = $this->apply_profile_destination( $item );
                 $item->title   = $this->get_username_display();
                 $item->classes = array_merge( (array) $item->classes, [ 'rsum-username-item' ] );
                 break;
@@ -743,27 +507,107 @@ class LMSC_RSUM_Public {
     }
 
     /**
-     * Filter nav menu objects to remove invalid items.
+     * Point a profile-based item at the account page.
+     *
+     * Without an account page the item has nothing to open. It stays hidden
+     * unless it is the parent of other links; see filter_nav_menu_objects().
+     *
+     * @since 5.6.0
+     */
+    private function apply_profile_destination( object $item, bool $opens_menu = false ): object {
+        $item->url = $this->get_profile_url();
+        if ( '' === $item->url ) {
+            $item->url                     = '#';
+            $item->_lmsc_rsum_hidden                = ! $opens_menu;
+            $item->_lmsc_rsum_parent_only = true;
+        }
+        return $item;
+    }
+
+    /**
+     * Remove items that do not apply to this visitor, with everything under them.
+     *
+     * WordPress drops items marked _invalid before any filter can see their
+     * children, which would then move to the top level. These items carry their
+     * own mark instead.
      *
      * @since 3.0.0
-     * @param array<object> $items Menu items.
-     * @return array<object>
+     * @param mixed $items Menu items.
+     * @return mixed
      */
-    public function filter_nav_menu_objects( array $items ): array {
-        foreach ( $items as $key => $item ) {
-            // Remove items marked as invalid
-            if ( ! empty( $item->_invalid ) ) {
-                unset( $items[ $key ] );
-                continue;
-            }
+    public function filter_nav_menu_objects( $items ) {
+        if ( ! is_array( $items ) ) {
+            return $items;
+        }
 
-            // Remove items that still have unprocessed keywords
-            if ( isset( $item->url ) && ( strpos( $item->url, '#rsum' ) !== false || strpos( $item->url, '#llrm' ) !== false ) ) {
-                unset( $items[ $key ] );
+        $parents = [];
+        foreach ( $items as $item ) {
+            if ( ! empty( $item->menu_item_parent ) ) {
+                $parents[ (string) $item->menu_item_parent ] = true;
             }
         }
 
-        return array_values( $items );
+        $hidden = [];
+        foreach ( $items as $key => $item ) {
+            $opens_submenu = ! empty( $item->_lmsc_rsum_parent_only ) && isset( $parents[ (string) ( $item->ID ?? '' ) ] );
+
+            if (
+                ( ! empty( $item->_lmsc_rsum_hidden ) && ! $opens_submenu )
+                // An unprocessed marker is never a working link, except where the menu is being edited.
+                || ( 'wp_nav_menu_objects' === current_filter() && isset( $item->url ) && $this->is_smart_menu_url( (string) $item->url ) )
+            ) {
+                $hidden[] = $key;
+            }
+        }
+
+        return LMSC_RSUM_Menu_Visibility::remove_items_with_children( $items, $hidden );
+    }
+
+    /**
+     * Add the icon chosen in the menu editor before the item's label.
+     *
+     * @since 5.6.0
+     * @param mixed $title Menu item label.
+     * @param mixed $item  Menu item object.
+     * @return mixed
+     */
+    public function add_menu_item_icon( $title, $item = null ) {
+        if ( ! is_string( $title ) || ! is_object( $item ) || ! is_numeric( $item->ID ?? null ) ) {
+            return $title;
+        }
+        $icon = LMSC_RSUM_Icons::svg( (string) get_post_meta( (int) $item->ID, LMSC_RSUM_Menu_Visibility::ICON_META, true ) );
+        return '' === $icon ? $title : $icon . $title;
+    }
+
+    /**
+     * Keep smart markers while WordPress copies a classic menu into a block menu.
+     *
+     * @since 5.6.0
+     * @param mixed $should_create Whether WordPress may create a fallback Navigation.
+     * @return mixed
+     */
+    public function pause_for_menu_conversion( $should_create ) {
+        $this->keep_markers = true;
+        return $should_create;
+    }
+
+    /**
+     * @since 5.6.0
+     * @param mixed $value Filtered value, returned unchanged.
+     * @return mixed
+     */
+    public function resume_after_menu_conversion( $value = null ) {
+        $this->keep_markers = false;
+        return $value;
+    }
+
+    /**
+     * Allow the saved "After registration" domain when WordPress redirects.
+     *
+     * @since 5.6.0
+     */
+    public function trust_registration_destination(): void {
+        LMSC_RSUM_Security::trust_configured_host( (string) ( $this->options['register_redirect'] ?? '' ) );
     }
 
     /**
@@ -821,80 +665,14 @@ class LMSC_RSUM_Public {
      * @return string
      */
     private function get_logout_url( string $redirect_url = '' ): string {
-        $user_id = get_current_user_id();
-
-        // If no per-item redirect is specified, check role/membership logout redirects
-        if ( empty( $redirect_url ) && $user_id ) {
-            $user = wp_get_current_user();
-
-            // 1. Role-based logout redirect
-            if ( ! empty( $this->options['role_logout_redirects'] ) ) {
-                foreach ( $this->options['role_logout_redirects'] as $rule ) {
-                    if ( ! empty( $rule['enabled'] ) && in_array( $rule['role'], (array) $user->roles, true ) && ! empty( $rule['url'] ) ) {
-                        $redirect_url = $this->process_redirect_placeholders( $rule['url'], $user_id );
-                        break;
-                    }
-                }
-            }
-
-            // 2. Membership-based logout redirect (only if no role match)
-            if ( empty( $redirect_url ) && ! empty( $this->options['membership_logout_redirects'] ) ) {
-                $logout_redirects = $this->options['membership_logout_redirects'];
-                $found_membership = false;
-
-                // MemberPress
-                if ( ! $found_membership && ! empty( $logout_redirects['memberpress'] ) && defined( 'MEPR_VERSION' ) && class_exists( 'MeprUser' ) ) {
-                    $mepr_user = new \MeprUser( $user_id );
-                    foreach ( $logout_redirects['memberpress'] as $product_id => $rule ) {
-                        if ( is_string( $rule ) ) {
-                            $rule = [ 'url' => $rule, 'enabled' => ! empty( $rule ) ];
-                        }
-                        if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && $mepr_user->is_active_on_membership( (int) $product_id ) ) {
-                            $redirect_url = $this->process_redirect_placeholders( $rule['url'], $user_id );
-                            $found_membership = true;
-                            break;
-                        }
-                    }
-                }
-
-                // PMPro
-                if ( ! $found_membership && ! empty( $logout_redirects['pmpro'] ) && function_exists( 'pmpro_hasMembershipLevel' ) ) {
-                    foreach ( $logout_redirects['pmpro'] as $level_id => $rule ) {
-                        if ( is_string( $rule ) ) {
-                            $rule = [ 'url' => $rule, 'enabled' => ! empty( $rule ) ];
-                        }
-                        if ( ! empty( $rule['enabled'] ) && ! empty( $rule['url'] ) && pmpro_hasMembershipLevel( (int) $level_id, $user_id ) ) {
-                            $redirect_url = $this->process_redirect_placeholders( $rule['url'], $user_id );
-                            break;
-                        }
-                    }
-                }
-            }
+        // Rules and the Settings fallback are resolved by the logout_redirect
+        // filter when the visitor signs out, so only a destination set on this
+        // link travels in the URL. The marker separates it from the
+        // redirect_to that themes and other plugins add to their own links.
+        if ( '' === $redirect_url ) {
+            return wp_logout_url();
         }
-
-        // 3. Global logout redirect (fallback)
-        if ( empty( $redirect_url ) ) {
-            $logout_type = $this->options['logout_redirect_type'] ?? 'custom';
-
-            switch ( $logout_type ) {
-                case 'default':
-                    break;
-                case 'home':
-                    $redirect_url = home_url();
-                    break;
-                case 'login':
-                    $redirect_url = wp_login_url();
-                    break;
-                case 'custom':
-                default:
-                    if ( ! empty( $this->options['logout_redirect'] ) ) {
-                        $redirect_url = $this->options['logout_redirect'];
-                    }
-                    break;
-            }
-        }
-
-        return wp_logout_url( $redirect_url );
+        return wp_logout_url( $redirect_url ) . '&amp;' . self::EXPLICIT_LOGOUT_ARG . '=1';
     }
 
     /**
@@ -929,8 +707,14 @@ class LMSC_RSUM_Public {
      * @return string
      */
     private function get_current_page_url(): string {
-        global $wp;
-        return home_url( add_query_arg( [], $wp->request ) );
+        // REQUEST_URI keeps the query string and works with plain permalinks.
+        // It already contains the subdirectory of a subdirectory install.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by esc_url_raw() below.
+        $path = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( (string) $_SERVER['REQUEST_URI'] ) : '/';
+        $home = wp_parse_url( home_url() );
+        $site = ( $home['scheme'] ?? 'http' ) . '://' . ( $home['host'] ?? '' ) . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
+
+        return esc_url_raw( $site . '/' . ltrim( $path, '/' ) );
     }
 
     /**
@@ -1010,19 +794,7 @@ class LMSC_RSUM_Public {
 
         // Inline username next to the avatar (optional)
         if ( ! empty( $this->options['avatar_show_name'] ) && is_user_logged_in() ) {
-            $format = $this->options['username_format'] ?? 'display_name';
-            $name   = $user->display_name;
-            if ( $format === 'first_name' && ! empty( $user->first_name ) ) {
-                $name = $user->first_name;
-            } elseif ( $format === 'nickname' && ! empty( $user->nickname ) ) {
-                $name = $user->nickname;
-            } elseif ( $format === 'username' ) {
-                $name = $user->user_login;
-            }
-            $prefix = isset( $this->options['username_prefix'] ) && $this->options['username_prefix'] !== ''
-                ? $this->options['username_prefix'] . ' '
-                : '';
-            $avatar .= '<span class="rsum-avatar-name">' . esc_html( $prefix . $name ) . '</span>';
+            $avatar .= '<span class="rsum-avatar-name">' . wp_kses_post( $this->get_username_display() ) . '</span>';
         }
 
         return $avatar;
@@ -1040,7 +812,10 @@ class LMSC_RSUM_Public {
      * @return string
      */
     public function render_navigation_link_block( string $block_content, array $block ): string {
-        if ( ( $block['blockName'] ?? '' ) !== 'core/navigation-link' ) {
+        $this->keep_markers = false;
+
+        $is_submenu = 'core/navigation-submenu' === ( $block['blockName'] ?? '' );
+        if ( ! $is_submenu && 'core/navigation-link' !== ( $block['blockName'] ?? '' ) ) {
             return $block_content;
         }
 
@@ -1062,8 +837,17 @@ class LMSC_RSUM_Public {
         ];
         $item = $this->setup_nav_menu_item( $item );
 
-        if ( ! empty( $item->_invalid ) || empty( $item->url ) ) {
+        $opens_submenu = $is_submenu && ! empty( $item->_lmsc_rsum_parent_only );
+        if ( ( ! empty( $item->_lmsc_rsum_hidden ) && ! $opens_submenu ) || empty( $item->url ) ) {
             return '';
+        }
+
+        // A submenu block also contains its children. Change only its own link.
+        $children = '';
+        $split    = $is_submenu ? stripos( $block_content, '<ul' ) : false;
+        if ( false !== $split ) {
+            $children      = substr( $block_content, $split );
+            $block_content = substr( $block_content, 0, $split );
         }
 
         // Classic menu walkers copy $item->classes onto the outer <li>. Block
@@ -1071,7 +855,7 @@ class LMSC_RSUM_Public {
         // same semantic classes here. Avatar/username styling and the avatar
         // dropdown's reveal selectors depend on these classes being on the
         // block's list item rather than existing only on the temporary object.
-        $block_content = $this->merge_navigation_block_item_classes(
+        $block_content = self::merge_navigation_block_item_classes(
             $block_content,
             (array) $item->classes
         );
@@ -1088,12 +872,20 @@ class LMSC_RSUM_Public {
             $replacement = $this->get_user_avatar();
         }
 
+        // Keep the theme's label element when the block printed one.
+        $label_pattern = false !== strpos( $block_content, 'wp-block-navigation-item__label' )
+            ? '/(<span class="wp-block-navigation-item__label">)(.*?)(<\/span>)/is'
+            : '/(<a\b[^>]*>)(.*?)(<\/a>)/is';
         $block_content = preg_replace_callback(
-            '/(<a\b[^>]*>)(.*?)(<\/a>)/is',
+            $label_pattern,
             static fn( array $matches ): string => $matches[1] . $replacement . $matches[3],
             $block_content,
             1
         ) ?? $block_content;
+
+        if ( $is_submenu ) {
+            return $block_content . $children;
+        }
 
         if ( in_array( 'rsum-avatar-item', (array) $item->classes, true ) && ! empty( $this->options['dropdown_menu_enabled'] ) ) {
             $dropdown = $this->get_dropdown_menu_html();
@@ -1108,7 +900,7 @@ class LMSC_RSUM_Public {
     }
 
     /**
-     * Merge smart-menu classes into a Navigation Link block's outer list item.
+     * Merge classes into the outer list item of a Navigation block's link.
      *
      * WP_HTML_Tag_Processor was introduced after the plugin's WordPress 5.8
      * minimum, so this deliberately limits its HTML handling to the first
@@ -1119,7 +911,7 @@ class LMSC_RSUM_Public {
      * @param array<mixed>  $classes       Classes derived from the smart item.
      * @return string
      */
-    private function merge_navigation_block_item_classes( string $block_content, array $classes ): string {
+    public static function merge_navigation_block_item_classes( string $block_content, array $classes ): string {
         $classes = array_values(
             array_unique(
                 array_filter(
@@ -1170,15 +962,36 @@ class LMSC_RSUM_Public {
         wp_enqueue_script(
             'lmsc-rsum-navigation-blocks',
             LMSC_RSUM_PLUGIN_URL . 'admin/js/lmsc-rsum-navigation-blocks.js',
-            [ 'wp-blocks', 'wp-i18n', 'wp-dom-ready' ],
+            [ 'wp-block-editor', 'wp-blocks', 'wp-components', 'wp-compose', 'wp-dom-ready', 'wp-element', 'wp-hooks', 'wp-i18n' ],
             LMSC_RSUM_VERSION,
             true
         );
+        wp_localize_script( 'lmsc-rsum-navigation-blocks', 'lmscRsumIcons', LMSC_RSUM_Icons::all() );
+        // Only people who can edit menus receive the role and membership names.
+        if ( current_user_can( 'edit_theme_options' ) ) {
+            wp_localize_script( 'lmsc-rsum-navigation-blocks', 'lmscRsumMenu', LMSC_RSUM_Menu_Visibility::get_editor_data() );
+        }
         wp_set_script_translations(
             'lmsc-rsum-navigation-blocks',
             'lmscrafter-user-menu-redirects',
             LMSC_RSUM_PLUGIN_DIR . 'languages'
         );
+    }
+
+    /**
+     * Show the chosen icons inside the Site Editor's canvas.
+     *
+     * @since 5.7.0
+     * @param mixed $settings Block editor settings.
+     * @return mixed
+     */
+    public function add_navigation_block_editor_styles( $settings ) {
+        if ( is_array( $settings ) ) {
+            $settings['styles'][] = [
+                'css' => '.lmsc-rsum-has-icon > .wp-block-navigation-item__content::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin-inline-end: .4em; vertical-align: -.2em; background: currentColor; -webkit-mask: var(--lmsc-rsum-icon) center / contain no-repeat; mask: var(--lmsc-rsum-icon) center / contain no-repeat; }',
+            ];
+        }
+        return $settings;
     }
 
     /**
@@ -1271,7 +1084,9 @@ class LMSC_RSUM_Public {
             $updated = wp_update_post(
                 [
                     'ID'           => $navigation_id,
-                    'post_content' => serialize_blocks( $blocks ),
+                    // wp_update_post() expects slashed data; without this the
+                    // \u0026 in saved labels loses its backslash.
+                    'post_content' => wp_slash( serialize_blocks( $blocks ) ),
                 ],
                 true
             );
@@ -1344,6 +1159,27 @@ class LMSC_RSUM_Public {
     }
 
     /**
+     * Links shown in the account dropdown.
+     *
+     * @since 5.6.0
+     * @return array<int,array<string,mixed>>
+     */
+    private function get_dropdown_items(): array {
+        $items = array_filter( (array) ( $this->options['custom_menu_items'] ?? [] ), 'is_array' );
+        return array_values( empty( $items ) ? LMSC_RSUM_Activator::get_defaults()['custom_menu_items'] : $items );
+    }
+
+    /** Translate the default labels; labels an administrator typed stay as they are. */
+    private function translate_dropdown_label( string $label ): string {
+        $defaults = [
+            'Dashboard'  => __( 'Dashboard', 'lmscrafter-user-menu-redirects' ),
+            'My Profile' => __( 'My Profile', 'lmscrafter-user-menu-redirects' ),
+            'Log Out'    => __( 'Log Out', 'lmscrafter-user-menu-redirects' ),
+        ];
+        return $defaults[ $label ] ?? $label;
+    }
+
+    /**
      * Generate dropdown menu HTML for avatar.
      *
      * @since  3.4.0
@@ -1365,60 +1201,46 @@ class LMSC_RSUM_Public {
         $html .= '<p class="rsum-dropdown-email">' . esc_html( $user->user_email ) . '</p>';
         $html .= '</div>';
         
-        // Render Custom Menu Items
-        $menu_items = $this->options['custom_menu_items'] ?? [];
-        
-        // Fallback for empty init (e.g. before saving settings)
-        // This mirrors the defaults in activator
-        if ( empty( $menu_items ) ) {
-            $menu_items = [ 
-                [ 'url' => '[dashboard]', 'role' => 'editor', 'label' => 'Dashboard', 'icon' => 'dashicons-dashboard', 'type' => 'dashboard' ],
-                [ 'url' => '[profile]', 'role' => 'all', 'label' => 'My Profile', 'icon' => 'dashicons-admin-users', 'type' => 'profile' ],
-                [ 'url' => '[logout]', 'role' => 'all', 'label' => 'Log Out', 'icon' => 'dashicons-migrate', 'type' => 'logout' ],
-            ];
-        }
+        foreach ( $this->get_dropdown_items() as $item ) {
+            $type = (string) ( $item['type'] ?? 'custom' );
+            $role = (string) ( $item['role'] ?? 'all' );
 
-        foreach ( $menu_items as $item ) {
-            // Check visibility
-            if ( isset( $item['role'] ) && $item['role'] !== 'all' ) {
-                // If specific role required
-                // For Dashboard link type, check 'edit_posts' cap for backward compatibility and sensibleness
-                if ( $item['type'] === 'dashboard' ) {
-                    if ( ! current_user_can( 'edit_posts' ) ) continue;
-                } else {
-                     if ( ! in_array( $item['role'], (array) $user->roles, true ) && ! current_user_can( $item['role'] ) ) continue;
-                }
+            // Earlier versions stored the dashboard link for editors but showed
+            // it to everyone who can write posts.
+            if ( 'dashboard' === $type && 'editor' === $role ) {
+                $role = 'edit_posts';
+            }
+            if ( '' !== $role && 'all' !== $role && ! in_array( $role, (array) $user->roles, true ) && ! current_user_can( $role ) ) {
+                continue;
             }
 
-            // Url processing
-            $url = $item['url'] ?? '';
-            // Placeholders
-            if ( $item['type'] === 'dashboard' || trim( $url ) === '[dashboard]' ) $url = admin_url();
-            elseif ( $item['type'] === 'profile' || trim( $url ) === '[profile]' ) $url = $profile_url;
-            elseif ( $item['type'] === 'logout' || trim( $url ) === '[logout]' ) $url = wp_logout_url( home_url() );
-            elseif ( trim( $url ) === '[home]' ) $url = home_url();
-
-            if ( empty( $url ) ) continue;
-
-            // Target
-            $target = ! empty( $item['newtab'] ) ? ' target="_blank" rel="noopener noreferrer"' : '';
-
-            $html .= '<a href="' . esc_url( $url ) . '"' . $target . '>';
-            
-            // Icon
-            if ( ! empty( $item['icon'] ) ) {
-                // Check if dashicon or fontawesome
-                if ( strpos( $item['icon'], 'dashicons' ) !== false ) {
-                     $html .= '<span class="dashicons ' . esc_attr( $item['icon'] ) . '" style="margin-right:8px; line-height:20px;"></span>';
-                } else {
-                     $html .= '<i class="' . esc_attr( $item['icon'] ) . '"></i>';
-                }
+            $url = trim( (string) ( $item['url'] ?? '' ) );
+            if ( 'dashboard' === $type || '[dashboard]' === $url ) {
+                $url = admin_url();
+            } elseif ( 'profile' === $type || '[profile]' === $url ) {
+                $url = $profile_url;
+            } elseif ( 'logout' === $type || '[logout]' === $url ) {
+                $url = wp_logout_url();
+            } elseif ( '[home]' === $url ) {
+                $url = home_url( '/' );
             }
-            
-            $html .= esc_html( $item['label'] );
-            $html .= '</a>';
+            if ( '' === $url ) {
+                continue;
+            }
+
+            $icon      = (string) ( $item['icon'] ?? '' );
+            $icon_html = LMSC_RSUM_Icons::svg( $icon );
+            if ( '' === $icon_html && '' !== $icon ) {
+                $icon_class = false !== strpos( $icon, 'dashicons' ) ? 'dashicons ' . $icon : $icon;
+                $icon_html  = '<i class="' . esc_attr( $icon_class ) . '" aria-hidden="true"></i>';
+            }
+
+            $html .= '<a href="' . esc_url( $url ) . '"'
+                . ( 'logout' === $type ? ' class="rsum-logout-link"' : '' )
+                . ( ! empty( $item['newtab'] ) ? ' target="_blank" rel="noopener noreferrer"' : '' ) . '>'
+                . $icon_html . '<span>' . esc_html( $this->translate_dropdown_label( (string) ( $item['label'] ?? '' ) ) ) . '</span></a>';
         }
-        
+
         $html .= '</div>';
         
         /**
@@ -1731,7 +1553,8 @@ class LMSC_RSUM_Public {
         $redirect_url = (string) ( $redirect_url ?? '' );
 
         if ( ! empty( $this->options['register_redirect'] ) ) {
-            return wp_validate_redirect( esc_url_raw( $this->options['register_redirect'] ), $redirect_url );
+            $this->trust_registration_destination();
+            return wp_validate_redirect( LMSC_RSUM_Security::prepare_redirect_url( (string) $this->options['register_redirect'] ), $redirect_url );
         }
 
         return $redirect_url;
@@ -1787,6 +1610,9 @@ class LMSC_RSUM_Public {
         $condition = sanitize_key( (string) ( $decision['condition_type'] ?? 'rule' ) );
         $label     = (string) ( $decision['condition_label'] ?? $condition );
         $value     = (string) ( $decision['condition_value'] ?? '' );
+        if ( LMSC_RSUM_Redirect_Log::is_logging_enabled() ) {
+            $value = ( new LMSC_RSUM_Rule_Resolver() )->describe_value( $condition, $value );
+        }
         $detail    = $value !== '' ? $label . ': ' . $value : $label;
         $source    = sanitize_key( (string) ( $decision['source'] ?? 'wp-login' ) );
 
@@ -1802,9 +1628,9 @@ class LMSC_RSUM_Public {
 
         // Replace any legacy candidate, but still wait for the last redirect
         // filter so later third-party filters cannot make the activity log lie.
-        // Form bridges emit this action from their own final callback, so their
-        // accepted event can be persisted immediately.
-        if ( ! in_array( $event['source'], [ 'wp-login', 'wp-logout', 'woocommerce', 'memberpress', 'lifterlms' ], true ) ) {
+        // A source this plugin does not know has no last filter to wait for.
+        $known_sources = array_merge( [ 'wp-login', 'wp-logout' ], array_column( LMSC_RSUM_Form_Bridges::LOGIN_FILTERS, 0 ) );
+        if ( ! in_array( $event['source'], $known_sources, true ) ) {
             $this->write_redirect_log( $event );
             return;
         }
@@ -1823,14 +1649,9 @@ class LMSC_RSUM_Public {
         return $this->finalize_redirect_log( 'logout', (string) $redirect_to, $user, 'wp-logout' );
     }
 
-    /** Final hook for WooCommerce and MemberPress login filters. */
-    public function finalize_integration_login_redirect( $redirect_to = '', $user = null ): string {
-        return $this->finalize_redirect_log( 'login', (string) $redirect_to, $user, 'wp-login' );
-    }
-
-    /** Persist the final LifterLMS-native login destination. */
-    public function finalize_lifterlms_login_redirect( $redirect_to = '', $user_id = 0 ): string {
-        return $this->finalize_redirect_log( 'login', (string) $redirect_to, $this->get_filter_user( $user_id ), 'lifterlms' );
+    /** Final hook for the login form of another plugin. */
+    public function finalize_form_login_redirect( ...$args ): string {
+        return $this->finalize_redirect_log( 'login', (string) $args[0], LMSC_RSUM_Form_Bridges::get_current_user( $args ), 'wp-login' );
     }
 
     /** Capture a logout user for integrations whose redirect filter passes only a URL. */
@@ -1926,32 +1747,14 @@ class LMSC_RSUM_Public {
     }
 
     private function get_current_redirect_source( string $fallback ): string {
-        $filter = current_filter();
-        if ( $filter === 'woocommerce_login_redirect' ) {
-            return 'woocommerce';
+        $source = LMSC_RSUM_Form_Bridges::get_current_source();
+        if ( '' !== $source ) {
+            return $source;
         }
-        if ( $filter === 'mepr_process_login_redirect_url' ) {
+        if ( 'mepr_process_logout_redirect_url' === current_filter() ) {
             return 'memberpress';
-        }
-        if ( $filter === 'mepr_process_logout_redirect_url' ) {
-            return 'memberpress';
-        }
-        if ( $filter === 'lifterlms_login_redirect' ) {
-            return 'lifterlms';
         }
         return sanitize_key( $fallback ) ?: 'wp-login';
-    }
-
-    /** Normalize integration user arguments, including LifterLMS numeric IDs. */
-    private function get_filter_user( $candidate ): ?WP_User {
-        if ( $candidate instanceof WP_User ) {
-            return $candidate;
-        }
-        if ( ! is_numeric( $candidate ) || (int) $candidate <= 0 ) {
-            return null;
-        }
-        $user = get_user_by( 'id', (int) $candidate );
-        return $user instanceof WP_User ? $user : null;
     }
 
     /** Whether legacy conditional arrays still own runtime behavior. */
@@ -1960,8 +1763,27 @@ class LMSC_RSUM_Public {
         return ! $migration_state || 'restored' === $migration_state;
     }
 
-    /** Apply only the canonical global login fallback after v5 migration. */
+    /** The first-login page from Settings, or an empty string when it does not apply. */
+    private function resolve_first_login_page( WP_User $user ): string {
+        if ( empty( $this->options['first_login_redirect'] ) || ! empty( get_user_meta( $user->ID, 'lmsc_rsum_first_login', true ) ) ) {
+            return '';
+        }
+        // The meta is written only after this destination survives every later
+        // filter; see finalize_redirect_log().
+        $url = $this->resolve_configured_url( (string) $this->options['first_login_redirect'], $user, '' );
+        if ( '' !== $url ) {
+            $this->log_redirect( $user, 'login', 'first_login', 'First login', $url, 'wp-login' );
+        }
+        return $url;
+    }
+
+    /** Apply the first-login page and the global login fallback from Settings. */
     private function resolve_login_fallback( string $redirect_to, WP_User $user ): string {
+        $first_login_url = $this->resolve_first_login_page( $user );
+        if ( '' !== $first_login_url ) {
+            return $first_login_url;
+        }
+
         if ( $redirect_to !== '' && $redirect_to !== admin_url() && $redirect_to !== admin_url( 'profile.php' ) ) {
             return $redirect_to;
         }
@@ -1977,19 +1799,14 @@ class LMSC_RSUM_Public {
         }
 
         if ( $redirect_type === 'referrer' ) {
-            $referrer = wp_get_referer();
-            if ( ! empty( $referrer ) && false === strpos( $referrer, 'wp-login.php' ) && false === strpos( $referrer, 'wp-admin' ) ) {
-                $this->log_redirect( $user, 'login', 'global', 'Referrer', $referrer, 'wp-login' );
-                return $referrer;
-            }
-            $url = home_url();
-            $this->log_redirect( $user, 'login', 'global', 'Referrer fallback to home', $url, 'wp-login' );
+            $referrer = $this->get_login_referrer();
+            $url      = '' !== $referrer ? $referrer : home_url();
+            $this->log_redirect( $user, 'login', 'global', '' !== $referrer ? 'Referrer' : 'Referrer fallback to home', $url, 'wp-login' );
             return $url;
         }
 
         if ( ! empty( $this->options['login_redirect'] ) ) {
-            $url = $this->process_redirect_placeholders( $this->options['login_redirect'], $user->ID );
-            $url = wp_validate_redirect( esc_url_raw( $url ), home_url() );
+            $url = $this->resolve_configured_url( (string) $this->options['login_redirect'], $user, home_url() );
             $this->log_redirect( $user, 'login', 'global', 'Custom URL', $url, 'wp-login' );
             return $url;
         }
@@ -1997,8 +1814,17 @@ class LMSC_RSUM_Public {
         return $redirect_to;
     }
 
-    /** Apply only the canonical global logout fallback after v5 migration. */
-    private function resolve_logout_fallback( string $redirect_to, WP_User $user ): string {
+    /** Apply a per-link destination, then the global logout fallback from Settings. */
+    private function resolve_logout_fallback( string $redirect_to, WP_User $user, string $request = '' ): string {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- wp-login.php verified the log-out nonce before this filter.
+        if ( '' !== $request && ! empty( $_REQUEST[ self::EXPLICIT_LOGOUT_ARG ] ) ) {
+            $url = wp_validate_redirect( LMSC_RSUM_Security::prepare_redirect_url( $request ), '' );
+            if ( '' !== $url ) {
+                $this->log_redirect( $user, 'logout', 'menu_link', 'Logout link', $url, 'wp-logout' );
+                return $url;
+            }
+        }
+
         $logout_type = $this->options['logout_redirect_type'] ?? 'home';
         if ( $logout_type === 'default' ) {
             return $redirect_to;
@@ -2009,17 +1835,61 @@ class LMSC_RSUM_Public {
             return $url;
         }
         if ( $logout_type === 'login' ) {
-            $url = wp_login_url();
+            $url = $this->navigation_destinations->login()['url'];
+            LMSC_RSUM_Security::trust_configured_host( $url );
             $this->log_redirect( $user, 'logout', 'global_logout', 'Login page', $url, 'wp-logout' );
             return $url;
         }
         if ( ! empty( $this->options['logout_redirect'] ) ) {
-            $url = $this->process_redirect_placeholders( $this->options['logout_redirect'], $user->ID );
-            $url = wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
+            $url = $this->resolve_configured_url( (string) $this->options['logout_redirect'], $user, $redirect_to );
             $this->log_redirect( $user, 'logout', 'global_logout', 'Custom URL', $url, 'wp-logout' );
             return $url;
         }
         return $redirect_to;
+    }
+
+    /** Expand and validate a destination saved in Settings. */
+    private function resolve_configured_url( string $template, WP_User $user, string $fallback ): string {
+        LMSC_RSUM_Security::trust_configured_host( $template );
+        return wp_validate_redirect(
+            LMSC_RSUM_Security::prepare_redirect_url( $this->process_redirect_placeholders( $template, $user->ID ) ),
+            $fallback
+        );
+    }
+
+    /**
+     * Keep the visitor's previous page in the login form.
+     *
+     * The form posts back to wp-login.php, so by the time a login succeeds the
+     * browser's referrer is the login page itself.
+     *
+     * @since 5.6.0
+     */
+    public function print_referrer_field(): void {
+        if ( 'referrer' !== ( $this->options['login_redirect_type'] ?? '' ) ) {
+            return;
+        }
+        $referrer = $this->get_login_referrer();
+        if ( '' !== $referrer ) {
+            printf( '<input type="hidden" name="%s" value="%s" />', esc_attr( self::REFERRER_FIELD ), esc_url( $referrer ) );
+        }
+    }
+
+    /** Page the visitor came from, or an empty string when it is not usable. */
+    private function get_login_referrer(): string {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Validated as a same-site URL below.
+        $referrer = isset( $_POST[ self::REFERRER_FIELD ] )
+            ? wp_unslash( (string) $_POST[ self::REFERRER_FIELD ] )
+            : (string) wp_get_raw_referer();
+        // phpcs:enable
+        $referrer = wp_validate_redirect( LMSC_RSUM_Security::prepare_redirect_url( $referrer ), '' );
+        if ( '' === $referrer || false !== strpos( $referrer, 'wp-login.php' ) || false !== strpos( $referrer, 'wp-admin' ) ) {
+            return '';
+        }
+
+        // Returning a signed-in member to the login page would look like a failed login.
+        $login_page = untrailingslashit( (string) strtok( (string) ( $this->options['login_url'] ?? '' ), '?' ) );
+        return '' !== $login_page && untrailingslashit( (string) strtok( $referrer, '?' ) ) === $login_page ? '' : $referrer;
     }
 
     /**
@@ -2046,6 +1916,11 @@ class LMSC_RSUM_Public {
 
         // If there's an error or no user, return default
         if ( is_wp_error( $user ) || ! ( $user instanceof WP_User ) ) {
+            return $redirect_to;
+        }
+
+        // Someone who signs in while paying returns to the order.
+        if ( LMSC_RSUM_Rule_Resolver::is_checkout_url( $request ) || LMSC_RSUM_Rule_Resolver::is_checkout_url( $redirect_to ) ) {
             return $redirect_to;
         }
 
@@ -2170,117 +2045,32 @@ class LMSC_RSUM_Public {
         }
 
         // 6. Global Login Redirect (Priority: Low)
-        // Only if no specific redirect was requested in the URL (e.g. via ?redirect_to=)
-        // OR if the requested redirect is just the admin dashboard (default)
-        if ( empty( $redirect_to ) || $redirect_to === admin_url() || $redirect_to === admin_url( 'profile.php' ) ) {
-            $redirect_type = $this->options['login_redirect_type'] ?? 'custom';
-            
-            switch ( $redirect_type ) {
-                case 'default':
-                    break;
-                case 'home':
-                    $this->log_redirect( $user, 'login', 'global', 'Home page', home_url(), 'wp-login' );
-                    return home_url();
-                
-                case 'referrer':
-                    // Try to get referrer from request or server
-                    $referrer = wp_get_referer();
-                    if ( ! empty( $referrer ) && false === strpos( $referrer, 'wp-login.php' ) && false === strpos( $referrer, 'wp-admin' ) ) {
-                        $this->log_redirect( $user, 'login', 'global', 'Referrer', $referrer, 'wp-login' );
-                        return $referrer;
-                    }
-                    // Fallback to home if referrer is invalid (like wp-login.php)
-                    $this->log_redirect( $user, 'login', 'global', 'Referrer fallback to home', home_url(), 'wp-login' );
-                    return home_url();
-
-                case 'custom':
-                default:
-                    if ( ! empty( $this->options['login_redirect'] ) ) {
-                        $url = $this->process_redirect_placeholders( $this->options['login_redirect'], $user->ID );
-                        $this->log_redirect( $user, 'login', 'global', 'Custom URL', $url, 'wp-login' );
-                        return wp_validate_redirect( esc_url_raw( $url ), home_url() );
-                    }
-                    break;
-            }
-        }
-
-        return $redirect_to;
+        return $this->resolve_login_fallback( $redirect_to, $user );
     }
 
     /**
-     * Filter WooCommerce login redirect.
+     * Filter the destination of another plugin's login form.
      *
-     * WooCommerce processes logins via its own form handler and applies
-     * the 'woocommerce_login_redirect' filter instead of the standard
-     * 'login_redirect'. This method bridges the gap so our redirect rules
-     * also apply to WooCommerce My Account logins.
+     * The form has already chosen a page, so only the first-login page can
+     * replace it here. Redirect rules run later, in the rule resolver.
      *
-     * @since 3.7.2
-     * @param string  $redirect The redirect URL from WooCommerce.
-     * @param WP_User $user     The authenticated user object.
-     * @return string
+     * @since 5.6.1
+     * @param mixed ...$args Arguments of the filter, destination first.
      */
-    public function filter_wc_login_redirect( $redirect = '', $user = null ): string {
-        $redirect = (string) ( $redirect ?? '' );
-
-        if ( ! ( $user instanceof \WP_User ) ) {
-            return $redirect;
-        }
-
-        // Delegate to the main login redirect logic.
-        // Pass the WooCommerce redirect as the default $redirect_to so
-        // it is respected if no plugin-specific rule matches.
-        $resolved = $this->filter_login_redirect( $redirect, '', $user );
-
-        return $resolved;
-    }
-
-    /**
-     * Filter MemberPress login redirect.
-     *
-     * MemberPress processes logins via its own form handler and applies
-     * the 'mepr_process_login_redirect_url' filter instead of the standard
-     * 'login_redirect'. This method bridges the gap so our redirect rules
-     * also apply to MemberPress Account page logins.
-     *
-     * @since 3.7.2
-     * @param string  $redirect_to The redirect URL from MemberPress.
-     * @param WP_User $user        The authenticated user object.
-     * @return string
-     */
-    public function filter_mepr_login_redirect( $redirect_to = '', $user = null ): string {
-        $redirect_to = (string) ( $redirect_to ?? '' );
-
-        if ( ! ( $user instanceof \WP_User ) ) {
+    public function filter_form_login_redirect( ...$args ): string {
+        $redirect_to = (string) $args[0];
+        $user        = LMSC_RSUM_Form_Bridges::get_current_user( $args );
+        if ( null === $user ) {
             return $redirect_to;
         }
-
-        if ( ! $this->legacy_rules_are_active() ) {
-            return $this->resolve_login_fallback( $redirect_to, $user );
+        if ( '' === $redirect_to || $this->legacy_rules_are_active() ) {
+            return $this->filter_login_redirect( $redirect_to, '', $user );
         }
-
-        // Delegate to the main login redirect logic.
-        $resolved = $this->filter_login_redirect( $redirect_to, '', $user );
-
-        return $resolved;
-    }
-
-    /**
-     * Filter LifterLMS's native login redirect.
-     *
-     * Unlike WordPress, WooCommerce, and MemberPress, LifterLMS supplies the
-     * authenticated user's numeric ID as the second filter argument.
-     *
-     * @param string $redirect_to Current LifterLMS destination.
-     * @param mixed  $user_id     Authenticated user ID.
-     */
-    public function filter_lifterlms_login_redirect( $redirect_to = '', $user_id = 0 ): string {
-        $redirect_to = (string) ( $redirect_to ?? '' );
-        $user        = $this->get_filter_user( $user_id );
-        if ( ! ( $user instanceof WP_User ) ) {
+        if ( LMSC_RSUM_Rule_Resolver::is_checkout_url( $redirect_to ) ) {
             return $redirect_to;
         }
-        return $this->filter_login_redirect( $redirect_to, '', $user );
+        $first_login_url = $this->resolve_first_login_page( $user );
+        return '' !== $first_login_url ? $first_login_url : $redirect_to;
     }
 
     /**
@@ -2305,7 +2095,7 @@ class LMSC_RSUM_Public {
         // Once migration succeeds, only the global Settings fallback runs
         // here; the unified resolver applies conditional rules afterwards.
         if ( ! $this->legacy_rules_are_active() ) {
-            return $this->resolve_logout_fallback( $redirect_to, $user );
+            return $this->resolve_logout_fallback( $redirect_to, $user, $request );
         }
 
         // 1. Membership-based logout redirect
@@ -2354,28 +2144,7 @@ class LMSC_RSUM_Public {
         }
 
         // 3. Global logout redirect (fallback)
-        $logout_type = $this->options['logout_redirect_type'] ?? 'custom';
-
-        switch ( $logout_type ) {
-            case 'default':
-                break;
-            case 'home':
-                $this->log_redirect( $user, 'logout', 'global_logout', 'Home page', home_url(), 'wp-logout' );
-                return home_url();
-            case 'login':
-                $this->log_redirect( $user, 'logout', 'global_logout', 'Login page', wp_login_url(), 'wp-logout' );
-                return wp_login_url();
-            case 'custom':
-            default:
-                if ( ! empty( $this->options['logout_redirect'] ) ) {
-                    $url = $this->process_redirect_placeholders( $this->options['logout_redirect'], $user->ID );
-                    $this->log_redirect( $user, 'logout', 'global_logout', 'Custom URL', $url, 'wp-logout' );
-                    return wp_validate_redirect( esc_url_raw( $url ), $redirect_to );
-                }
-                break;
-        }
-
-        return $redirect_to;
+        return $this->resolve_logout_fallback( $redirect_to, $user, $request );
     }
 
     /**
@@ -2385,15 +2154,16 @@ class LMSC_RSUM_Public {
      * replaces the escaped avatar HTML with the actual avatar for our special menu items.
      *
      * @since 3.4.0
-     * @param string   $item_output The menu item's starting HTML output.
-     * @param \WP_Post $item        Menu item data object.
-     * @param int      $depth       Depth of menu item.
-     * @param \stdClass $args       An object of wp_nav_menu() arguments.
-     * @return string Modified menu item output.
+     * Language switchers and other plugins add their own item classes, and some
+     * walkers pass $args as an array, so nothing is assumed about the types.
+     *
+     * @param mixed $item_output The menu item's starting HTML output.
+     * @param mixed $item        Menu item data object.
+     * @return mixed Modified menu item output.
      */
-    public function render_avatar_in_menu( string $item_output, \WP_Post $item, int $depth, \stdClass $args ): string {
+    public function render_avatar_in_menu( $item_output, $item = null ) {
         // Check if this is an avatar menu item
-        if ( ! is_array( $item->classes ) || ! in_array( 'rsum-avatar-item', $item->classes, true ) ) {
+        if ( ! is_string( $item_output ) || ! is_object( $item ) || ! is_array( $item->classes ?? null ) || ! in_array( 'rsum-avatar-item', $item->classes, true ) ) {
             return $item_output;
         }
 
@@ -2409,35 +2179,37 @@ class LMSC_RSUM_Public {
             return $item_output;
         }
 
-        // The title may have been escaped - replace the link text content with actual avatar
-        // Find the link text between <a...> and </a>
-        $pattern = '/(<a[^>]*>)([^<]*(?:(?!<\/a>)<[^<]*)*?)(<\/a>)/i';
-        
-        if ( preg_match( $pattern, $item_output, $matches ) ) {
-            // Keep the interactive dropdown outside the profile link. Links
-            // nested inside another link are invalid HTML and inaccessible.
-            $dropdown_html = ! empty( $this->options['dropdown_menu_enabled'] )
-                ? $this->get_dropdown_menu_html()
-                : '';
-            $item_output = $matches[1] . $avatar_html . $matches[3] . $dropdown_html;
-        }
+        // Keep the interactive dropdown outside the profile link. Links nested
+        // inside another link are invalid HTML and inaccessible. An avatar with
+        // its own submenu does not need a second one.
+        $dropdown_html = ! empty( $this->options['dropdown_menu_enabled'] ) && ! in_array( 'menu-item-has-children', $item->classes, true )
+            ? $this->get_dropdown_menu_html()
+            : '';
 
-        return $item_output;
+        return $this->replace_link_content( $item_output, $avatar_html ) . $dropdown_html;
+    }
+
+    /** Replace what the first link contains and keep the markup around it. */
+    private function replace_link_content( string $html, string $content ): string {
+        return preg_replace_callback(
+            '/(<a\b[^>]*>)(.*?)(<\/a>)/is',
+            static fn( array $matches ): string => $matches[1] . $content . $matches[3],
+            $html,
+            1
+        ) ?? $html;
     }
 
     /**
      * Filter nav menu item output to properly render username display.
      *
      * @since 3.4.0
-     * @param string   $item_output The menu item's starting HTML output.
-     * @param \WP_Post $item        Menu item data object.
-     * @param int      $depth       Depth of menu item.
-     * @param \stdClass $args       An object of wp_nav_menu() arguments.
-     * @return string Modified menu item output.
+     * @param mixed $item_output The menu item's starting HTML output.
+     * @param mixed $item        Menu item data object.
+     * @return mixed Modified menu item output.
      */
-    public function render_username_in_menu( string $item_output, \WP_Post $item, int $depth, \stdClass $args ): string {
+    public function render_username_in_menu( $item_output, $item = null ) {
         // Check if this is a username menu item
-        if ( ! is_array( $item->classes ) || ! in_array( 'rsum-username-item', $item->classes, true ) ) {
+        if ( ! is_string( $item_output ) || ! is_object( $item ) || ! is_array( $item->classes ?? null ) || ! in_array( 'rsum-username-item', $item->classes, true ) ) {
             return $item_output;
         }
 
@@ -2449,17 +2221,12 @@ class LMSC_RSUM_Public {
         // Get the actual username
         $username_html = $this->get_username_display();
 
-        if ( empty( $username_html ) ) {
+        // The walker already printed the name from the item title. Replace the
+        // link only for walkers that ignore it, so icons and wrappers survive.
+        if ( empty( $username_html ) || false !== strpos( $item_output, $username_html ) ) {
             return $item_output;
         }
 
-        // Replace the link text content with username
-        $pattern = '/(<a[^>]*>)([^<]*(?:(?!<\/a>)<[^<]*)*?)(<\/a>)/i';
-        
-        if ( preg_match( $pattern, $item_output, $matches ) ) {
-            $item_output = $matches[1] . esc_html( $username_html ) . $matches[3];
-        }
-
-        return $item_output;
+        return $this->replace_link_content( $item_output, esc_html( $username_html ) );
     }
 }

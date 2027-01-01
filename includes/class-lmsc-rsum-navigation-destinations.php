@@ -45,7 +45,8 @@ final class LMSC_RSUM_Navigation_Destinations {
         if ( '' !== $custom_url ) {
             $url = $custom_url;
             if ( '' !== $redirect_url ) {
-                $url = add_query_arg( 'redirect_to', $redirect_url, $url );
+                // add_query_arg() does not encode values; wp_login_url() does.
+                $url = add_query_arg( 'redirect_to', rawurlencode( $redirect_url ), $url );
             }
 
             return [

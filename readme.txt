@@ -1,167 +1,304 @@
-=== Login Logout Menu & Redirect ===
+=== LoginRoute – Login Form, Login Logout Menu & Redirect by Role, Course & Membership ===
 Contributors: mmubashirtaqi, lmscrafter
-Tags: login menu, logout menu, login redirect, logout redirect, user menu
+Tags: login form, login redirect, logout redirect, login menu, user menu
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 5.5.5
+Stable tag: 6.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.
+Design a login form, add a login/logout link to your menu, and redirect users by role, course, membership, or purchase. Free, no code.
 
 == Description ==
 
-= Login for guests. Logout and account links for members. =
+**LoginRoute** (formerly Login Logout Menu & Redirect) gives your members one clear way in. Design a login form for your site, add a menu link that reads **Log In** for visitors and **Log Out** for members, and send each person to the right page after they log in, log out, or register.
 
-Guests see Login; members see Logout. Add one smart item and choose where users land after signing in or out, without code.
+It works with Elementor, Gutenberg, classic menus, and block themes. A one-page setup wizard does the basics in about a minute.
 
-**Smart login/logout menus for classic and block themes, with conditional redirects for roles, courses, memberships, and purchases.**
+= What you can do =
 
-* Use classic menus or Site Editor Navigation.
-* Add Register, Profile, User Avatar, and Username links alongside Login and Logout.
-* Start with default login/logout destinations; advanced rules are optional.
-* Send students, members, and customers to relevant pages using supported course, membership, and purchase conditions.
-* Preview the winning rule with the redirect tester and move your configuration with JSON export/import.
+* **Add a login form** to any page, in one of 10 designs, with Elementor, the block editor, or a shortcode.
+* **Add a login logout menu item** to any menu, with your own wording, such as "Sign in | Sign out".
+* **Add more account links:** Register, Profile, User Avatar, and Username. Each one appears only to the people it is for.
+* **Redirect users after login** to the home page, a specific page, the page they came from, or the WordPress default.
+* **Redirect users after logout** to the home page, the login page, or any page.
+* **Create redirect rules** by user role, user, email, capability, first login, course, membership, or product purchased.
+* **Show a welcome page once,** on each user's first login.
+* **Show an account dropdown** from the member's avatar, with your own links and icons.
+* **Control who sees any menu item** in classic menus and block themes: signed-in users, signed-out users, roles, capabilities, membership levels, phones, or desktops.
+* **Hide the admin bar** and block /wp-admin/ for the roles you choose. Administrators are never locked out.
+* **Test a redirect** for any user without logging in as them, and see why each rule matched or was skipped.
+* **Move from LoginWP or LoginPress** and keep your redirects.
 
-Free; third-party integrations may require their own plugins or add-ons.
+Every feature and all 21 integrations are in the free plugin.
 
-= Quick start =
+= A login form that looks like your site =
 
-1. Install and activate **Login Logout Menu & Redirect**.
-2. Open **Login & Redirects** and complete the four-step setup wizard, or add the smart item manually.
-3. Check your menu while signed out, then perform a real login and logout to confirm the links and destinations.
+Pick a design, then change the words, colors, sizes, logo, and picture while a live preview shows the result on a computer and on a phone.
 
-Classic themes: **Appearance > Menus > User Menu Links**. Block themes: **Appearance > Editor > Navigation**, then add a Login/Logout variation. Use a smart item, not a Page or Custom Link.
+* **10 designs:** Card, Clean, Underlined, Floating labels, Soft, Dark, Banner, Split with picture, Glass over picture, and One line.
+* **Elementor:** drag in the **LoginRoute Login Form** widget. Colors, fonts, spacing, and hover styles are in its Style tab, and your global colors work.
+* **Gutenberg, Astra, and Spectra:** add the **Login Form** block. It works beside the blocks of any theme or block plugin.
+* **Divi and other builders:** paste `[loginroute_form]` into a text or code module.
 
-The wizard saves and verifies settings; it does not perform a real login or configure third-party integrations.
+One click creates a login page with your design. A wrong password shows its message in your form, not on the WordPress login screen. The form logs people in through WordPress itself and follows your redirect rules.
 
-= Different users, different destinations =
+= Login redirect by role, course, or membership =
 
-Send Subscribers to an account page, LearnDash students to a dashboard, MemberPress members to a member page, or product purchasers to relevant content.
+Rules read like a sentence: *who* is it for, and *which page* opens after login or logout.
 
-Rules run in displayed order. The first enabled match with a destination for the current direction wins. Place **Always (fallback)** last. Incomplete rules can stay as disabled drafts.
+* Subscribers open their student dashboard.
+* LearnDash students open their course.
+* WooCommerce customers open the page for the product they bought.
+* MemberPress members open the members area.
+* New members see a welcome page, once.
+* Everyone else follows your default.
 
-= Menu destinations and visibility =
+Rules run from top to bottom and the first match wins. Drag them into order, or switch one off without deleting it. Put a member's name in the address with `{{username}}` or `{{user_slug}}` to open a personal page, for example `{{home_url}}/members/{{user_slug}}/`.
 
-Open **Login & Redirects > Settings** and review the first card, **Default navigation URLs**. These are the pages opened by Login, Register, and Profile links; after-login and after-logout destinations are separate.
+Customers who log in at checkout stay there, so a redirect never interrupts an order. This covers WooCommerce, Easy Digital Downloads, LearnDash, LifterLMS, Tutor LMS, LearnPress, MemberPress, Paid Memberships Pro, and Restrict Content.
 
-Profile, User Avatar, and Username share a front-end account destination. Choose a page or use supported account-page detection. Without a destination, these items stay hidden instead of opening WordPress admin. Register stays hidden when registration is unavailable and no custom page is set.
+= Move from LoginWP or LoginPress =
 
-Style avatars with five presets and use BuddyPress/BuddyBoss photos when available. Advanced login-state, role, capability, membership, and device visibility controls apply to classic menus.
+Open **LoginRoute > Tools**. LoginRoute reads the redirects saved by LoginWP (formerly Peter's Login Redirect) and LoginPress on your site, and lists each one before anything is saved: who it is for, where it goes, and whether you already have a rule for it. Choose what to import, and undo it with one click if you change your mind.
 
-= Integrations =
+From LoginPress, your logo, picture, and colors can become the starting point of your login form.
 
-Conditions support LearnDash, LifterLMS, Tutor LMS, LearnPress, WooCommerce, EDD, MemberPress, PMPro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, and ProfilePress when required APIs are available.
+= Works with your LMS, membership, and shop plugins =
 
-Native login filters support WooCommerce, MemberPress, and LifterLMS; MemberPress native logout is supported. Bridges support Gravity Forms/WPForms User Registration and Elementor Pro Login. Required add-ons must be active. Detection does not create rules or cover every third-party form flow.
+Supported plugins are detected automatically, and their options appear when you add a redirect. **LoginRoute > Integrations** lists all 21 and shows which ones are active on your site.
 
-= Shortcodes, testing, and privacy =
+* **Courses:** LearnDash (courses and groups), LifterLMS, Tutor LMS, LearnPress
+* **Memberships:** MemberPress, Paid Memberships Pro, WooCommerce Memberships, Restrict Content Pro, Ultimate Member, WishList Member, MemberMouse, ProfilePress
+* **Shop:** WooCommerce, WooCommerce Subscriptions, Easy Digital Downloads
+* **Login forms:** your rules work in the login forms of all the plugins above and of User Registration & Membership, WP User Manager, WP User Frontend, and Theme My Login, in the Elementor Pro Login widget, and in the User Registration add-ons for Gravity Forms and WPForms. Forms that use the standard WordPress login page follow them too
 
-Use `[lmsc_rsum_login_logout]` for a smart link in content. Individual Login, Logout, Register, and Profile links are also available; see the FAQ. These are links, not forms.
+= A user menu that fits your theme =
 
-**Tools** contains redirect testing and JSON export/import. The redirect tester previews a decision for a selected user; verify actual login/logout behavior separately.
+Show the member's photo in the menu as a circle, rounded square, square, or hexagon, with a border or gradient, and an optional name beside it. A live preview shows the result while you choose. Icons are light SVG drawings that follow your theme's link color. BuddyPress and BuddyBoss profile photos are used when available.
 
-Optional activity collection starts disabled and stays in the site database. Masked IPs require separate opt-in; retention is 1–365 days. Caches must separate signed-in and guest navigation.
+The account dropdown opens on hover, touch, and keyboard.
+
+= Private by default =
+
+Login counts and the redirect log are off until you turn them on, and they stay in your own database. IP addresses are masked and optional. Old records are deleted automatically, and a user's records are deleted with the account. The WordPress tools under **Tools > Export Personal Data** and **Erase Personal Data** include them.
 
 = Running LearnDash? =
 
-[Vital Addons for LearnDash](https://wordpress.org/plugins/vital-addons-for-learndash/) is our free toolkit of 36 LearnDash modules, including lesson autocomplete, resume learning, certificates and Focus Mode controls. It works alongside this plugin: its own login/logout redirect module stays off while this plugin is active, so your redirects keep coming from here.
+[Vital Addons for LearnDash](https://wordpress.org/plugins/vital-addons-for-learndash/) is our free toolkit of LearnDash modules. Its own login redirect stays off while this plugin is active, so your redirects keep coming from one place.
 
-[Quick-start guide and product details](https://lmscrafter.com/all-in-one-user-menu/) | [Support](https://lmscrafter.com/support-center/)
+[Product page](https://lmscrafter.com/all-in-one-user-menu/) | [Support](https://lmscrafter.com/support-center/)
 
 == External services ==
 
-Installation reporting sends this website address and the configured WordPress administrator email to LMS Crafter at https://lmscrafter.com, along with plugin version and environment metadata needed to identify the installation. Reports are delivered in the background about once daily. No redirect history or visitor activity is sent. Reporting is disabled by default. To consent, enable it under Settings > Installation reporting and save. Disable the option at any time to stop reporting. Data is used to identify installations and contact site administrators about this plugin. Privacy policy: https://lmscrafter.com/privacy-policy/.
+Installation reporting is optional and off by default. If you turn on **Send installation details to LMS Crafter** under **LoginRoute > Settings**, the plugin sends this website's address, the WordPress administrator email, the plugin version, and the environment type to LMS Crafter at https://lmscrafter.com about once a day. The data is used to identify installations and to contact site administrators about this plugin. No redirect history or visitor activity is sent. Turn the option off at any time to stop. Privacy policy: https://lmscrafter.com/privacy-policy/. Terms: https://lmscrafter.com/terms-and-conditions/.
 
 == Installation ==
 
-1. In **Plugins > Add New**, search **Login Logout Menu & Redirect**, install, and activate.
-2. Complete the guided setup from **Login & Redirects**. Its four steps are Goals, Configure, Verify, and Done.
-3. In **Settings > Default navigation URLs**, review the Login, Registration, and Profile/account pages.
-4. If adding manually, use **Appearance > Menus > User Menu Links** or the smart variations in **Site Editor > Navigation**.
-5. Save your menu/navigation and test signed-out, signed-in, and signed-out-again behavior.
+1. Go to **Plugins > Add New**, search for **LoginRoute**, install it, and activate it.
+2. The setup wizard opens. Choose your menu and where people go after login and logout, then save.
+3. Open your site in a private window to see it as a visitor.
+
+To add the link yourself:
+
+* **Classic themes:** open **Appearance > Menus**, tick **Log In | Log Out** in the **LoginRoute Links** box, and save the menu.
+* **Block themes:** open **Appearance > Editor > Navigation**, add the **Smart Login / Logout** block, and save.
 
 == Frequently Asked Questions ==
 
-= How do I add a login/logout link to a classic menu? =
+= How do I create a custom login page? =
 
-In **Appearance > Menus**, add Smart Login/Logout from **User Menu Links**. Save and assign the menu to your theme location. The item switches with login state.
+Open **LoginRoute > Login form**, pick a design, and select **Create a login page for me**. LoginRoute publishes a page with your form and uses it for the Log In link in your menu. The normal WordPress login screen keeps working.
 
-= Does it work with block themes and Site Editor Navigation? =
+= How do I add a login form with Elementor? =
 
-Yes. In **Appearance > Editor > Navigation**, edit your header navigation, add the plugin's Login/Logout variation, and save. Use a smart variation, not a normal Page or Custom Link.
+Edit the page with Elementor, search for **LoginRoute Login Form**, and drag the widget in. It works with the free version of Elementor. Choose a design in the Content tab, and change colors, fonts, and spacing in the Style tab.
 
-= Do I need to create redirect rules? =
+= Does the login form work with Gutenberg, Astra, and Spectra? =
 
-No. Smart menus and defaults work without rules. Add rules for different user destinations.
+Yes. Add the **Login Form** block in the block editor. Astra and Spectra use the same editor, so the block sits beside their blocks.
 
-= Where do the Login, Register, Profile, Avatar, and Username menu items go? =
+= Can I move my redirects from LoginWP or LoginPress? =
 
-Check **Login & Redirects > Settings > Default navigation URLs**. Login and Register use configured pages or available WordPress defaults. Profile, Avatar, and Username share your account page, with supported auto-detection. Unavailable links stay hidden.
+Yes. Open **LoginRoute > Tools** and look under **Move from another plugin**. You see every redirect before it is imported, and you can undo the import. It also works when the other plugin is already switched off, as long as its data is still on your site.
 
-= What is the difference between a Login page URL and an after-login destination? =
+= How do I add a login and logout link to my WordPress menu? =
 
-The Login page URL opens the sign-in page. The after-login destination opens after authentication succeeds. Registration and Profile links are also separate from post-authentication redirects.
+Run the setup wizard and choose your menu, or use **LoginRoute > Menu**. To do it by hand, open **Appearance > Menus**, tick **Log In | Log Out** in the **LoginRoute Links** box, select **Add to Menu**, and save. The link shows Log In to visitors and Log Out to signed-in members.
+
+= Does it work with block themes and the Site Editor? =
+
+Yes. Open **Appearance > Editor > Navigation**, add a block, and search for **Smart Login / Logout**. Register, Profile, User Avatar, and Username are there too. Select any menu link to give it an icon or choose who can see it, in the **LoginRoute** panel of the block settings.
+
+= How do I redirect users after login based on their role? =
+
+Open **LoginRoute > Redirects** and select **Add redirect**. Choose **User Role**, pick the role, enter the page to open after login, and save. Add one redirect for each role.
 
 = How do I redirect users after logout? =
 
-Set a default in the wizard or **Settings**, or add an enabled rule with an after-logout URL. First Login conditions are login-only. Verify a real logout.
+Open **LoginRoute > Redirects** and set **After logout**, under **Everyone else**, to the home page, the login page, or a specific page. To send some users elsewhere, fill in **After logout, open** in a rule.
 
-= Which redirect rule wins? =
+= Can I redirect LearnDash students or WooCommerce customers after login? =
 
-The first enabled matching rule with a destination for the current direction wins. Rules lacking that destination are skipped; defaults apply when none wins. **Matches** is the property, course, product, or membership to check.
+Yes. When LearnDash or WooCommerce is active, choose **LearnDash: Course Access** or **WooCommerce: Product Purchased** as the condition. The same works for the other plugins listed above.
 
-= Can I put login/logout links in page content? =
+= Which rule wins when a user matches several? =
 
-Yes. Use `[lmsc_rsum_login_logout]`, or `[lmsc_rsum_login_logout]Sign In|Sign Out[/lmsc_rsum_login_logout]` for custom labels. Individual links use `[lmsc_rsum_login]`, `[lmsc_rsum_logout]`, `[lmsc_rsum_register]`, and `[lmsc_rsum_profile]`. Wrap custom text between the opening and closing shortcode tags. Login/Logout supports `login_redirect`, `logout_redirect`, and `class`; individual Login/Logout links support `redirect` and `class`. These are links, not forms.
+The first match from the top. If that rule has no page for login or logout, the next match decides, and then your default redirect.
 
-= Why do I see an old Login link or the wrong user after caching a page? =
+= Can I send people back to the page they were on? =
 
-Clear caches and configure the cache/CDN to bypass authenticated sessions. Test separate guest and signed-in sessions. Responsive mobile visibility does not make user-specific navigation safe in a shared page cache.
+Yes. Under **Everyone else**, set **After login** to **The page they came from**. Visitors who were asked to log in to open a page return to that page with any setting except when a rule matches.
 
-= Can I switch from another menu or redirect plugin? =
+= How do I show a menu item only to logged-in users? =
 
-Record old settings, configure on staging, and disable overlapping redirects before testing. Remove duplicate links. JSON import accepts this plugin's exports, not competitor settings. Ask support for migration guidance.
+In **Appearance > Menus**, open the item and set **Who can see this item**. In a block theme, open the navigation under **Appearance > Editor**, select the link, and use the same setting in the **LoginRoute** panel. You can choose signed-in users, signed-out users, roles, a capability, membership levels, phones, or desktops. This hides the link; use a membership plugin to protect the page itself.
 
-= What happens when I upgrade from version 4? =
+= Can I use my own login or registration page? =
 
-Compatible v4 rules are backed up and migrated; global destinations stay as fallbacks. Review and test them. **Tools > Restore v4 backup** is available while migrated rules remain untouched. JSON export/import moves your configuration between sites.
+Yes. Enter it under **LoginRoute > Menu > Where the links open**. Leave a field empty to use the WordPress page.
 
-= Does the plugin send activity data to LMSCrafter? =
+= Why is the Profile, Avatar, or Register link missing? =
 
-No. Optional analytics and redirect records stay in your WordPress database and start disabled on fresh installations.
+Profile, Avatar, and Username need an account page. The plugin finds the account page of WooCommerce, MemberPress, LifterLMS, BuddyPress, and bbPress; otherwise enter one under **LoginRoute > Menu**. Register appears when WordPress registration is open or you set a registration page.
 
-= Where can I get help or leave feedback? =
+= Why do members still see Log In? =
 
-Use **Login & Redirects > Documentation**, the [WordPress.org support forum](https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/), or [LMSCrafter Support](https://lmscrafter.com/support-center/). If you have used the plugin, you can [share an honest review](https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/reviews/#new-post). Reviews are optional and do not affect support.
+A page cache is serving them the visitor version of the page. Clear the cache, and set your cache plugin or CDN to skip pages for signed-in users.
+
+= Can I put a login link inside a page or post? =
+
+Yes. Paste `[lmsc_rsum_login_logout]Sign in|Sign out[/lmsc_rsum_login_logout]` into a Shortcode block. Single links are `[lmsc_rsum_login]`, `[lmsc_rsum_logout]`, `[lmsc_rsum_register]`, and `[lmsc_rsum_profile]`. For a login form, use `[loginroute_form]`.
+
+= Can I copy my setup to another site? =
+
+Yes. **LoginRoute > Tools** saves every rule, setting, and your form design in one file. Load that file on the other site.
+
+= Does the plugin send data anywhere? =
+
+Not unless you turn on installation reporting. See **External services** for exactly what that sends.
+
+= Where can I get help? =
+
+Every option is explained under **LoginRoute > Help**. You can also ask in the [support forum](https://wordpress.org/support/plugin/lmscrafter-user-menu-redirects/) or at [LMS Crafter support](https://lmscrafter.com/support-center/).
 
 == Screenshots ==
 
-1. Guests see Login; signed-in users see account links and Logout. Example academy output.
-2. Add smart classic-menu items and set visibility. Example subscriber restriction.
-3. Guided setup: menu links, login/logout destinations, and detected integrations.
-4. Ordered rules for first login, course access, roles, and fallback.
-5. Match a course and configure login/logout destinations.
-6. Default navigation URLs with current Login, Registration, and Profile destinations.
-7. Avatar presets and live menu preview. Demo account shown.
-8. Redirect tester and evaluation chain; JSON import/export tools.
+1. Ten login form designs. Change the words, colors, logo, and picture of each one.
+2. The login form designer with a live preview for computer and phone.
+3. The LoginRoute Login Form widget in Elementor.
+4. The Login Form block in the block editor.
+5. Redirects by first login, role, course, membership, and purchase, with a test for any user.
+6. Add a redirect in a pop-up: choose who it is for and the page to open.
+7. Integrations: all 21 supported plugins, and which ones are active on your site.
+8. One menu, two views: visitors see Log In, and members see their photo with an account dropdown.
+9. Menu: add account links, choose where they open, and style the photo and dropdown.
+10. Move from LoginWP or LoginPress: check every redirect before you import it.
+11. Home: what happens when someone logs in, and what is still to set up.
+12. Help: short steps for every feature, and what each option does.
 
 == Changelog ==
 
+= 6.0.2 =
+
+* Help: addresses in the redirect examples are shorter and no longer break in the middle of a word.
+* New screenshots and captions on the plugin page.
+
+= 6.0.1 =
+
+* Add and edit redirects in a pop-up, without leaving the screen you are on.
+* New Integrations screen: all 21 supported plugins with their logos, and which ones are active on your site.
+* Messages of other plugins no longer appear on the LoginRoute screens.
+* The Login form screen says where your design is used and how to add it in Divi and other builders.
+
+= 6.0.0 =
+
+**New**
+
+* Login form in 10 designs, with a live preview for computer and phone. Add it with the LoginRoute Login Form widget for Elementor, the Login Form block, or the shortcode `[loginroute_form]`.
+* One click creates a login page with your form and connects it to the Log In link in your menu.
+* Move from LoginWP or LoginPress: see every saved redirect, choose what to import, and undo it. The logo, picture, and colors of LoginPress can become your login form design.
+* Add account links to a menu from the Menu screen, with a preview for visitors and members.
+
+**Improved**
+
+* Simpler admin area: Home, Redirects, Login form, Menu, Settings, Tools, and Help. Old links to the settings still open the right screen.
+* Home shows what happens when someone logs in, and what is still to set up.
+* Redirects, the page for everyone else, and the redirect test are on one screen.
+* New Help with steps, examples, and every option explained. It has a search field.
+* Every screen works on a phone.
+
+= 5.7.0 =
+
+* New: icons and "Who can see this item" for every link of a Navigation block, in the Site Editor. They work the same as in classic menus.
+* New: redirect rules and the first-login page work in the login forms of User Registration & Membership, WP User Manager, WP User Frontend, and Theme My Login.
+* New: redirect records and login counts are part of the WordPress tools to export and erase personal data, with suggested text for your privacy policy.
+* A user's redirect records are deleted together with the account.
+* The two public addresses used by installation reporting exist only while reporting is turned on.
+* Fixed: in block themes, menu styles were missing when the avatar was turned off.
+
+= 5.6.2 =
+
+* New name: LoginRoute. The plugin was called Login Logout Menu & Redirect. Your menus, rules, and settings stay as they are.
+* The admin menu "Login & Redirects" is now "LoginRoute", and the "User Menu Links" box under Appearance > Menus is now "LoginRoute Links".
+
+= 5.6.1 =
+
+* Redirect rules and the first-login page now also work in the login forms of LearnPress, Tutor LMS, Ultimate Member, Restrict Content, and Easy Digital Downloads.
+* Customers who log in at the checkout of LearnDash, LifterLMS, Tutor LMS, LearnPress, MemberPress, Paid Memberships Pro, Restrict Content, or Easy Digital Downloads stay there. Before, this covered WooCommerce only.
+* Fixed: with plain permalinks and WooCommerce, a login that returned to the home page was treated as a checkout login.
+* Fixed: "&" in a membership name was shown as code when adding a rule.
+* The activity log names the login form that was used.
+
+= 5.6.0 =
+
+**New**
+
+* One-page setup wizard in place of four steps.
+* Settings in four sections: Links and redirects, Menu appearance, Admin access, and Privacy.
+* Account dropdown editor: add, order, and remove links, choose an icon, and limit a link to a role.
+* 20 built-in SVG icons for menu items and the dropdown.
+* The dropdown now works by touch and keyboard, and stays inside the screen.
+* On/off switch for each rule, and reordering with the keyboard.
+* New rules are placed before an "Always" rule, so they take effect without reordering.
+* Redirects to other domains that an administrator saved now work.
+* Documentation tab explains every setting and its default.
+
+**Fixed**
+
+* First login redirect, "The page they came from", and per-link logout redirects had no effect.
+* Links under a hidden menu item were shown to people who should not see them.
+* Menu items limited to roles, a capability, or a membership could be shown to visitors when nothing was ticked.
+* Customers who logged in at WooCommerce checkout were taken away from checkout.
+* Site Editor menu labels with "&" were damaged when the wizard added the login link.
+* The Customizer replaced the smart link with a fixed logout link.
+* A login link to a custom login page cut off part of the return address.
+* Pages with non-English addresses were rejected as rule destinations.
+* Errors with WPML language items and with social login plugins.
+* Avatar shape was ignored in Astra, Kadence, and GeneratePress; hexagon borders, the outer glow, and the hover setting "None" now work.
+* Blocking /wp-admin/ could cause a redirect loop.
+* Paid Memberships Pro members with several levels, finished LearnPress courses, expired WooCommerce Memberships, ProfilePress plans, and Restrict Content level names.
+* Resetting settings turned activity records on. They now stay off.
+* The version 4 backup could not be restored.
+* Activity log: search is applied to the CSV export, dates follow the site time zone, and long names are recorded.
+
 = 5.5.5 =
-* Improved telemetry
 
-
-= 5.5.4 =
-
-* Clarified smart-menu setup, block navigation, URL destinations, shortcodes, caching, and migration guidance.
-* Added optional feedback links in documentation without recurring admin notices.
-
+* Improved telemetry.
 
 For earlier releases, see the bundled `changelog.txt`.
 
 == Upgrade Notice ==
 
-= 5.5.4 =
-Updated guidance and optional feedback links. Redirect rules and saved settings are unchanged.
+= 6.0.2 =
+New login form in 10 designs for Elementor, Gutenberg, and shortcodes, a simpler admin area, and import from LoginWP and LoginPress. Your menus, rules, and settings are kept.
+
+= 5.7.0 =
+Icons and visibility for block theme menus, four more login forms, and support for WordPress's personal data tools. Your rules and settings are kept.
+
+= 5.6.2 =
+The plugin is now called LoginRoute, and its admin menu has the same name. Your menus, rules, and settings stay as they are.
+
+= 5.6.1 =
+Rules now work in every supported login form and never interrupt a checkout. Includes the simpler settings and fixes of 5.6.0. Your rules and settings are kept.
